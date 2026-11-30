@@ -1,248 +1,98 @@
 'use client'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { HardHat, Plus, X, Copy, Check, RefreshCw } from 'lucide-react'
-import { api } from '@/lib/api'
-import { LoadingSpinner } from '@/components/LoadingSpinner'
+import * as React from 'react'
+import { Copy, KeyRound, MoreHorizontal, Plus, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { DataTable } from '@/components/ui/data-table'
+import { Dialog, DialogBody, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Field, Input, Select } from '@/components/ui/form'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
+import { Avatar } from '@/components/ui/misc'
+import { ErroCarregar } from '@/components/domain/shared'
+import { useObras, useRepoMutation, useUsuarios } from '@/data/hooks'
+import type { UsuarioSistema } from '@/data/types'
+import { PERFIL_DESCRICAO, PERFIL_LABEL } from '@/lib/perfis'
+import { relativo } from '@/lib/format'
 
-interface Engenheiro {
-  id: string
-  nome: string
-  token_acesso: string | null
-  created_at: string
-}
+const TONE = { GESTOR: 'dark', ENGENHEIRO: 'brand', FINANCEIRO: 'info', COMPRAS: 'violet' } as const
 
-async function fetchEngenheiros(): Promise<Engenheiro[]> {
-  const { data } = await api.get('/api/v1/engenheiros')
-  return data
-}
-
-async function criarEngenheiro(nome: string): Promise<Engenheiro> {
-  const { data } = await api.post('/api/v1/engenheiros', { nome })
-  return data
-}
-
-async function regenerarToken(id: string): Promise<Engenheiro> {
-  const { data } = await api.post(`/api/v1/engenheiros/${id}/regenerar-token`)
-  return data
-}
-
-function TokenCopiavel({ token }: { token: string | null }) {
-  const [copiado, setCopiado] = useState(false)
-  if (!token) return <span className="text-slate-300 text-xs">—</span>
-
-  function copiar() {
-    navigator.clipboard.writeText(token!)
-    setCopiado(true)
-    setTimeout(() => setCopiado(false), 1500)
-  }
+export default function UsuariosPage() {
+  const { data, isLoading, error } = useUsuarios()
+  const { data: obras } = useObras()
+  const [novo, setNovo] = React.useState(false)
+  const [f, setF] = React.useState({ nome: '', email: '', perfil: 'ENGENHEIRO' as UsuarioSistema['perfil'] })
+  const [tentou, setTentou] = React.useState(false)
+  const criar = useRepoMutation('criarUsuario', { sucesso: (u) => (u.token_acesso ? `Acesso criado. Código ${u.token_acesso}` : `Convite enviado para ${u.email} (simulado)`), onSuccess: () => setNovo(false) })
+  const regenerar = useRepoMutation('regenerarToken', { sucesso: (u) => `Novo código gerado: ${u.token_acesso}. O anterior deixa de funcionar.` })
+  if (error) return <ErroCarregar erro={error} />
+  const erros = { nome: f.nome.trim().split(/\s+/).length < 2 ? 'Informe nome e sobrenome.' : '', email: !/^\S+@\S+\.\S+$/.test(f.email) ? 'Informe um e-mail válido.' : '' }
 
   return (
-    <button
-      onClick={copiar}
-      className="inline-flex items-center gap-1.5 font-mono text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-md transition-colors"
-    >
-      {token}
-      {copiado ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} className="text-blue-400" />}
-    </button>
-  )
-}
-
-export default function EngenheirosPage() {
-  const qc = useQueryClient()
-  const [formAberto, setFormAberto] = useState(false)
-  const [nome, setNome] = useState('')
-  const [erroForm, setErroForm] = useState('')
-  const [regenerandoId, setRegenerandoId] = useState<string | null>(null)
-
-  const { data: engenheiros, isLoading, isError } = useQuery({
-    queryKey: ['engenheiros'],
-    queryFn: fetchEngenheiros,
-  })
-
-  const { mutate: criar, isPending } = useMutation({
-    mutationFn: () => criarEngenheiro(nome.trim()),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['engenheiros'] })
-      setNome('')
-      setFormAberto(false)
-      setErroForm('')
-    },
-    onError: (err: any) => {
-      setErroForm(err?.response?.data?.message ?? 'Erro ao cadastrar engenheiro.')
-    },
-  })
-
-  const { mutate: regenerar } = useMutation({
-    mutationFn: (id: string) => regenerarToken(id),
-    onMutate: (id) => setRegenerandoId(id),
-    onSettled: () => setRegenerandoId(null),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['engenheiros'] }),
-    onError: (err: any) => alert(err?.response?.data?.message ?? 'Erro ao regenerar token.'),
-  })
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setErroForm('')
-    if (!nome.trim()) return setErroForm('Nome é obrigatório.')
-    criar()
-  }
-
-  if (isLoading) return <LoadingSpinner />
-  if (isError) return (
-    <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 text-sm">
-      Erro ao carregar engenheiros.
-    </div>
-  )
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center">
-            <HardHat size={18} className="text-blue-600" />
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Usuários e acessos"
+        description="Quem acessa a plataforma e com qual perfil. Funcionários de campo acessam pelo código, na página de cada um."
+        actions={<Button variant="primary" onClick={() => { setF({ nome: '', email: '', perfil: 'ENGENHEIRO' }); setTentou(false); setNovo(true) }}><UserPlus size={16} aria-hidden /> Novo usuário</Button>}
+      />
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {(['GESTOR', 'ENGENHEIRO', 'FINANCEIRO', 'COMPRAS'] as const).map((p) => (
+          <div key={p} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
+            <div className="flex items-center justify-between"><Badge tone={TONE[p]}>{PERFIL_LABEL[p]}</Badge><span className="num text-sm font-semibold text-zinc-900">{(data ?? []).filter((u) => u.perfil === p).length}</span></div>
+            <p className="mt-2 text-xs leading-snug text-zinc-600">{PERFIL_DESCRICAO[p]}</p>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Engenheiros</h1>
-            <p className="text-sm text-slate-400">
-              {engenheiros?.length ?? 0} cadastrado{engenheiros?.length !== 1 ? 's' : ''}
-            </p>
-          </div>
-        </div>
-        {!formAberto && (
-          <button
-            onClick={() => setFormAberto(true)}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors shadow-sm"
-          >
-            <Plus size={15} />
-            Novo engenheiro
-          </button>
-        )}
+        ))}
       </div>
+      <Card>
+        <DataTable
+          rows={data}
+          loading={isLoading}
+          rowKey={(u) => u.id}
+          columns={[
+            { key: 'n', header: 'Usuário', cell: (u) => <div className="flex items-center gap-3"><Avatar nome={u.nome} size="sm" /><div><p className="font-medium text-zinc-900">{u.nome}</p><p className="text-xs text-zinc-500">{u.email}</p></div></div> },
+            { key: 'p', header: 'Perfil', cell: (u) => <Badge tone={TONE[u.perfil]}>{PERFIL_LABEL[u.perfil]}</Badge> },
+            { key: 'o', header: 'Obras', cell: (u) => (u.perfil === 'ENGENHEIRO' ? <span className="text-[13px]">{(obras ?? []).filter((o) => o.engenheiros_ids.includes(u.id)).map((o) => o.nome).join(', ') || 'Nenhuma'}</span> : <span className="text-[13px] text-zinc-500">Todas</span>) },
+            { key: 't', header: 'Código de acesso', cell: (u) => (u.token_acesso ? <span className="num inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2 py-1 text-xs font-semibold tracking-wide text-zinc-800"><KeyRound size={12} aria-hidden /> {u.token_acesso}</span> : <span className="text-xs text-zinc-500">E-mail e senha</span>) },
+            { key: 'a', header: 'Último acesso', hideOnMobile: true, cell: (u) => <span className="text-[13px]">{u.ultimo_acesso ? relativo(u.ultimo_acesso) : 'Nunca'}</span> },
+            {
+              key: 'x', header: <span className="sr-only">Ações</span>, align: 'right', cell: (u) => u.perfil === 'GESTOR' ? <ShieldCheck size={16} className="ml-auto text-zinc-400" aria-label="Proprietário" /> : (
+                <Menu>
+                  <MenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Ações para ${u.nome}`}><MoreHorizontal size={16} /></Button></MenuTrigger>
+                  <MenuContent>
+                    {u.token_acesso && <MenuItem onSelect={() => { navigator.clipboard?.writeText(u.token_acesso!); toast.success('Código copiado') }}><Copy size={16} /> Copiar código</MenuItem>}
+                    {u.token_acesso && <MenuItem onSelect={() => regenerar.mutate([u.id])}><RefreshCw size={16} /> Gerar novo código</MenuItem>}
+                    {!u.token_acesso && <MenuItem onSelect={() => toast('Convite reenviado (simulação)')}><Plus size={16} /> Reenviar convite</MenuItem>}
+                  </MenuContent>
+                </Menu>
+              ),
+            },
+          ]}
+        />
+      </Card>
 
-      {/* Explicação sobre tokens */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 text-sm text-blue-700">
-        <p className="font-semibold mb-1">Como funciona o acesso</p>
-        <p className="text-blue-600 text-xs leading-relaxed">
-          Cada engenheiro recebe um token <span className="font-mono bg-white/60 px-1 rounded">ENG-XXXXX</span>.
-          Copie e envie para ele — o engenheiro seleciona "Engenheiro" na tela de login e digita o token.
-          Sem email ou senha. Use "Gerar novo token" para revogar o acesso e emitir um novo.
-        </p>
-      </div>
-
-      {/* Formulário de cadastro */}
-      {formAberto && (
-        <div className="bg-white border border-blue-200 rounded-xl p-5 mb-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-slate-900">Cadastrar engenheiro</h2>
-            <button
-              onClick={() => { setFormAberto(false); setErroForm(''); setNome('') }}
-              className="text-slate-400 hover:text-slate-700 transition-colors p-1 rounded-lg hover:bg-slate-100"
-            >
-              <X size={16} />
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">
-                Nome completo <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                placeholder="Ex: Carlos Oliveira"
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                autoFocus
-                className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-              <p className="text-xs text-slate-400 mt-1.5">
-                O token de acesso será gerado automaticamente.
-              </p>
-            </div>
-
-            {erroForm && (
-              <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 mb-4">
-                <p className="text-sm text-red-600">{erroForm}</p>
-              </div>
-            )}
-
-            <div className="flex items-center gap-3">
-              <button
-                type="submit"
-                disabled={isPending}
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
-              >
-                {isPending ? 'Cadastrando...' : 'Cadastrar engenheiro'}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setFormAberto(false); setErroForm(''); setNome('') }}
-                className="text-slate-500 hover:text-slate-800 text-sm px-4 py-2.5 rounded-lg hover:bg-slate-100 transition-colors"
-              >
-                Cancelar
-              </button>
-            </div>
+      <Dialog open={novo} onOpenChange={setNovo}>
+        <DialogContent title="Novo usuário" description="Engenheiros entram com código. Financeiro e Compras recebem convite por e-mail." icon={UserPlus} tone="brand">
+          <form noValidate onSubmit={(e) => { e.preventDefault(); setTentou(true); if (erros.nome || erros.email) return; criar.mutate([f]) }}>
+            <DialogBody>
+              <Field label="Nome completo" htmlFor="u-nome" required error={tentou ? erros.nome || undefined : undefined}><Input id="u-nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Field>
+              <Field label="E-mail" htmlFor="u-email" required error={tentou ? erros.email || undefined : undefined}><Input id="u-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+              <Field label="Perfil" htmlFor="u-perfil" hint={PERFIL_DESCRICAO[f.perfil]}>
+                <Select id="u-perfil" value={f.perfil} onChange={(e) => setF({ ...f, perfil: e.target.value as UsuarioSistema['perfil'] })}>
+                  <option value="ENGENHEIRO">Engenheiro</option>
+                  <option value="FINANCEIRO">Financeiro</option>
+                  <option value="COMPRAS">Compras</option>
+                </Select>
+              </Field>
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setNovo(false)}>Cancelar</Button>
+              <Button type="submit" variant="primary" loading={criar.isPending}>Criar acesso</Button>
+            </DialogFooter>
           </form>
-        </div>
-      )}
-
-      {/* Lista */}
-      {!engenheiros?.length && !formAberto ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
-            <HardHat size={22} className="text-slate-400" />
-          </div>
-          <p className="text-slate-700 font-medium mb-1">Nenhum engenheiro cadastrado</p>
-          <p className="text-slate-400 text-sm">Clique em "Novo engenheiro" para adicionar o primeiro.</p>
-        </div>
-      ) : engenheiros && engenheiros.length > 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide">Nome</th>
-                <th className="text-left px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide">Token de acesso</th>
-                <th className="text-left px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide hidden md:table-cell">Cadastrado em</th>
-                <th className="px-5 py-3.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {engenheiros.map((eng) => (
-                <tr key={eng.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                        <span className="text-xs font-bold text-blue-600">
-                          {eng.nome.charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                      <span className="font-medium text-slate-900">{eng.nome}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4">
-                    <TokenCopiavel token={eng.token_acesso} />
-                  </td>
-                  <td className="px-5 py-4 text-slate-400 text-xs hidden md:table-cell">
-                    {new Date(eng.created_at).toLocaleDateString('pt-BR')}
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <button
-                      onClick={() => regenerar(eng.id)}
-                      disabled={regenerandoId === eng.id}
-                      title="Gerar novo token (revoga o anterior)"
-                      className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 px-2.5 py-1.5 rounded-lg transition-colors"
-                    >
-                      <RefreshCw size={11} className={regenerandoId === eng.id ? 'animate-spin' : ''} />
-                      Novo token
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

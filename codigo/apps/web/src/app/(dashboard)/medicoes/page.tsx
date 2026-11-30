@@ -1,0 +1,32 @@
+'use client'
+import Link from 'next/link'
+import { ShieldCheck, Plus } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import { MedicoesExplorer } from '@/components/domain/medicoes-lista'
+import { useAuthStore } from '@/store/auth'
+
+export default function MedicoesPage() {
+  const perfil = useAuthStore((s) => s.usuario?.perfil)
+  const podeCriar = perfil === 'GESTOR' || perfil === 'ENGENHEIRO'
+  return (
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Medições"
+        description={perfil === 'ENGENHEIRO' ? 'Medições das obras vinculadas a você. As suas ficam pendentes até a aprovação do gestor.' : 'Produção registrada por funcionário e serviço. Só medições aprovadas entram no pagamento.'}
+        actions={
+          podeCriar && (
+            <Button asChild variant="primary">
+              <Link href="/medicoes/nova"><Plus size={16} aria-hidden /> Nova medição</Link>
+            </Button>
+          )
+        }
+      />
+      <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-[13px] leading-snug text-zinc-700 shadow-card">
+        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden />
+        <p>Medições nunca são apagadas. Uma correção mantém a original como <strong>corrigida</strong> e cria uma nova medição que a substitui, com o motivo registrado no histórico.</p>
+      </div>
+      <MedicoesExplorer />
+    </div>
+  )
+}

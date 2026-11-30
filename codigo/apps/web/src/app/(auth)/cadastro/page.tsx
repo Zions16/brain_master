@@ -1,128 +1,67 @@
 'use client'
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import * as React from 'react'
 import Link from 'next/link'
-import { Building2 } from 'lucide-react'
-import { api } from '@/lib/api'
-import { useAuthStore } from '@/store/auth'
-import type { AuthResponse } from '@brain-master/shared/tipos'
+import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
+import { AuthLayout } from '@/components/layout/AuthLayout'
+import { Button } from '@/components/ui/button'
+import { Field, Input } from '@/components/ui/form'
+import { entrarComoPerfil } from '@/lib/sessao-demo'
 
 export default function CadastroPage() {
   const router = useRouter()
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const qc = useQueryClient()
+  const [f, setF] = React.useState({ empresa: '', nome: '', email: '', senha: '' })
+  const [tentou, setTentou] = React.useState(false)
+  const [carregando, setCarregando] = React.useState(false)
+  const erros = {
+    empresa: f.empresa.trim().length < 2 ? 'Informe o nome da empresa.' : '',
+    nome: f.nome.trim().split(' ').length < 2 ? 'Informe nome e sobrenome.' : '',
+    email: !/^\S+@\S+\.\S+$/.test(f.email) ? 'Informe um e-mail válido.' : '',
+    senha: f.senha.length < 8 ? 'A senha precisa ter pelo menos 8 caracteres.' : '',
+  }
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
-  const [nomeEmpresa, setNomeEmpresa] = useState('')
-  const [nomeGestor, setNomeGestor] = useState('')
-  const [email, setEmail] = useState('')
-  const [senha, setSenha] = useState('')
-  const [erro, setErro] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  async function handleCadastro(e: React.FormEvent) {
+  function enviar(e: React.FormEvent) {
     e.preventDefault()
-    setErro('')
-    setLoading(true)
-
-    try {
-      const { data } = await api.post<AuthResponse>('/api/v1/auth/cadastro', {
-        nome_empresa: nomeEmpresa,
-        nome_gestor: nomeGestor,
-        email,
-        senha,
-      })
-      document.cookie = `bm_token=${data.access_token}; path=/; max-age=86400; SameSite=Lax`
-      setAuth(data.usuario)
-      router.push('/dashboard')
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Erro ao criar conta'
-      setErro(msg)
-    } finally {
-      setLoading(false)
-    }
+    setTentou(true)
+    if (Object.values(erros).some(Boolean)) return
+    setCarregando(true)
+    qc.clear()
+    setTimeout(() => {
+      entrarComoPerfil('GESTOR', { id: 'u-gestor', nome: f.nome.trim() })
+      router.push('/onboarding')
+    }, 600)
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
-      <div className="w-full max-w-sm bg-white rounded-xl shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center gap-2 mb-1">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
-            <Building2 size={16} className="text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Brain Master</h1>
-        </div>
-        <p className="text-slate-500 text-sm mb-6">Crie sua conta gratuitamente</p>
-
-        <form onSubmit={handleCadastro} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Nome da empresa</label>
-            <input
-              type="text"
-              placeholder="Ex: Construtora Silva"
-              value={nomeEmpresa}
-              onChange={(e) => setNomeEmpresa(e.target.value)}
-              required
-              autoFocus
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Seu nome</label>
-            <input
-              type="text"
-              placeholder="Ex: João Silva"
-              value={nomeGestor}
-              onChange={(e) => setNomeGestor(e.target.value)}
-              required
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">E-mail</label>
-            <input
-              type="email"
-              placeholder="voce@empresa.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Senha</label>
-            <input
-              type="password"
-              placeholder="Mínimo 8 caracteres"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              required
-              minLength={8}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          {erro && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-medium py-2 px-4 rounded-lg text-sm transition-colors"
-          >
-            {loading ? 'Criando conta...' : 'Criar conta'}
-          </button>
-        </form>
-
-        <p className="text-center text-xs text-slate-500 mt-4">
-          Já tem conta?{' '}
-          <Link href="/login" className="text-indigo-600 hover:underline font-medium">
-            Entrar
-          </Link>
-        </p>
-      </div>
-    </div>
+    <AuthLayout>
+      <h1 className="font-display text-[28px] font-bold tracking-tight text-zinc-900">Crie sua conta</h1>
+      <p className="mt-1.5 text-sm text-zinc-600">14 dias grátis, sem cartão de crédito.</p>
+      <form onSubmit={enviar} noValidate className="mt-6 space-y-4">
+        <Field label="Nome da empresa" htmlFor="empresa" required error={tentou ? erros.empresa || undefined : undefined}>
+          <Input id="empresa" value={f.empresa} onChange={set('empresa')} placeholder="Construtora ou empreiteira" aria-invalid={tentou && !!erros.empresa} />
+        </Field>
+        <Field label="Seu nome" htmlFor="nome" required error={tentou ? erros.nome || undefined : undefined}>
+          <Input id="nome" autoComplete="name" value={f.nome} onChange={set('nome')} aria-invalid={tentou && !!erros.nome} />
+        </Field>
+        <Field label="E-mail" htmlFor="email" required error={tentou ? erros.email || undefined : undefined}>
+          <Input id="email" type="email" autoComplete="email" value={f.email} onChange={set('email')} aria-invalid={tentou && !!erros.email} />
+        </Field>
+        <Field label="Senha" htmlFor="senha" required error={tentou ? erros.senha || undefined : undefined} hint="Mínimo de 8 caracteres.">
+          <Input id="senha" type="password" autoComplete="new-password" value={f.senha} onChange={set('senha')} aria-invalid={tentou && !!erros.senha} />
+        </Field>
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={carregando}>
+          Começar teste grátis
+        </Button>
+        <p className="text-center text-xs leading-relaxed text-zinc-500">Demonstração: nenhuma conta é criada e nenhum dado é enviado. Você entra como gestor numa empresa fictícia.</p>
+      </form>
+      <p className="mt-6 text-center text-sm text-zinc-600">
+        Já tem conta?{' '}
+        <Link href="/login" className="font-semibold text-brand-700 hover:underline">
+          Entrar
+        </Link>
+      </p>
+    </AuthLayout>
   )
 }

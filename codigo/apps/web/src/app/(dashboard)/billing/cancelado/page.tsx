@@ -1,23 +1,22 @@
 'use client'
 import Link from 'next/link'
-import { XCircle, ArrowLeft } from 'lucide-react'
+import { XCircle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 
+// Página de retorno quando o checkout do Stripe é abandonado.
 export default function BillingCanceladoPage() {
   return (
-    <div className="fade-in flex flex-col items-center justify-center min-h-[60vh] text-center max-w-md mx-auto">
-      <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-5">
-        <XCircle size={32} className="text-slate-400" />
+    <Card className="mx-auto mt-10 max-w-md p-8 text-center animate-fade-in">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-600">
+        <XCircle size={28} aria-hidden />
+      </span>
+      <h1 className="mt-5 font-display text-2xl font-bold text-zinc-900">Checkout não concluído</h1>
+      <p className="mt-2 text-sm leading-relaxed text-zinc-600">Nenhuma cobrança foi feita. Você pode escolher um plano quando quiser.</p>
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <Button asChild variant="secondary"><Link href="/dashboard">Voltar ao painel</Link></Button>
+        <Button asChild variant="primary"><Link href="/billing/planos">Ver planos</Link></Button>
       </div>
-      <h1 className="text-2xl font-bold text-slate-900 mb-2">Checkout cancelado</h1>
-      <p className="text-slate-500 text-sm mb-8">
-        Nenhuma cobrança foi feita. Você pode assinar quando quiser.
-      </p>
-      <Link
-        href="/billing"
-        className="inline-flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium px-5 py-2.5 rounded-lg text-sm transition-colors"
-      >
-        <ArrowLeft size={15} /> Voltar para assinatura
-      </Link>
-    </div>
+    </Card>
   )
 }

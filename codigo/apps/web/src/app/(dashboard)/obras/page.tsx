@@ -1,235 +1,164 @@
 'use client'
-import { useQuery } from '@tanstack/react-query'
+import * as React from 'react'
 import Link from 'next/link'
-import {
-  Building2, Users, CheckCircle2, PauseCircle,
-  ArrowRight, TrendingUp, LayoutDashboard,
-} from 'lucide-react'
-import { api } from '@/lib/api'
-import { LoadingSpinner } from '@/components/LoadingSpinner'
+import { Building2, CalendarClock, MapPin, Plus, Users } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { DataTable } from '@/components/ui/data-table'
+import { EmptyState, Progress, SearchInput, Segmented, Skeleton } from '@/components/ui/misc'
+import { ObraStatus } from '@/components/domain/status'
+import { ErroCarregar } from '@/components/domain/shared'
+import { useObras } from '@/data/hooks'
+import type { ObraResumo } from '@/data'
+import { brl, brlCompact, dataCurta } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
-import type { Funcionario, Obra, StatusObra } from '@brain-master/shared/tipos'
+import { cn } from '@/lib/utils'
 
-const STATUS_LABEL: Record<StatusObra, string> = {
-  ativa: 'Ativa',
-  pausada: 'Pausada',
-  encerrada: 'Encerrada',
-}
+type Filtro = 'todas' | 'ativa' | 'pausada' | 'encerrada'
 
-const STATUS_BADGE: Record<StatusObra, string> = {
-  ativa: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
-  pausada: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
-  encerrada: 'bg-slate-100 text-slate-500',
-}
-
-const STATUS_DOT: Record<StatusObra, string> = {
-  ativa: 'bg-emerald-500',
-  pausada: 'bg-amber-400',
-  encerrada: 'bg-slate-300',
-}
-
-async function fetchObras(): Promise<Obra[]> {
-  const { data } = await api.get('/api/v1/obras')
-  return data
-}
-
-async function fetchFuncionarios(): Promise<Funcionario[]> {
-  const { data } = await api.get('/api/v1/funcionarios')
-  return data
-}
-
-function saudacao() {
-  const h = new Date().getHours()
-  if (h < 12) return 'Bom dia'
-  if (h < 18) return 'Boa tarde'
-  return 'Boa noite'
-}
-
-function dataHoje() {
-  return new Date().toLocaleDateString('pt-BR', {
-    weekday: 'long', day: 'numeric', month: 'long',
-  })
+function ObraCard({ o, valores }: { o: ObraResumo; valores: boolean }) {
+  const atraso = o.status === 'ativa' && o.progresso_prazo - o.avanco_fisico > 15
+  return (
+    <Link href={`/obras/${o.id}`} className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-5 shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-pop">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="num text-xs font-semibold text-zinc-500">{o.codigo}</p>
+          <h3 className="mt-0.5 truncate text-[15px] font-semibold text-zinc-900 group-hover:underline group-hover:underline-offset-2">{o.nome}</h3>
+        </div>
+        <ObraStatus status={o.status} />
+      </div>
+      <p className="mt-2 flex items-center gap-1.5 truncate text-[13px] text-zinc-600">
+        <MapPin size={14} className="shrink-0 text-zinc-400" aria-hidden /> {o.cidade} · {o.cliente}
+      </p>
+      <div className="mt-4">
+        <div className="mb-1.5 flex items-baseline justify-between text-xs">
+          <span className="text-zinc-600">Avanço físico</span>
+          <span className="num font-semibold text-zinc-900">{o.avanco_fisico}%</span>
+        </div>
+        <Progress value={o.avanco_fisico} tone={o.status === 'pausada' ? 'warning' : o.status === 'encerrada' ? 'dark' : 'brand'} label={`Avanço físico de ${o.nome}`} />
+        <p className={cn('mt-1.5 text-xs', atraso ? 'font-semibold text-red-700' : 'text-zinc-500')}>
+          {o.status === 'encerrada' ? `Encerrada em ${dataCurta(o.data_prev_fim)}` : atraso ? `Atrás do cronograma: ${o.progresso_prazo}% do prazo decorrido` : `${o.progresso_prazo}% do prazo decorrido`}
+        </p>
+      </div>
+      <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-zinc-100 pt-4">
+        <div>
+          <dt className="flex items-center gap-1 text-[11px] font-medium text-zinc-500"><Users size={12} aria-hidden /> Equipe</dt>
+          <dd className="num mt-0.5 text-sm font-semibold text-zinc-900">{o.equipe_ativa}</dd>
+        </div>
+        <div>
+          <dt className="flex items-center gap-1 text-[11px] font-medium text-zinc-500"><CalendarClock size={12} aria-hidden /> Prazo</dt>
+          <dd className="num mt-0.5 text-sm font-semibold text-zinc-900">{o.dias_restantes > 0 ? `${o.dias_restantes} dias` : 'Concluído'}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] font-medium text-zinc-500">{valores ? 'Produzido' : 'Medições'}</dt>
+          <dd className="num mt-0.5 text-sm font-semibold text-zinc-900">{valores ? brlCompact(o.total_produzido) : o.total_medicoes}</dd>
+        </div>
+      </dl>
+    </Link>
+  )
 }
 
 export default function ObrasPage() {
-  const { usuario } = useAuthStore()
+  const perfil = useAuthStore((s) => s.usuario?.perfil)
+  const valores = perfil === 'GESTOR' || perfil === 'FINANCEIRO' || perfil === 'ENGENHEIRO'
+  const { data, isLoading, error } = useObras()
+  const [busca, setBusca] = React.useState('')
+  const [filtro, setFiltro] = React.useState<Filtro>('todas')
+  const [modo, setModo] = React.useState<'cards' | 'tabela'>('cards')
 
-  const { data: obras, isLoading: loadingObras } = useQuery({
-    queryKey: ['obras'],
-    queryFn: fetchObras,
-  })
+  if (error) return <ErroCarregar erro={error} />
 
-  const { data: funcionarios, isLoading: loadingFunc } = useQuery({
-    queryKey: ['funcionarios'],
-    queryFn: fetchFuncionarios,
-  })
-
-  if (loadingObras || loadingFunc) return <LoadingSpinner />
-
-  const ativas = obras?.filter((o) => o.status === 'ativa').length ?? 0
-  const pausadas = obras?.filter((o) => o.status === 'pausada').length ?? 0
-  const encerradas = obras?.filter((o) => o.status === 'encerrada').length ?? 0
-  const totalObras = obras?.length ?? 0
-  const totalFunc = funcionarios?.length ?? 0
-
-  const kpis = [
-    {
-      label: 'Total de obras',
-      value: totalObras,
-      icon: Building2,
-      iconClass: 'bg-indigo-50 text-indigo-600',
-      sub: `${ativas} ativa${ativas !== 1 ? 's' : ''}`,
-    },
-    {
-      label: 'Obras ativas',
-      value: ativas,
-      icon: CheckCircle2,
-      iconClass: 'bg-emerald-50 text-emerald-600',
-      sub: 'em andamento',
-    },
-    {
-      label: 'Pausadas',
-      value: pausadas,
-      icon: PauseCircle,
-      iconClass: 'bg-amber-50 text-amber-600',
-      sub: 'aguardando retomada',
-    },
-    {
-      label: 'Funcionários',
-      value: totalFunc,
-      icon: Users,
-      iconClass: 'bg-blue-50 text-blue-600',
-      sub: 'cadastrados',
-    },
-  ]
+  const lista = (data ?? []).filter((o) => (filtro === 'todas' || o.status === filtro) && `${o.nome} ${o.codigo} ${o.cliente} ${o.cidade}`.toLowerCase().includes(busca.toLowerCase()))
+  const conta = (s: Filtro) => (data ?? []).filter((o) => s === 'todas' || o.status === s).length
 
   return (
-    <div className="fade-in">
-      {/* Header de saudação */}
-      <div className="flex items-start justify-between mb-8">
-        <div>
-          <p className="text-slate-400 text-sm mb-0.5 capitalize">{dataHoje()}</p>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {saudacao()}, {usuario?.nome?.split(' ')[0] ?? 'Gestor'}.
-          </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            {ativas > 0
-              ? `Você tem ${ativas} obra${ativas !== 1 ? 's' : ''} ativa${ativas !== 1 ? 's' : ''} em andamento.`
-              : 'Nenhuma obra ativa no momento.'}
-          </p>
+    <div className="animate-fade-in">
+      <PageHeader
+        title={perfil === 'ENGENHEIRO' ? 'Minhas obras' : 'Obras'}
+        description={perfil === 'ENGENHEIRO' ? 'Obras vinculadas a você. Só nelas você registra medições.' : perfil === 'COMPRAS' ? 'Obras da empresa, para orientar compras e entregas. Valores de mão de obra não são exibidos.' : 'Todas as obras da empresa, com avanço, equipe e produção.'}
+        actions={
+          perfil === 'GESTOR' && (
+            <Button asChild variant="primary">
+              <Link href="/obras/nova">
+                <Plus size={16} aria-hidden /> Nova obra
+              </Link>
+            </Button>
+          )
+        }
+      />
+
+      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <SearchInput value={busca} onChange={setBusca} placeholder="Buscar por nome, código, cliente ou cidade" label="Buscar obras" className="lg:w-80" />
+        <Segmented
+          label="Filtrar por status"
+          value={filtro}
+          onChange={setFiltro}
+          options={[
+            { value: 'todas', label: `Todas (${conta('todas')})` },
+            { value: 'ativa', label: `Em andamento (${conta('ativa')})` },
+            { value: 'pausada', label: `Pausadas (${conta('pausada')})` },
+            { value: 'encerrada', label: `Encerradas (${conta('encerrada')})` },
+          ]}
+          className="overflow-x-auto"
+        />
+        <div className="hidden lg:ml-auto lg:block">
+          <Segmented
+            label="Modo de exibição"
+            value={modo}
+            onChange={setModo}
+            options={[
+              { value: 'cards', label: 'Cartões' },
+              { value: 'tabela', label: 'Tabela' },
+            ]}
+          />
         </div>
-        <Link
-          href="/obras/nova"
-          className="hidden sm:flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
-        >
-          <Building2 size={15} />
-          Nova obra
-        </Link>
       </div>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-children">
-        {kpis.map(({ label, value, icon: Icon, iconClass, sub }) => (
-          <div key={label} className="bg-white border border-slate-200 rounded-xl p-5 card-hover">
-            <div className="flex items-start justify-between mb-3">
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${iconClass}`}>
-                <Icon size={18} />
-              </div>
-              <TrendingUp size={13} className="text-slate-300" />
-            </div>
-            <p className="text-3xl font-bold text-slate-900 mb-0.5">{value}</p>
-            <p className="text-xs font-semibold text-slate-700">{label}</p>
-            <p className="text-xs text-slate-400 mt-0.5">{sub}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Tabela de obras */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h2 className="font-semibold text-slate-900">Obras cadastradas</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{totalObras} no total</p>
-          </div>
-          <LayoutDashboard size={16} className="text-slate-300" />
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-[248px] rounded-xl" />
+          ))}
         </div>
-
-        {!obras?.length ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
-              <Building2 size={22} className="text-slate-400" />
-            </div>
-            <p className="text-slate-700 font-medium mb-1">Nenhuma obra cadastrada</p>
-            <p className="text-slate-400 text-sm">Cadastre a primeira obra para começar.</p>
-          </div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60">
-                <th className="text-left px-6 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wide">Obra</th>
-                <th className="text-left px-6 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wide hidden md:table-cell">Cliente</th>
-                <th className="text-left px-6 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wide hidden lg:table-cell">Início</th>
-                <th className="text-center px-6 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wide">Status</th>
-                <th className="px-6 py-3 w-10" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {obras.map((obra) => (
-                <tr key={obra.id} className="hover:bg-slate-50/70 transition-colors group">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
-                        <Building2 size={15} className="text-indigo-600" />
-                      </div>
-                      <span className="font-semibold text-slate-900">{obra.nome}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-slate-500 hidden md:table-cell">
-                    {obra.cliente ?? <span className="text-slate-300">—</span>}
-                  </td>
-                  <td className="px-6 py-4 text-slate-500 hidden lg:table-cell">
-                    {obra.data_inicio
-                      ? new Date(obra.data_inicio).toLocaleDateString('pt-BR')
-                      : <span className="text-slate-300">—</span>}
-                  </td>
-                  <td className="px-6 py-4 text-center">
-                    <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_BADGE[obra.status]}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[obra.status]}`} />
-                      {STATUS_LABEL[obra.status]}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <Link
-                      href={`/obras/${obra.id}`}
-                      className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium text-xs opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      Abrir <ArrowRight size={12} />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        {/* Resumo por status no footer */}
-        {!!obras?.length && (
-          <div className="px-6 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center gap-6">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {ativas} ativa{ativas !== 1 ? 's' : ''}
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-amber-400" />
-              {pausadas} pausada{pausadas !== 1 ? 's' : ''}
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-slate-300" />
-              {encerradas} encerrada{encerradas !== 1 ? 's' : ''}
-            </div>
-          </div>
-        )}
-      </div>
+      ) : lista.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={Building2}
+            title={busca || filtro !== 'todas' ? 'Nenhuma obra encontrada' : 'Nenhuma obra cadastrada'}
+            description={busca || filtro !== 'todas' ? 'Ajuste a busca ou o filtro de status.' : 'Cadastre a primeira obra para começar a registrar medições.'}
+            action={
+              busca || filtro !== 'todas' ? (
+                <Button variant="secondary" onClick={() => { setBusca(''); setFiltro('todas') }}>Limpar filtros</Button>
+              ) : perfil === 'GESTOR' ? (
+                <Button asChild variant="primary"><Link href="/obras/nova">Nova obra</Link></Button>
+              ) : undefined
+            }
+          />
+        </Card>
+      ) : modo === 'cards' ? (
+        <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {lista.map((o) => (
+            <ObraCard key={o.id} o={o} valores={valores} />
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <DataTable
+            rows={lista}
+            rowKey={(o) => o.id}
+            href={(o) => `/obras/${o.id}`}
+            columns={[
+              { key: 'nome', header: 'Obra', cell: (o) => <div><p className="font-medium text-zinc-900">{o.nome}</p><p className="text-xs text-zinc-500">{o.codigo} · {o.cidade}</p></div> },
+              { key: 'cliente', header: 'Cliente', cell: (o) => o.cliente },
+              { key: 'eng', header: 'Engenheiro', cell: (o) => o.engenheiro_nome },
+              { key: 'status', header: 'Status', cell: (o) => <ObraStatus status={o.status} /> },
+              { key: 'avanco', header: 'Avanço', align: 'right', cell: (o) => <span className="num">{o.avanco_fisico}%</span> },
+              ...(valores ? [{ key: 'contrato', header: 'Contrato', align: 'right' as const, cell: (o: ObraResumo) => <span className="num">{brl(o.valor_contrato)}</span> }, { key: 'prod', header: 'Produzido', align: 'right' as const, cell: (o: ObraResumo) => <span className="num font-semibold text-zinc-900">{brl(o.total_produzido)}</span> }] : []),
+            ]}
+          />
+        </Card>
+      )}
     </div>
   )
 }
