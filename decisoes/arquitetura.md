@@ -119,3 +119,45 @@ para um MVP e acelerando o desenvolvimento.
 - Positivas: auth pronto, storage pronto, realtime pronto, sem servidor de banco para gerenciar
 - Trade-offs: vendor lock-in no Supabase; mitigado pelo fato de ser PostgreSQL padrão — migração possível
 - Atenção: RLS mal configurado é falha de segurança crítica (ver skill `supabase-rls`)
+
+---
+
+### ADR-004 — Web First: pausar o mobile e focar no produto web
+**Data:** 2026-06-04 · **Status:** Aceito — em vigor
+
+Altera o escopo do ADR-001 (três superfícies simultâneas): o mobile fica pausado em scaffold e o
+web assume o fluxo completo, incluindo o registro de medição em campo.
+
+→ **Documento completo:** `decisoes/estrategia-web-first.md`
+
+---
+
+### ADR-005 — Interface completa sobre um repositório de dados demonstrativo
+**Data:** 2026-11-28 · **Status:** Aceito (vale para a Entrega 1)
+
+**Contexto:**
+A prioridade passou a ser entregar o produto visualmente completo antes de reconectar a infraestrutura
+(API no Railway fora do ar desde jul/2026). A interface precisava ser navegável em todos os módulos,
+com interações reais, sem criar um segundo aplicativo e sem tocar backend, banco, auth ou Stripe.
+
+**Decisão:**
+Todas as páginas do `apps/web` consomem dados por hooks React Query (`src/data/hooks.ts`) que chamam
+um único objeto `repo` (`src/data/index.ts`). Na Entrega 1, `repo` é o `demoRepository`: base fictícia
+gerada de forma determinística (`seed.ts`), guardada no `sessionStorage`, que aplica as regras de negócio
+(RN-001 a RN-041) e as restrições de perfil. O seletor de perfil e o login são demonstrativos; o
+middleware `bm_token` continua ativo e inalterado.
+
+**Alternativas consideradas:**
+- App de protótipo separado — descartada: o trabalho não seria reaproveitado.
+- Adaptador axios interceptando as rotas `/api/v1/*` — descartada: metade das telas novas usa dados que a
+  API ainda não expõe; o adaptador inventaria contratos de forma implícita e difícil de revisar.
+
+**Consequências:**
+- Positivas: Entrega 2 troca uma linha (`repo = apiRepository`) e implementa as mesmas assinaturas;
+  as regras ficam em `rules.ts` (funções puras), reaproveitáveis em testes.
+- Trade-offs: até lá, nada persiste fora do navegador e a restrição por perfil é só de interface.
+- Campos marcados como **proposto** em `src/data/types.ts` (histórico de preço, `substitui_id`,
+  registro de fechamento, periodicidade por obra, avanço físico) não existem no banco: precisam de
+  migration na Entrega 2.
+
+**Revisão em:** início da Entrega 2 (backend e dados).
