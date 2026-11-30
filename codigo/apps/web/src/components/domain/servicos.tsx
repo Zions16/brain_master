@@ -45,7 +45,7 @@ export function NovoServicoDialog({ open, onOpenChange, obraFixa }: { open: bool
             criar.mutate([{ obra_id: f.obra_id, nome: f.nome, categoria: f.categoria, unidade_medida: f.unidade_medida, valor_pagamento: pag, valor_cobranca: cob > 0 ? cob : 0, quantidade_prevista: parse(f.quantidade_prevista) || 0 }])
           }}
         >
-          <DialogBody className="grid gap-4 sm:grid-cols-2">
+          <DialogBody className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!obraFixa && (
               <Field label="Obra" htmlFor="s-obra" required error={tentou ? erros.obra || undefined : undefined} className="sm:col-span-2">
                 <Select id="s-obra" value={f.obra_id} onChange={set('obra_id')}>
@@ -125,7 +125,7 @@ export function ReajusteDialog({ servico, open, onOpenChange }: { servico: Servi
               <Info size={16} className="mt-0.5 shrink-0" aria-hidden />
               <p>O novo preço vale para medições registradas <strong>a partir de hoje</strong>. Medições anteriores continuam com o preço da época e não são recalculadas.</p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label={`Pago à equipe por ${u}`} htmlFor="r-pag" required error={tentou ? erros.pag || undefined : undefined} hint={`Atual: ${brl(servico.valor_pagamento)}${p > 0 && p !== servico.valor_pagamento ? ` · variação ${variacao > 0 ? '+' : ''}${variacao.toFixed(1).replace('.', ',')}%` : ''}`}>
                 <InputAddon prefix="R$"><Input id="r-pag" inputMode="decimal" value={pag} onChange={(e) => setPag(e.target.value)} className="num" /></InputAddon>
               </Field>

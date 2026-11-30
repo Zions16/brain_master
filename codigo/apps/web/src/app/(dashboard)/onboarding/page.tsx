@@ -101,7 +101,7 @@ export default function OnboardingPage() {
               <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500 text-zinc-950"><HardHat size={22} aria-hidden /></span>
               <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-zinc-900">Boas-vindas ao Brain Master, {primeiroNome(nome)}</h1>
               <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-zinc-600">Em quatro passos você deixa a primeira obra pronta para medir: cadastra a obra, a equipe, os serviços com o preço por unidade e registra a primeira medição.</p>
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+              <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {['Cada medição calcula o valor a pagar na hora', 'Correções nunca apagam o registro original', 'O fechamento gera a folha por produção', 'Cada perfil vê só o que precisa'].map((t) => (
                   <li key={t} className="flex gap-2.5 text-sm text-zinc-700"><Check size={16} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden />{t}</li>
                 ))}
@@ -113,7 +113,7 @@ export default function OnboardingPage() {
             <div>
               <h2 className="text-xl font-semibold text-zinc-900">Cadastre a primeira obra</h2>
               <p className="mt-1 text-sm text-zinc-600">Os demais dados (contrato, prazo, periodicidade) podem ser ajustados depois.</p>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Nome da obra" htmlFor="ob-nome" required className="sm:col-span-2"><Input id="ob-nome" value={obra.nome} onChange={(e) => setObra({ ...obra, nome: e.target.value })} placeholder="Ex.: Residencial Parque das Palmeiras" /></Field>
                 <Field label="Cliente" htmlFor="ob-cli" required><Input id="ob-cli" value={obra.cliente} onChange={(e) => setObra({ ...obra, cliente: e.target.value })} /></Field>
                 <Field label="Cidade" htmlFor="ob-cid"><Input id="ob-cid" value={obra.cidade} onChange={(e) => setObra({ ...obra, cidade: e.target.value })} /></Field>

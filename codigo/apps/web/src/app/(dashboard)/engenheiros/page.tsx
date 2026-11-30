@@ -37,7 +37,7 @@ export default function UsuariosPage() {
         description="Quem acessa a plataforma e com qual perfil. Funcionários de campo acessam pelo código, na página de cada um."
         actions={<Button variant="primary" onClick={() => { setF({ nome: '', email: '', perfil: 'ENGENHEIRO' }); setTentou(false); setNovo(true) }}><UserPlus size={16} aria-hidden /> Novo usuário</Button>}
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {(['GESTOR', 'ENGENHEIRO', 'FINANCEIRO', 'COMPRAS'] as const).map((p) => (
           <div key={p} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
             <div className="flex items-center justify-between"><Badge tone={TONE[p]}>{PERFIL_LABEL[p]}</Badge><span className="num text-sm font-semibold text-zinc-900">{(data ?? []).filter((u) => u.perfil === p).length}</span></div>

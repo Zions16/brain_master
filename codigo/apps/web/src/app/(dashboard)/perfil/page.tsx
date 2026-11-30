@@ -45,7 +45,7 @@ export default function PerfilPage() {
 
       <Card className="mt-6">
         <CardHeader title="Dados pessoais" icon={UserRound} />
-        <form className="grid gap-4 p-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); toast.success('Dados salvos (simulação)', { description: 'Nesta versão nada é enviado ao servidor.' }) }}>
+        <form className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); toast.success('Dados salvos (simulação)', { description: 'Nesta versão nada é enviado ao servidor.' }) }}>
           <Field label="Nome" htmlFor="p-nome" className="sm:col-span-2"><Input id="p-nome" value={nome} onChange={(e) => setNome(e.target.value)} /></Field>
           {!campo && <Field label="E-mail" htmlFor="p-email"><Input id="p-email" type="email" defaultValue={`${u.nome.split(' ')[0].toLowerCase()}@valenorte.demo`} /></Field>}
           <Field label="Telefone" htmlFor="p-tel"><Input id="p-tel" inputMode="tel" defaultValue="(81) 9 0000-0000" /></Field>

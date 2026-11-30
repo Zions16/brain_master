@@ -9,6 +9,8 @@ const syne = Syne({ subsets: ['latin'], variable: '--font-display', weight: ['60
 export const metadata: Metadata = {
   title: { default: 'Brain Master', template: '%s · Brain Master' },
   description: 'Gestão de obras: medição de produção, pagamentos e equipes.',
+  // Entrega 1 (demonstração com dados fictícios): fora dos buscadores. Rever na Entrega 2.
+  robots: { index: false, follow: false },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

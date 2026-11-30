@@ -19,7 +19,7 @@ export default function PlanosPage() {
   return (
     <div className="animate-fade-in">
       <PageHeader title="Planos" description="Preço por obra ativa. Sem contrato de longo prazo. 14 dias grátis para começar." breadcrumbs={[{ label: 'Assinatura', href: '/billing' }, { label: 'Planos' }]} />
-      <div className="grid items-start gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
         {PLANOS.map((p) => {
           const atual = a?.plano === p.id
           return (

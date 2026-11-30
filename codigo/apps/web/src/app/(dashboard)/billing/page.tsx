@@ -66,7 +66,7 @@ export default function BillingPage() {
             </div>
           )}
 
-          <div className="grid gap-6 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <Card className="overflow-hidden xl:col-span-2">
               <div className="flex flex-col gap-5 bg-zinc-950 p-6 text-white sm:flex-row sm:items-start sm:justify-between">
                 <div>
@@ -88,7 +88,7 @@ export default function BillingPage() {
                   <Button className="mt-4" variant="primary" onClick={() => toast(SEM_STRIPE)}><CreditCard size={16} aria-hidden /> Cadastrar forma de pagamento</Button>
                 </div>
               ) : (
-                <dl className="grid gap-5 p-6 sm:grid-cols-3">
+                <dl className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-3">
                   <div><dt className="flex items-center gap-1.5 text-xs text-zinc-500"><CalendarClock size={13} aria-hidden /> Próxima cobrança</dt><dd className="mt-1 text-sm font-semibold text-zinc-900">{a.status === 'canceled' ? 'Nenhuma' : dataCurta(a.proxima_cobranca)}</dd></div>
                   <div><dt className="flex items-center gap-1.5 text-xs text-zinc-500"><CreditCard size={13} aria-hidden /> Forma de pagamento</dt><dd className="mt-1 text-sm font-semibold text-zinc-900">{a.forma_pagamento ?? 'Não cadastrada'}</dd></div>
                   <div><dt className="text-xs text-zinc-500">Cliente desde</dt><dd className="mt-1 text-sm font-semibold text-zinc-900">{dataCurta(a.trial_inicio)}</dd></div>
@@ -98,7 +98,7 @@ export default function BillingPage() {
 
             <Card>
               <CardHeader title="Gerenciar assinatura" icon={Settings2} />
-              <div className="grid gap-2 p-5">
+              <div className="grid grid-cols-1 gap-2 p-5">
                 <Button asChild variant="secondary" className="justify-start"><Link href="/billing/planos"><ArrowUpRight size={16} aria-hidden /> Mudar de plano</Link></Button>
                 <Button variant="secondary" className="justify-start" onClick={() => toast(SEM_STRIPE)}><CreditCard size={16} aria-hidden /> Alterar forma de pagamento</Button>
                 <Button variant="secondary" className="justify-start" onClick={() => toast(SEM_STRIPE)}><Receipt size={16} aria-hidden /> Dados para nota fiscal</Button>

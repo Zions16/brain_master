@@ -12,7 +12,7 @@ import { colunasMedicao } from '@/components/domain/medicoes'
 import { ObraStatus } from '@/components/domain/status'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
 import { usePainelEngenheiro } from '@/data/hooks'
-import { brl, primeiroNome, relativo } from '@/lib/format'
+import { brl, primeiroNome, relativo, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 
 export default function EngenheiroPage() {
@@ -34,9 +34,9 @@ export default function EngenheiroPage() {
         <Stat label="Equipe em campo" icon={Users} loading={isLoading} value={d?.equipe} hint={`${d?.solicitacoes ?? 0} solicitações de material`} />
       </section>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {isLoading && <><CardLoading altura="h-32" /><CardLoading altura="h-32" /></>}
             {ativas.map((o) => (
               <Link key={o.id} href={`/obras/${o.id}`} className="group rounded-xl border border-zinc-200 bg-white p-5 shadow-card transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-zinc-300">
@@ -46,7 +46,7 @@ export default function EngenheiroPage() {
                 </div>
                 <div className="mt-4 flex justify-between text-xs"><span className="text-zinc-600">Avanço físico</span><span className="num font-semibold text-zinc-900">{o.avanco_fisico}%</span></div>
                 <Progress value={o.avanco_fisico} className="mt-1.5" label={`Avanço de ${o.nome}`} />
-                <p className="mt-3 text-xs text-zinc-500">{o.equipe_ativa} pessoas · {o.pendentes_aprovacao} medições pendentes</p>
+                <p className="mt-3 text-xs text-zinc-500">{contagem(o.equipe_ativa, 'pessoa', 'pessoas')} · {contagem(o.pendentes_aprovacao, 'medição pendente', 'medições pendentes')}</p>
               </Link>
             ))}
           </div>

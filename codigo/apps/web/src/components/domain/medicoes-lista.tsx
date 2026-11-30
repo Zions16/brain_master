@@ -63,7 +63,7 @@ export function MedicoesExplorer({ obraId, funcionarioId, hrefMedicao = (m) => `
             ]}
           />
         </div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {!obraId && (
             <Select value={obra} onChange={(e) => setObra(e.target.value)} aria-label="Filtrar por obra" className="h-9">
               <option value="">Todas as obras</option>

@@ -12,7 +12,7 @@ import { AlertaLista, AtividadeLista, CardLoading, ErroCarregar, QuickLink } fro
 import { colunasMedicao } from '@/components/domain/medicoes'
 import { ObraStatus } from '@/components/domain/status'
 import { useDashboard } from '@/data/hooks'
-import { brl, brlCompact, pct, primeiroNome } from '@/lib/format'
+import { brl, brlCompact, pct, primeiroNome, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 
@@ -79,7 +79,7 @@ export default function DashboardPage() {
         />
       </section>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           {isLoading || !d ? (
             <CardLoading />
@@ -101,7 +101,7 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {isLoading || !d ? (
               <>
                 <CardLoading altura="h-40" />
@@ -197,8 +197,8 @@ export default function DashboardPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader title="Acesso rápido" />
-            <div className="grid gap-2 p-5 pt-4">
-              <QuickLink href="/aprovacoes" icon={ClipboardCheck} titulo="Revisar aprovações" sub={d ? `${d.pendentes_aprovacao_qtd} medições · ${brl(d.pendentes_aprovacao_valor)}` : 'Carregando'} destaque={!!d?.pendentes_aprovacao_qtd} />
+            <div className="grid grid-cols-1 gap-2 p-5 pt-4">
+              <QuickLink href="/aprovacoes" icon={ClipboardCheck} titulo="Revisar aprovações" sub={d ? `${contagem(d.pendentes_aprovacao_qtd, 'medição', 'medições')} · ${brl(d.pendentes_aprovacao_valor)}` : 'Carregando'} destaque={!!d?.pendentes_aprovacao_qtd} />
               <QuickLink href="/medicoes/nova" icon={Ruler} titulo="Registrar medição" sub="Funcionário, serviço e quantidade" />
               <QuickLink href="/financeiro/pagamentos" icon={Wallet} titulo="Pagamentos pendentes" sub={d ? `${d.pagamentos_pendentes_qtd} a marcar como realizados` : 'Carregando'} />
               <QuickLink href="/funcionarios/novo" icon={UserPlus} titulo="Cadastrar funcionário" />

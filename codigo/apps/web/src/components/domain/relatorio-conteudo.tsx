@@ -20,7 +20,7 @@ export function RelatorioConteudo({ tipo, d, impressao }: { tipo: TipoRelatorio;
 
   if (tipo === 'producao') {
     return (
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className={`xl:col-span-2 ${cartao}`}>
           <CardHeader title={`Produção por ${d.serie_passo}`} description="Valor das medições aprovadas." />
           <div className="px-3 pb-4 pt-2 sm:px-5"><ColumnChart data={d.serie} x="rotulo" y="valor" nome="Produção" altura={240} /></div>
@@ -48,9 +48,9 @@ export function RelatorioConteudo({ tipo, d, impressao }: { tipo: TipoRelatorio;
   if (tipo === 'obras' || tipo === 'financeiro') {
     const margem = d.totais.receita - d.totais.custo
     return (
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {tipo === 'financeiro' && (
-          <div className="grid gap-4 sm:grid-cols-3 xl:col-span-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:col-span-3">
             {[
               ['Receita medida', brl(d.totais.receita)],
               ['Custo de mão de obra', brl(d.totais.custo)],
@@ -83,7 +83,7 @@ export function RelatorioConteudo({ tipo, d, impressao }: { tipo: TipoRelatorio;
 
   if (tipo === 'funcionarios') {
     return (
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className={cartao}>
           <CardHeader title="Maiores produções" />
           <div className="p-5"><RankingBars data={d.por_funcionario.slice(0, 8).map((f) => ({ label: f.nome, valor: f.valor }))} /></div>
@@ -103,7 +103,7 @@ export function RelatorioConteudo({ tipo, d, impressao }: { tipo: TipoRelatorio;
   const somar = (s: string) => d.pagamentos.filter((p) => p.status === s).reduce((a, p) => a + p.valor_total, 0)
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[['Pagos', brl(somar('realizado'))], ['Pendentes', brl(somar('pendente'))], ['Cancelados', brl(somar('cancelado'))]].map(([k, v]) => (
           <div key={k} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card"><p className="text-xs text-zinc-500">{k}</p><p className="num mt-1 text-lg font-semibold text-zinc-900">{v}</p></div>
         ))}

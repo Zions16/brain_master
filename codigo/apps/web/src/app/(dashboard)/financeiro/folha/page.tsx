@@ -46,7 +46,7 @@ export default function FolhaPage() {
         </Select>
       </div>
 
-      <section className="stagger mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="stagger mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Produção aprovada" loading={isLoading} value={brl(tot('producao'))} hint={`${linhas.length} funcionários com produção`} />
         <Stat label="Já pago" loading={isLoading} value={brl(tot('pago'))} />
         <Stat label="Fechado, pendente" loading={isLoading} value={brl(tot('pendente'))} />

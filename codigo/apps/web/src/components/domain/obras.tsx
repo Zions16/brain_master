@@ -63,7 +63,7 @@ export function ObraForm({ obra }: { obra?: ObraResumo }) {
       <Card className="p-5 sm:p-6">
         <h2 className="text-[15px] font-semibold text-zinc-900">Identificação</h2>
         <p className="mt-0.5 text-[13px] text-zinc-500">Como a obra aparece nas medições, relatórios e pagamentos.</p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nome da obra" htmlFor="o-nome" required error={e('nome')} className="sm:col-span-2">
             <Input id="o-nome" value={f.nome} onChange={set('nome')} placeholder="Ex.: Residencial Parque das Palmeiras" aria-invalid={!!e('nome')} />
           </Field>
@@ -89,7 +89,7 @@ export function ObraForm({ obra }: { obra?: ObraResumo }) {
       <Card className="p-5 sm:p-6">
         <h2 className="text-[15px] font-semibold text-zinc-900">Contrato, prazo e pagamento</h2>
         <p className="mt-0.5 text-[13px] text-zinc-500">A periodicidade define como a produção da equipe é fechada para pagamento.</p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Valor do contrato" htmlFor="o-valor" required error={e('valor')}>
             <InputAddon prefix="R$">
               <Input id="o-valor" inputMode="decimal" value={f.valor_contrato} onChange={(ev) => setF({ ...f, valor_contrato: ev.target.value.replace(/[^\d.,]/g, '') })} className="num" aria-invalid={!!e('valor')} />

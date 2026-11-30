@@ -15,7 +15,7 @@ import { ErroCarregar } from '@/components/domain/shared'
 import { useAprovacoes, useRepoMutation } from '@/data/hooks'
 import { repo } from '@/data'
 import type { MedicaoView } from '@/data'
-import { brl, dataCurta, dataHora, qtd, relativo } from '@/lib/format'
+import { brl, dataCurta, dataHora, qtd, relativo, contagem } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -94,7 +94,7 @@ export default function AprovacoesPage() {
     setEmLote(true)
     for (const id of marcadasValidas) await repo.aprovarMedicao(id, 'Aprovada em lote.')
     setEmLote(false)
-    toast.success(`${marcadasValidas.length} medições aprovadas`, { description: 'Simulação local. Nenhum dado foi enviado ao servidor.' })
+    toast.success(contagem(marcadasValidas.length, 'medição aprovada', 'medições aprovadas'), { description: 'Simulação local. Nenhum dado foi enviado ao servidor.' })
     setMarcadas([])
     qc.invalidateQueries()
   }
@@ -118,7 +118,7 @@ export default function AprovacoesPage() {
           ) : pendentes.length === 0 ? (
             <Card><EmptyState icon={CheckCheck} title="Fila zerada" description="Nenhuma medição aguardando aprovação. As novas medições dos engenheiros aparecem aqui." /></Card>
           ) : (
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
               <Card className="overflow-hidden">
                 <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
                   <label className="flex items-center gap-2 text-[13px] font-medium text-zinc-700">

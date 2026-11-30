@@ -11,7 +11,7 @@ import { SearchInput, Segmented, Tooltip } from '@/components/ui/misc'
 import { usePagamentos, useRepoMutation } from '@/data/hooks'
 import type { StatusPagamento } from '@/data/types'
 import { hojeISO } from '@/lib/dates'
-import { brl, dataCurta, rotuloCurtoPeriodo } from '@/lib/format'
+import { brl, dataCurta, rotuloCurtoPeriodo, contagem } from '@/lib/format'
 import { MotivoDialog } from './medicoes'
 import { PagamentoStatus } from './status'
 import { ErroCarregar } from './shared'
@@ -48,9 +48,9 @@ export function RealizarPagamentoDialog({ pagamento, open, onOpenChange }: { pag
             <div className="rounded-xl bg-zinc-900 p-4 text-white">
               <p className="text-[13px] text-zinc-300">Valor do período {rotuloCurtoPeriodo(pagamento.periodo_inicio, pagamento.periodo_fim)}</p>
               <p className="num mt-1 text-2xl font-semibold">{brl(pagamento.valor_total)}</p>
-              <p className="mt-1 text-xs text-zinc-400">{pagamento.total_medicoes} medições aprovadas{pagamento.fechamento_codigo ? ` · ${pagamento.fechamento_codigo}` : ''}</p>
+              <p className="mt-1 text-xs text-zinc-400">{contagem(pagamento.total_medicoes, 'medição aprovada', 'medições aprovadas')}{pagamento.fechamento_codigo ? ` · ${pagamento.fechamento_codigo}` : ''}</p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Forma de pagamento" htmlFor="p-forma">
                 <Select id="p-forma" value={forma} onChange={(e) => setForma(e.target.value)}>
                   <option>PIX</option>

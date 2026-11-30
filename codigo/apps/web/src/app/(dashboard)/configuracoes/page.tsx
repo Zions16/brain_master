@@ -23,7 +23,7 @@ export default function ConfiguracoesPage() {
       <PageHeader title="Configurações" description="Dados da empresa e padrões usados nas obras novas." />
       <Card>
         <CardHeader title="Empresa" icon={Building} />
-        <form onSubmit={salvar} className="grid gap-4 p-5 sm:grid-cols-2">
+        <form onSubmit={salvar} className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
           <Field label="Razão social" htmlFor="c-nome" className="sm:col-span-2"><Input id="c-nome" defaultValue={e?.nome} key={e?.nome} /></Field>
           <Field label="CNPJ" htmlFor="c-cnpj"><Input id="c-cnpj" defaultValue={e?.cnpj} key={e?.cnpj} className="num" /></Field>
           <Field label="Cidade" htmlFor="c-cid"><Input id="c-cid" defaultValue={e?.cidade} key={e?.cidade} /></Field>
@@ -32,7 +32,7 @@ export default function ConfiguracoesPage() {
       </Card>
       <Card className="mt-6">
         <CardHeader title="Padrões de medição e pagamento" icon={CalendarRange} />
-        <form onSubmit={salvar} className="grid gap-4 p-5 sm:grid-cols-2">
+        <form onSubmit={salvar} className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
           <Field label="Periodicidade padrão para obras novas" htmlFor="c-per" hint="Cada obra pode ter a sua (RN-012)."><Select id="c-per" defaultValue="quinzenal"><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="mensal">Mensal</option></Select></Field>
           <Field label="Medições do engenheiro" htmlFor="c-apr" hint="Regra RN-005, não configurável."><Select id="c-apr" disabled defaultValue="sempre"><option value="sempre">Sempre exigem aprovação do gestor</option></Select></Field>
           <div className="flex items-start gap-2.5 rounded-lg bg-zinc-50 p-3 text-xs leading-relaxed text-zinc-600 sm:col-span-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden />Regras fixas do produto: medições nunca são apagadas, correções exigem motivo, pagamento realizado é definitivo e reajustes de preço não são retroativos.</div>

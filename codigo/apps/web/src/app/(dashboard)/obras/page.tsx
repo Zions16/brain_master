@@ -20,7 +20,7 @@ type Filtro = 'todas' | 'ativa' | 'pausada' | 'encerrada'
 function ObraCard({ o, valores }: { o: ObraResumo; valores: boolean }) {
   const atraso = o.status === 'ativa' && o.progresso_prazo - o.avanco_fisico > 15
   return (
-    <Link href={`/obras/${o.id}`} className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-5 shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-pop">
+    <Link href={`/obras/${o.id}`} className="group flex min-w-0 flex-col rounded-xl border border-zinc-200 bg-white p-5 shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-pop">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="num text-xs font-semibold text-zinc-500">{o.codigo}</p>
@@ -116,7 +116,7 @@ export default function ObrasPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-[248px] rounded-xl" />
           ))}
@@ -137,7 +137,7 @@ export default function ObrasPage() {
           />
         </Card>
       ) : modo === 'cards' ? (
-        <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {lista.map((o) => (
             <ObraCard key={o.id} o={o} valores={valores} />
           ))}

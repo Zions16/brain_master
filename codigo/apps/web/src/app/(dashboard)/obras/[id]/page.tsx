@@ -10,7 +10,7 @@ import { ColumnChart } from '@/components/charts/Charts'
 import { CardLoading } from '@/components/domain/shared'
 import { colunasMedicao } from '@/components/domain/medicoes'
 import { useObra, useObraPainel } from '@/data/hooks'
-import { brl, dataCurta, num, pct, UNIDADE_LABEL } from '@/lib/format'
+import { brl, dataCurta, num, pct, UNIDADE_LABEL, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 
@@ -24,7 +24,7 @@ export default function ObraVisaoGeralPage({ params }: { params: { id: string } 
 
   if (compras) {
     return (
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Dados da obra" description="Informações para planejar compras e entregas." />
           <div className="p-5">{o && <DescList itens={[{ label: 'Endereço de entrega', value: `${o.endereco}, ${o.cidade}` }, { label: 'Engenheiro responsável', value: o.engenheiro_nome }, { label: 'Início', value: dataCurta(o.data_inicio) }, { label: 'Término previsto', value: dataCurta(o.data_prev_fim) }, { label: 'Equipe ativa', value: `${o.equipe_ativa} pessoas` }, { label: 'Avanço físico', value: `${o.avanco_fisico}%` }]} />}</div>
@@ -41,8 +41,8 @@ export default function ObraVisaoGeralPage({ params }: { params: { id: string } 
 
   return (
     <div className="space-y-6">
-      <section className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Produção acumulada" icon={TrendingUp} loading={isLoading} value={o ? brl(o.total_produzido) : ''} hint={o ? `${o.total_medicoes} medições registradas` : undefined} />
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Produção acumulada" icon={TrendingUp} loading={isLoading} value={o ? brl(o.total_produzido) : ''} hint={o ? contagem(o.total_medicoes, 'medição registrada', 'medições registradas') : undefined} />
         <Stat label="Pendente de aprovação" icon={ClipboardCheck} loading={isLoading} value={o?.pendentes_aprovacao ?? 0} hint="medições aguardando o gestor" />
         <Stat label="Equipe ativa" icon={Users} loading={isLoading} value={o?.equipe_ativa} hint={o?.ultima_medicao ? `Última medição em ${dataCurta(o.ultima_medicao)}` : 'Sem medições'} />
         <Stat
@@ -62,7 +62,7 @@ export default function ObraVisaoGeralPage({ params }: { params: { id: string } 
         />
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {carregandoPainel || !p ? (
           <div className="xl:col-span-2"><CardLoading /></div>
         ) : (
@@ -105,7 +105,7 @@ export default function ObraVisaoGeralPage({ params }: { params: { id: string } 
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader title="Serviços executados" description="Quantidade aprovada × quantidade prevista." action={<Button asChild variant="ghost" size="sm"><Link href={`/obras/${params.id}/servicos`}>Ver serviços</Link></Button>} />
           <ul className="space-y-4 p-5">

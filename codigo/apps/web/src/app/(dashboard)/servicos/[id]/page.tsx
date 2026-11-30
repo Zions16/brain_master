@@ -13,7 +13,7 @@ import { ReajusteDialog } from '@/components/domain/servicos'
 import { colunasMedicao } from '@/components/domain/medicoes'
 import { ErroCarregar } from '@/components/domain/shared'
 import { useRepoMutation, useServico } from '@/data/hooks'
-import { brl, dataCurta, num, UNIDADE_LABEL, UNIDADE_NOME } from '@/lib/format'
+import { brl, dataCurta, num, UNIDADE_LABEL, UNIDADE_NOME, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 
@@ -44,14 +44,14 @@ export default function ServicoPage({ params }: { params: { id: string } }) {
         }
       />
 
-      <section className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat emphasis label={`Preço pago por ${u}`} value={brl(s.valor_pagamento)} hint={`vigente desde ${dataCurta(s.precos[0].vigente_desde)}`} />
         <Stat label={`Preço cobrado por ${u}`} value={brl(s.valor_cobranca)} hint={`margem de ${margem.toFixed(1).replace('.', ',')}%`} />
         <Stat label="Executado (aprovado)" icon={Ruler} value={`${num(Math.round(s.executado))} ${u}`} hint={`de ${num(s.quantidade_prevista)} ${u} previstos`} />
         <Stat label="Valor produzido" value={brl(s.valor_produzido)} hint="pago ou a pagar à equipe" />
       </section>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-5">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader title="Histórico de preços" description="Cada reajuste vale a partir da data indicada. Nada é recalculado para trás." icon={History} />
           <ol className="p-5">
@@ -78,7 +78,7 @@ export default function ServicoPage({ params }: { params: { id: string } }) {
               <li key={p.valor_unitario} className="flex items-center justify-between gap-3 py-3 text-[13px]">
                 <span>
                   <span className="num block font-semibold text-zinc-900">{brl(p.valor_unitario)} / {u}</span>
-                  <span className="num text-xs text-zinc-500">{p.medicoes} medições · {num(p.quantidade)} {u}</span>
+                  <span className="num text-xs text-zinc-500">{contagem(p.medicoes, 'medição', 'medições')} · {num(p.quantidade)} {u}</span>
                 </span>
                 <span className="num font-semibold text-zinc-900">{brl(p.valor)}</span>
               </li>

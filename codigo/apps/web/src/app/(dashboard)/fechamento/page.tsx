@@ -13,7 +13,7 @@ import { useObras, usePreviewFechamento, useRepoMutation } from '@/data/hooks'
 import { periodoQueContem, rotuloPeriodo, ultimosPeriodos, type Periodo } from '@/data/rules'
 import type { Periodicidade } from '@/data/types'
 import { hojeISO } from '@/lib/dates'
-import { brl, num, UNIDADE_LABEL } from '@/lib/format'
+import { brl, num, UNIDADE_LABEL, contagem } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const ETAPAS = ['Período', 'Revisão', 'Confirmação']
@@ -95,9 +95,9 @@ function Conteudo() {
               </Select>
             </div>
             {emAndamento && <p className="flex items-start gap-2 rounded-lg bg-sky-50 p-3 text-[13px] text-sky-900"><Info size={15} className="mt-0.5 shrink-0" aria-hidden /> Este período ainda está em andamento. Na demonstração é possível fechá-lo antecipadamente para ver o fluxo completo.</p>}
-            <fieldset>
+            <fieldset className="min-w-0">
               <legend className="text-[13px] font-semibold text-zinc-800">Obras incluídas</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {candidatas.map((o) => {
                   const on = obrasSel.includes(o.id)
                   return (
@@ -126,7 +126,7 @@ function Conteudo() {
             <Skeleton className="h-96 w-full rounded-xl" />
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card"><p className="text-xs text-zinc-500">Período</p><p className="mt-1 font-semibold text-zinc-900">{prev.rotulo}</p></div>
                 <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card"><p className="text-xs text-zinc-500">Medições aprovadas</p><p className="num mt-1 font-semibold text-zinc-900">{linhas.reduce((a, l) => a + l.medicoes, 0)} · {new Set(linhas.map((l) => l.funcionario_id)).size} funcionários</p></div>
                 <div className="rounded-xl bg-zinc-900 p-4 text-white"><p className="text-xs text-zinc-400">Total devido</p><p className="num mt-1 text-xl font-semibold">{brl(total)}</p></div>
@@ -136,12 +136,12 @@ function Conteudo() {
                   {prev.avisos.pendentes_aprovacao > 0 && (
                     <li className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-950">
                       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden />
-                      <span className="flex-1"><strong>{prev.avisos.pendentes_aprovacao} medições pendentes</strong> ({brl(prev.avisos.pendentes_aprovacao_valor)}) não entram neste fechamento. Aprove antes se devem ser pagas agora.</span>
+                      <span className="flex-1"><strong>{contagem(prev.avisos.pendentes_aprovacao, 'medição pendente', 'medições pendentes')}</strong> ({brl(prev.avisos.pendentes_aprovacao_valor)}) não entram neste fechamento. Aprove antes se devem ser pagas agora.</span>
                       <Link href="/aprovacoes" className="shrink-0 font-semibold underline">Revisar</Link>
                     </li>
                   )}
-                  {prev.avisos.ja_fechadas > 0 && <li className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-[13px] text-zinc-700"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{prev.avisos.ja_fechadas} medições deste período já estão em outro fechamento e foram ignoradas.</li>}
-                  {prev.avisos.corrigidas_ou_canceladas > 0 && <li className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-[13px] text-zinc-700"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{prev.avisos.corrigidas_ou_canceladas} medições corrigidas ou canceladas não entram no cálculo (vale a substituta).</li>}
+                  {prev.avisos.ja_fechadas > 0 && <li className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-[13px] text-zinc-700"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{prev.avisos.ja_fechadas === 1 ? '1 medição deste período já está em outro fechamento e foi ignorada.' : `${prev.avisos.ja_fechadas} medições deste período já estão em outro fechamento e foram ignoradas.`}</li>}
+                  {prev.avisos.corrigidas_ou_canceladas > 0 && <li className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-[13px] text-zinc-700"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{contagem(prev.avisos.corrigidas_ou_canceladas, 'medição corrigida ou cancelada não entra', 'medições corrigidas ou canceladas não entram')} no cálculo (vale a substituta).</li>}
                 </ul>
               )}
               <Card>
@@ -161,7 +161,7 @@ function Conteudo() {
                               <Avatar nome={l.nome} size="sm" />
                               <span className="min-w-0 flex-1">
                                 <span className={cn('block truncate text-[13px] font-semibold', on ? 'text-zinc-900' : 'text-zinc-500 line-through')}>{l.nome}</span>
-                                <span className="block truncate text-xs text-zinc-500">{l.funcao} · {l.obra} · {l.medicoes} medições</span>
+                                <span className="block truncate text-xs text-zinc-500">{l.funcao} · {l.obra} · {contagem(l.medicoes, 'medição', 'medições')}</span>
                               </span>
                               <span className={cn('num text-sm font-semibold', on ? 'text-zinc-900' : 'text-zinc-400')}>{brl(l.valor)}</span>
                               <ChevronDown size={16} className={cn('shrink-0 text-zinc-400 transition-transform duration-200', exp && 'rotate-180')} aria-hidden />
@@ -194,7 +194,7 @@ function Conteudo() {
           <div className="p-6 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><ListChecks size={22} aria-hidden /></span>
             <h2 className="mt-4 text-lg font-semibold text-zinc-900">Confirmar fechamento de {prev.rotulo}</h2>
-            <p className="num mx-auto mt-2 max-w-md text-sm text-zinc-600">Serão gerados <strong className="text-zinc-900">{linhas.length} pagamentos pendentes</strong> para {new Set(linhas.map((l) => l.funcionario_id)).size} funcionários, totalizando</p>
+            <p className="num mx-auto mt-2 max-w-md text-sm text-zinc-600">Serão gerados <strong className="text-zinc-900">{contagem(linhas.length, 'pagamento pendente', 'pagamentos pendentes')}</strong> para {contagem(new Set(linhas.map((l) => l.funcionario_id)).size, 'funcionário', 'funcionários')}, totalizando</p>
             <p className="num mt-2 font-display text-3xl font-bold text-zinc-900">{brl(total)}</p>
           </div>
           <div className="space-y-3 border-t border-zinc-100 p-5">

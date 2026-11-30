@@ -56,7 +56,7 @@ function Conteudo({ id }: { id: string }) {
           </dl>
         </header>
 
-        <section className="grid gap-4 border-b border-zinc-200 py-6 sm:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 border-b border-zinc-200 py-6 sm:grid-cols-4">
           {[
             ['Total do fechamento', brl(f.valor_total)],
             ['Funcionários', String(f.total_funcionarios)],
@@ -114,7 +114,7 @@ function Conteudo({ id }: { id: string }) {
           </div>
         </section>
 
-        <footer className="mt-10 grid gap-10 border-t border-zinc-200 pt-8 text-xs text-zinc-500 sm:grid-cols-2">
+        <footer className="mt-10 grid grid-cols-1 gap-10 border-t border-zinc-200 pt-8 text-xs text-zinc-500 sm:grid-cols-2">
           <div><div className="mb-2 h-px bg-zinc-400" />Responsável pelo fechamento: {f.fechado_por_nome}</div>
           <div><div className="mb-2 h-px bg-zinc-400" />Conferência financeira</div>
           <p className="sm:col-span-2">Valores calculados somente com medições aprovadas do período {rotuloCurtoPeriodo(f.periodo_inicio, f.periodo_fim)}. Documento demonstrativo com dados fictícios.</p>

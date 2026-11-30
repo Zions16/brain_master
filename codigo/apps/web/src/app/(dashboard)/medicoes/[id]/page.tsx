@@ -107,10 +107,10 @@ export default function MedicaoDetalhePage({ params }: { params: { id: string } 
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
-            <div className="grid gap-px overflow-hidden rounded-t-xl bg-zinc-100 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-t-xl bg-zinc-100 sm:grid-cols-3">
               {[
                 ['Quantidade', qtd(m.quantidade, m.unidade)],
                 ['Preço unitário (na data)', brl(m.valor_unitario)],

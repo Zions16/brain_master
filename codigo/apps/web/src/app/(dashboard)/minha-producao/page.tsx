@@ -48,7 +48,7 @@ export default function MinhaProducaoPage() {
         <div className="px-3 pb-4 pt-2"><ColumnChart data={f.serie} x="rotulo" y="valor" nome="Produção" altura={200} destacarUltimo /></div>
       </Card>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Últimas medições" action={<Link href="/minha-producao/medicoes" className="flex items-center gap-1 text-[13px] font-semibold text-brand-700 hover:underline">Ver todas <ArrowRight size={14} aria-hidden /></Link>} icon={Ruler} />
           <ul className="divide-y divide-zinc-100 px-5 pb-2 pt-2">

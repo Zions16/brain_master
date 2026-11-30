@@ -51,7 +51,7 @@ export default function MateriaisPage() {
         <p><strong>Módulo em preparação.</strong> Esta tela mostra a estrutura prevista para a Fase 2 com dados ilustrativos. As regras de estoque, alertas (RN-020) e movimentações auditáveis (RN-021) ainda não estão implementadas e dependem de aprovação do escopo.</p>
       </div>
 
-      <section className="stagger mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="stagger mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Materiais cadastrados" icon={Boxes} loading={isLoading} value={data?.materiais.length} hint={`em ${obras.length} obras`} />
         <Stat label="Abaixo do mínimo" icon={AlertTriangle} loading={isLoading} value={baixos.length} hint="estoque igual ou menor que o mínimo" />
         <Stat label="Zerados" loading={isLoading} value={zerados.length} hint={zerados[0]?.nome ?? 'nenhum'} />

@@ -139,7 +139,7 @@ export function MedicaoForm({ obraFixa, obraInicial, onCriada, compacto }: { obr
 
   return (
     <form onSubmit={enviar} noValidate className={cn('grid gap-6', !compacto && 'lg:grid-cols-[1fr_300px]')}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {!obraFixa && (
           <Field label="Obra" htmlFor="m-obra" required error={tentou ? erros.obra : undefined} className="sm:col-span-2">
             <Select
@@ -251,7 +251,7 @@ export function CorrecaoDialog({ medicao, open, onOpenChange, onCorrigida }: { m
           }}
         >
           <DialogBody>
-            <div className="grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr]">
+            <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr]">
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
                 <p className="text-xs font-semibold text-zinc-500">Original #{medicao.numero}</p>
                 <p className="num mt-1 text-lg font-semibold text-zinc-500 line-through decoration-zinc-400">{qtd(medicao.quantidade, medicao.unidade)}</p>
@@ -271,7 +271,7 @@ export function CorrecaoDialog({ medicao, open, onOpenChange, onCorrigida }: { m
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[180px_1fr]">
               <Field label="Quantidade correta" htmlFor="c-qtd" required error={tentou ? erroQtd || undefined : undefined}>
                 <InputAddon suffix={UNIDADE_LABEL[medicao.unidade]}>
                   <Input id="c-qtd" inputMode="decimal" value={quantidade} onChange={(e) => setQuantidade(e.target.value.replace(/[^\d.,]/g, ''))} className="num" aria-invalid={tentou && !!erroQtd} />

@@ -184,7 +184,7 @@ export function StackedShare({ data: bruto, formato = brl }: { data: Array<{ lab
           <div key={d.label} title={`${d.label}: ${formato(d.valor)}`} style={{ width: `${(d.valor / total) * 100}%`, background: SERIES[i] }} />
         ))}
       </div>
-      <ul className="mt-3 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+      <ul className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
         {data.map((d, i) => (
           <li key={d.label} className="flex items-center justify-between gap-2 text-[13px]">
             <span className="flex min-w-0 items-center gap-2 text-zinc-700">

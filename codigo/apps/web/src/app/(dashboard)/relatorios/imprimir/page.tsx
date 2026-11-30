@@ -18,8 +18,8 @@ function Conteudo() {
   return (
     <div>
       <div className="no-print mb-5 flex items-center justify-between gap-3">
-        <Button asChild variant="ghost"><Link href="/relatorios"><ArrowLeft size={16} aria-hidden /> Voltar aos relatórios</Link></Button>
-        <Button variant="primary" onClick={() => window.print()}><Printer size={16} aria-hidden /> Imprimir ou salvar PDF</Button>
+        <Button asChild variant="ghost"><Link href="/relatorios"><ArrowLeft size={16} aria-hidden /> Voltar<span className="hidden sm:inline"> aos relatórios</span></Link></Button>
+        <Button variant="primary" onClick={() => window.print()}><Printer size={16} aria-hidden /> Imprimir<span className="hidden sm:inline"> ou salvar PDF</span></Button>
       </div>
       <article className="print-area mx-auto max-w-5xl rounded-xl border border-zinc-200 bg-white p-6 shadow-card sm:p-10">
         <header className="mb-6 flex flex-col gap-3 border-b border-zinc-200 pb-6 sm:flex-row sm:items-end sm:justify-between">

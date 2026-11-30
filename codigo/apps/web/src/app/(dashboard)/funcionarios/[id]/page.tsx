@@ -19,7 +19,7 @@ import { PagamentosLista } from '@/components/domain/pagamentos'
 import { ObraStatus } from '@/components/domain/status'
 import { ErroCarregar } from '@/components/domain/shared'
 import { useFuncionario } from '@/data/hooks'
-import { brl, dataCurta, num, UNIDADE_LABEL } from '@/lib/format'
+import { brl, dataCurta, num, UNIDADE_LABEL, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 
 export default function FuncionarioPage({ params }: { params: { id: string } }) {
@@ -57,9 +57,9 @@ export default function FuncionarioPage({ params }: { params: { id: string } }) 
         actions={perfil === 'GESTOR' && <Button variant="secondary" onClick={() => setEditar(true)}><Pencil size={15} aria-hidden /> Editar cadastro</Button>}
       />
 
-      <section className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Produção acumulada" icon={TrendingUp} value={brl(f.producao_total)} hint="medições aprovadas, todas as obras" />
-        <Stat label="Produção no mês" icon={CheckCircle2} value={brl(f.producao_mes)} hint={`${f.medicoes.filter((m) => m.status === 'ativa').length} medições aprovadas no total`} />
+        <Stat label="Produção no mês" icon={CheckCircle2} value={brl(f.producao_mes)} hint={`${contagem(f.medicoes.filter((m) => m.status === 'ativa').length, 'medição aprovada', 'medições aprovadas')} no total`} />
         <Stat label="Aguardando aprovação" icon={Clock3} value={brl(f.pendente_aprovacao)} hint="ainda não entra no pagamento" />
         <Stat
           emphasis
@@ -84,7 +84,7 @@ export default function FuncionarioPage({ params }: { params: { id: string } }) 
           <TabsTrigger value="dados">Dados profissionais</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="geral" className="grid gap-6 xl:grid-cols-3">
+        <TabsContent value="geral" className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <Card className="xl:col-span-2">
             <CardHeader title="Produção por semana" description="Valor das medições aprovadas." />
             <div className="px-3 pb-4 pt-2 sm:px-5"><ColumnChart data={f.serie} x="rotulo" y="valor" nome="Produção" destacarUltimo altura={220} /></div>
@@ -97,7 +97,7 @@ export default function FuncionarioPage({ params }: { params: { id: string } }) 
           </Card>
           <Card className="xl:col-span-3">
             <CardHeader title="Obras vinculadas" icon={Building2} />
-            <ul className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
               {f.obras.map((o) => (
                 <li key={o.id}>
                   <Link href={`/obras/${o.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3 transition-colors hover:border-zinc-300 hover:bg-zinc-50">
@@ -123,7 +123,7 @@ export default function FuncionarioPage({ params }: { params: { id: string } }) 
           </TabsContent>
         )}
 
-        <TabsContent value="dados" className="grid gap-6 lg:grid-cols-3">
+        <TabsContent value="dados" className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader title="Informações profissionais" />
             <div className="p-5">

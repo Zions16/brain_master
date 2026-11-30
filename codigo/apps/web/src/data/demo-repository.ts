@@ -286,8 +286,8 @@ export const demoRepository = {
       .sort((a, b) => b.custo - a.custo)
 
     const alertas: Array<{ id: string; titulo: string; descricao: string; href: string; severidade: 'atencao' | 'critico' | 'info' }> = []
-    if (pendAprov.length) alertas.push({ id: 'a-aprov', titulo: `${pendAprov.length} medições aguardando aprovação`, descricao: `Somam ${pendAprov.length ? soma(pendAprov.map((m) => m.valor_calculado)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''} e ainda não entram no pagamento.`, href: '/aprovacoes', severidade: 'atencao' })
-    if (pagPend.length) alertas.push({ id: 'a-pag', titulo: `${pagPend.length} pagamentos pendentes`, descricao: 'Gerados no último fechamento e ainda não marcados como realizados.', href: '/financeiro/pagamentos', severidade: 'atencao' })
+    if (pendAprov.length) alertas.push({ id: 'a-aprov', titulo: pendAprov.length === 1 ? '1 medição aguardando aprovação' : `${pendAprov.length} medições aguardando aprovação`, descricao: `Somam ${pendAprov.length ? soma(pendAprov.map((m) => m.valor_calculado)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''} e ainda não entram no pagamento.`, href: '/aprovacoes', severidade: 'atencao' })
+    if (pagPend.length) alertas.push({ id: 'a-pag', titulo: pagPend.length === 1 ? '1 pagamento pendente' : `${pagPend.length} pagamentos pendentes`, descricao: 'Gerados no último fechamento e ainda não marcados como realizados.', href: '/financeiro/pagamentos', severidade: 'atencao' })
     for (const o of ativasObras) {
       if (o.dias_restantes <= 45 && o.avanco_fisico < 90) alertas.push({ id: `a-prazo-${o.id}`, titulo: `${o.nome}: prazo apertado`, descricao: `${o.dias_restantes} dias para o término previsto, avanço físico de ${o.avanco_fisico}%.`, href: `/obras/${o.id}`, severidade: 'critico' })
     }

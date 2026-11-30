@@ -5,6 +5,11 @@ const brlFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BR
 const brlCompactFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 })
 const numFmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 
+/** "1 medição", "3 medições". */
+export function contagem(n: number, singular: string, plural: string): string {
+  return `${n.toLocaleString('pt-BR')} ${n === 1 ? singular : plural}`
+}
+
 export function brl(v: number): string {
   return brlFmt.format(v)
 }

@@ -12,7 +12,7 @@ import { RelatorioConteudo } from '@/components/domain/relatorio-conteudo'
 import { intervaloDoPreset, TIPOS_RELATORIO, useRelatorioFiltros, type Preset, type TipoRelatorio } from '@/components/domain/relatorios'
 import { ErroCarregar } from '@/components/domain/shared'
 import { useFuncionarios, useObras } from '@/data/hooks'
-import { brl } from '@/lib/format'
+import { brl, contagem } from '@/lib/format'
 
 export default function RelatoriosPage() {
   const { f, setF, data: d, isLoading, error } = useRelatorioFiltros()
@@ -52,7 +52,7 @@ export default function RelatoriosPage() {
             </div>
           )}
         </div>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <Select value={f.obra_id} onChange={(e) => setF({ ...f, obra_id: e.target.value })} aria-label="Obra" className="h-9">
             <option value="">Todas as obras</option>
             {(obras ?? []).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
@@ -63,7 +63,7 @@ export default function RelatoriosPage() {
           </Select>
           {d && (
             <p className="num flex items-center text-[13px] text-zinc-600 sm:col-span-2 xl:justify-end">
-              {d.rotulo} · {d.totais.medicoes} medições · <strong className="ml-1 text-zinc-900">{brl(d.totais.custo)}</strong>
+              {d.rotulo} · {contagem(d.totais.medicoes, 'medição', 'medições')} · <strong className="ml-1 text-zinc-900">{brl(d.totais.custo)}</strong>
             </p>
           )}
         </div>

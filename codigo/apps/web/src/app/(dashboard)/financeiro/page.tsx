@@ -38,7 +38,7 @@ export default function FinanceiroPage() {
         {d && <p className="flex items-center gap-1.5 text-[13px] text-zinc-600"><CalendarRange size={15} aria-hidden /> Período atual: <strong className="text-zinc-900">{d.periodo.rotulo}</strong></p>}
       </div>
 
-      <section className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label={`Produção no período ${PER[per].toLowerCase()}`} icon={Wallet} loading={isLoading} value={d ? brl(d.producao_periodo) : ''} hint="medições aprovadas no período atual" />
         <Stat label="Aguardando aprovação" icon={ClipboardCheck} loading={isLoading} value={d ? brl(d.aguardando_aprovacao) : ''} hint="entra no pagamento depois de aprovada" />
         <Stat label="Pago nos últimos 30 dias" icon={Banknote} loading={isLoading} value={d ? brl(d.pago_30d) : ''} hint="pagamentos marcados como realizados" />
@@ -61,7 +61,7 @@ export default function FinanceiroPage() {
         <p><strong>Pagamento realizado é definitivo.</strong> Depois de marcado como realizado, não volta a pendente nem muda de valor. Ajustes entram no período seguinte, com observação.</p>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         {isLoading || !d ? (
           <div className="xl:col-span-2"><CardLoading /></div>
         ) : (
@@ -87,7 +87,7 @@ export default function FinanceiroPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Valores por obra" description={`Produção no período atual (${d?.periodo.rotulo ?? ''}) e saldos a pagar.`} />
           <div className="mt-3">

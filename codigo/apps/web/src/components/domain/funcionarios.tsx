@@ -37,7 +37,7 @@ export function FuncionarioForm({ funcionario, onSalvo, onCancelar }: { funciona
       }}
       className="space-y-5"
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nome completo" htmlFor="f-nome" required error={tentou ? erros.nome || undefined : undefined} className="sm:col-span-2">
           <Input id="f-nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} aria-invalid={tentou && !!erros.nome} />
         </Field>
@@ -63,9 +63,9 @@ export function FuncionarioForm({ funcionario, onSalvo, onCancelar }: { funciona
           </Field>
         )}
       </div>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="text-[13px] font-semibold text-zinc-800">Obras vinculadas <span className="text-brand-700" aria-hidden>*</span></legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(obras ?? []).filter((o) => o.status !== 'encerrada' || f.obra_ids.includes(o.id)).map((o) => {
             const on = f.obra_ids.includes(o.id)
             return (
