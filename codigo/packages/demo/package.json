@@ -2,7 +2,7 @@
   "name": "@brain-master/demo",
   "version": "0.1.0",
   "private": true,
-  "description": "Camada de demonstração (dados fictícios, regras e repositório em memória) compartilhada por web e mobile. Importa apenas TIPOS de @brain-master/shared (sem dependência em tempo de execução).",
+  "description": "Camada de demonstração compartilhada por web e mobile: regras, formatação e rótulos (barrel) e a fonte de dados fictícia em ./fonte. Importa apenas TIPOS de @brain-master/shared e @brain-master/contracts.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
@@ -14,5 +14,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./*": "./src/*.ts"
-  }
+  },
+  "sideEffects": false
 }

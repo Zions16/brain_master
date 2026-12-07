@@ -11,6 +11,8 @@
     "doctor": "npx expo-doctor"
   },
   "dependencies": {
+    "@brain-master/api-client": "file:../../packages/api-client",
+    "@brain-master/contracts": "file:../../packages/contracts",
     "@brain-master/demo": "file:../../packages/demo",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo-google-fonts/syne": "^0.4.2",

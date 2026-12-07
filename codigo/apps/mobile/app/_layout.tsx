@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans'
 import { Syne_600SemiBold, Syne_700Bold } from '@expo-google-fonts/syne'
-import { prepararDadosDemo } from '@/data'
+import { prepararDados } from '@/data'
 import { useSessao } from '@/lib/sessao'
 import { ToastHost } from '@/components/ui'
 import { cor } from '@/constants/theme'
@@ -23,7 +23,7 @@ export default function RootLayout() {
   const hidratado = useSessao((s) => s.hidratado)
 
   React.useEffect(() => {
-    prepararDadosDemo().finally(() => setDadosProntos(true))
+    prepararDados().finally(() => setDadosProntos(true))
   }, [])
 
   // se as fontes falharem, o app abre com a fonte do sistema em vez de travar na abertura

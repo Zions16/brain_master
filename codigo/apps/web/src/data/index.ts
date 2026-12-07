@@ -1,24 +1,14 @@
 // Ponto único de acesso a dados da interface.
 //
-// Entrega 1 (atual): repositório de demonstração de @brain-master/demo, o mesmo
-// usado pelo app mobile. Entrega 2: criar `api-repository.ts` com as MESMAS
-// assinaturas usando `src/lib/api.ts` e trocar a linha `repo` abaixo.
-import { definirArmazenamentoDemo, definirSessaoDemo, demoRepository } from '@brain-master/demo'
-import { useAuthStore } from '@/store/auth'
+// O modo é escolhido no build (NEXT_PUBLIC_DATA_MODE=demo|api):
+//   demo — `./fonte`      dados fictícios (@brain-master/demo/fonte)
+//   api  — `./fonte.api`  API do Brain Master (@brain-master/api-client)
+// O next.config.js substitui `./fonte` por `./fonte.api` no modo api, então os
+// dois modos nunca convivem no mesmo bundle. As telas e os hooks não mudam.
+import { fonte } from './fonte'
 
-definirSessaoDemo(() => useAuthStore.getState().usuario)
-definirArmazenamentoDemo({
-  ler: (k) => (typeof window === 'undefined' ? null : window.sessionStorage.getItem(k)),
-  gravar: (k, v) => {
-    if (typeof window !== 'undefined') window.sessionStorage.setItem(k, v)
-  },
-  remover: (k) => {
-    if (typeof window !== 'undefined') window.sessionStorage.removeItem(k)
-  },
-})
+export const repo = fonte.repo
+export const MODO_DADOS = fonte.modo
+export const MODO_DEMONSTRACAO = fonte.modo === 'demo'
 
-export const repo = demoRepository
-export const MODO_DEMONSTRACAO = true
-
-export { DemoError } from '@brain-master/demo'
-export type { MedicaoView, ObraResumo, Repository } from '@brain-master/demo'
+export type { MedicaoView, ObraResumo, Repository, RepositorioApp } from '@brain-master/contracts'

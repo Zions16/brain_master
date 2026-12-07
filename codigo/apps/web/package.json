@@ -10,6 +10,8 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@brain-master/api-client": "*",
+    "@brain-master/contracts": "*",
     "@brain-master/demo": "*",
     "@brain-master/shared": "*",
     "@brain-master/validators": "*",

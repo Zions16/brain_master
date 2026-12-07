@@ -34,6 +34,9 @@ import type {
   UnidadeMedida,
   UsuarioSistema,
 } from './types'
+import type { MedicaoView, ObraResumo, RepositorioApp } from '@brain-master/contracts'
+
+export type { MedicaoView, ObraResumo }
 
 // ── Erros ────────────────────────────────────────────────────────────────────
 
@@ -119,19 +122,6 @@ function garantirFuncionarioVisivel(db: DemoDB, s: Sessao, funcionarioId: string
 
 // ── Views ────────────────────────────────────────────────────────────────────
 
-export interface MedicaoView extends Medicao {
-  obra_nome: string
-  obra_codigo: string
-  funcionario_nome: string
-  funcionario_funcao: string
-  servico_nome: string
-  servico_categoria: string
-  unidade: UnidadeMedida
-  medido_por_nome: string
-  aprovado_por_nome?: string
-  /** fechamento que já incluiu esta medição (não pode mais ser corrigida/cancelada) */
-  fechada_em?: { pagamento_id: string; fechamento_codigo?: string; status: Pagamento['status'] }
-}
 
 function nomeUsuario(db: DemoDB, id: string | undefined): string {
   if (!id) return ''
@@ -170,20 +160,6 @@ function viewMedicao(db: DemoDB, m: Medicao): MedicaoView {
   }
 }
 
-export interface ObraResumo extends Obra {
-  engenheiro_nome: string
-  total_produzido: number
-  total_cobranca: number
-  total_pago: number
-  total_pagamento_pendente: number
-  producao_em_aberto: number
-  total_medicoes: number
-  pendentes_aprovacao: number
-  equipe_ativa: number
-  ultima_medicao?: string
-  progresso_prazo: number
-  dias_restantes: number
-}
 
 function resumoObra(db: DemoDB, o: Obra): ObraResumo {
   const meds = db.medicoes.filter((m) => m.obra_id === o.id)
@@ -1304,6 +1280,4 @@ export const demoRepository = {
     salvarDB()
     return true
   },
-}
-
-export type Repository = typeof demoRepository
+} satisfies RepositorioApp

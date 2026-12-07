@@ -1,7 +1,7 @@
 // Regras de negócio puras (sem I/O). Espelham regras/negocio.md.
 // Ficam isoladas para serem reaproveitadas/testadas quando o backend for conectado.
 import { addDays, inicioDaSemana, parseISODate, toISODate, ultimoDiaDoMes, entre } from './dates'
-import type { Medicao, Pagamento, Periodicidade } from './types'
+import type { Medicao, Pagamento, Periodicidade, Periodo } from './types'
 
 export const MOTIVO_MIN = 10
 
@@ -54,11 +54,8 @@ export function totalPeriodo(
   return { total: Math.round(total * 100) / 100, quantidade }
 }
 
-export interface Periodo {
-  inicio: string
-  fim: string
-  rotulo: string
-}
+// Periodo vive em @brain-master/contracts (Sprint 1); reexportado aqui por compatibilidade.
+export type { Periodo }
 
 /** RN-012 — períodos semanal (seg–dom), quinzenal (1–15 / 16–fim) ou mensal. */
 export function periodoQueContem(iso: string, tipo: Periodicidade): Periodo {
