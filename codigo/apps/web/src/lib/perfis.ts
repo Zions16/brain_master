@@ -23,32 +23,7 @@ import {
 } from 'lucide-react'
 import type { Perfil } from '@/data/types'
 
-export const PERFIL_LABEL: Record<Perfil, string> = {
-  GESTOR: 'Gestor',
-  ENGENHEIRO: 'Engenheiro',
-  FUNCIONARIO: 'Funcionário',
-  FINANCEIRO: 'Financeiro',
-  COMPRAS: 'Compras',
-}
-
-export const PERFIL_DESCRICAO: Record<Perfil, string> = {
-  GESTOR: 'Visão completa: obras, equipe, medições, aprovações, financeiro e assinatura.',
-  ENGENHEIRO: 'Registra medições nas obras vinculadas e acompanha a equipe em campo.',
-  FUNCIONARIO: 'Vê somente a própria produção, medições e pagamentos.',
-  FINANCEIRO: 'Folha, fechamento de período, pagamentos e relatórios financeiros.',
-  COMPRAS: 'Materiais, estoque e solicitações. Sem acesso a valores de mão de obra.',
-}
-
-export const PERFIS: Perfil[] = ['GESTOR', 'ENGENHEIRO', 'FUNCIONARIO', 'FINANCEIRO', 'COMPRAS']
-
-/** Usuário de demonstração assumido por cada perfil. */
-export const USUARIO_DEMO: Record<Perfil, { id: string; nome: string }> = {
-  GESTOR: { id: 'u-gestor', nome: 'Marina Albuquerque' },
-  ENGENHEIRO: { id: 'u-eng-rafael', nome: 'Rafael Teixeira' },
-  FUNCIONARIO: { id: 'func-josue', nome: 'Josué Ferreira da Silva' },
-  FINANCEIRO: { id: 'u-fin', nome: 'Patrícia Moura' },
-  COMPRAS: { id: 'u-compras', nome: 'Diego Barros' },
-}
+export { PERFIL_LABEL, PERFIL_DESCRICAO, PERFIS, USUARIO_DEMO } from '@brain-master/demo'
 
 export const HOME_POR_PERFIL: Record<Perfil, string> = {
   GESTOR: '/dashboard',

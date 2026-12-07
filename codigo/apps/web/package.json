@@ -10,6 +10,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@brain-master/demo": "*",
     "@brain-master/shared": "*",
     "@brain-master/validators": "*",
     "@hookform/resolvers": "^3.9.0",

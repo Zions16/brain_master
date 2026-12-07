@@ -1,0 +1,18 @@
+{
+  "name": "@brain-master/demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Camada de demonstração (dados fictícios, regras e repositório em memória) compartilhada por web e mobile. Importa apenas TIPOS de @brain-master/shared (sem dependência em tempo de execução).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  }
+}

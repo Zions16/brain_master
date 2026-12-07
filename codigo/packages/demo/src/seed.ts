@@ -2,7 +2,7 @@
 // Todos os nomes, empresas e valores são FICTÍCIOS. Nenhum dado real de usuário é usado.
 // Os totais (pagamentos, fechamentos, dashboards) são DERIVADOS das medições geradas,
 // então os números são coerentes entre si em todas as telas.
-import { addDays, diffDays, hojeISO, parseISODate } from '@/lib/dates'
+import { addDays, diffDays, hojeISO, parseISODate } from './dates'
 import { calcularValor, periodoQueContem, totalPeriodo, type Periodo } from './rules'
 import type {
   AtividadeRecente,
@@ -148,7 +148,17 @@ export function gerarBaseDemo(hoje: string = hojeISO()): DemoDB {
   const rint = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1))
   const pick = <T,>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)]
   const dia = (rel: number) => addDays(hoje, rel)
-  const ts = (iso: string, h = 17, m = 30) => `${iso}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
+  // registros de hoje nunca ficam no futuro: horário limitado a alguns minutos antes de agora
+  const agora = new Date()
+  const minAgora = agora.getHours() * 60 + agora.getMinutes()
+  const ts = (iso: string, h = 17, m = 30) => {
+    if (iso === hoje && h * 60 + m > minAgora) {
+      const t = Math.max(0, minAgora - 5 - ((h * 7 + m) % 50))
+      h = Math.floor(t / 60)
+      m = t % 60
+    }
+    return `${iso}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
+  }
 
   const usuarios = USUARIOS.map((u, i) => ({ ...u, ultimo_acesso: ts(dia(-(i % 3)), 8 + i, 12 + i * 7) }))
 

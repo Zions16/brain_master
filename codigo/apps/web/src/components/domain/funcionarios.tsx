@@ -6,8 +6,8 @@ import { useObras, useRepoMutation } from '@/data/hooks'
 import type { Funcionario, TipoPagamento } from '@/data/types'
 import { cn } from '@/lib/utils'
 
-export const FUNCOES = ['Pedreiro', 'Servente', 'Armador', 'Carpinteiro', 'Eletricista', 'Encanador', 'Pintor', 'Pintora', 'Gesseiro', 'Azulejista', 'Mestre de obras']
-export const TIPO_PAGAMENTO_LABEL: Record<TipoPagamento, string> = { POR_PRODUCAO: 'Por produção', DIARIA: 'Diária', HORA: 'Por hora', MISTO: 'Misto' }
+import { FUNCOES, TIPO_PAGAMENTO_LABEL } from '@brain-master/demo'
+export { FUNCOES, TIPO_PAGAMENTO_LABEL }
 
 export function FuncionarioForm({ funcionario, onSalvo, onCancelar }: { funcionario?: Pick<Funcionario, 'id' | 'nome' | 'funcao' | 'telefone' | 'obra_ids' | 'tipo_pagamento' | 'ativo'>; onSalvo?: (f: Funcionario) => void; onCancelar?: () => void }) {
   const { data: obras } = useObras()

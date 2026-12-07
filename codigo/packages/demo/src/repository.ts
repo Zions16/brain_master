@@ -1,13 +1,12 @@
 // Repositório de DEMONSTRAÇÃO.
 //
-// Implementa, em memória, as operações que a interface usa. Aplica as regras de
+// Compartilhado por web e mobile (packages/demo). Implementa, em memória, as operações que a interface usa. Aplica as regras de
 // negócio (regras/negocio.md) e as restrições de perfil para que a demonstração
 // se comporte como o produto deve se comportar. NÃO é segurança: a proteção real
 // fica na API (service/controller) e na RLS. Na Entrega 2, um `apiRepository`
 // com as mesmas assinaturas substitui este arquivo sem mudar as páginas.
-import { useAuthStore } from '@/store/auth'
-import { addDays, diffDays, entre, hojeISO, inicioDaSemana, parseISODate, toISODate } from '@/lib/dates'
-import { carregarDB, restaurarDB, salvarDB } from './demo-db'
+import { addDays, diffDays, entre, hojeISO, inicioDaSemana, parseISODate, toISODate } from './dates'
+import { carregarDB, restaurarDB, salvarDB } from './db'
 import {
   calcularValor,
   entraNoPagamento,
@@ -50,14 +49,22 @@ const naoEncontrado = (o: string) => new DemoError(404, `${o} não encontrado(a)
 
 // ── Sessão e latência simulada ───────────────────────────────────────────────
 
-interface Sessao {
+export interface UsuarioSessaoDemo {
   id: string
   nome: string
   perfil: Perfil
 }
+type Sessao = UsuarioSessaoDemo
+
+// Cada app (web, mobile) informa quem está na sessão de demonstração.
+let obterSessao: () => UsuarioSessaoDemo | null | undefined = () => null
+
+export function definirSessaoDemo(fn: () => UsuarioSessaoDemo | null | undefined): void {
+  obterSessao = fn
+}
 
 function sessao(): Sessao {
-  const u = useAuthStore.getState().usuario
+  const u = obterSessao()
   if (!u) throw new DemoError(403, 'Sessão de demonstração não iniciada.')
   return { id: u.id, nome: u.nome, perfil: u.perfil }
 }

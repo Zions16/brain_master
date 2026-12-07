@@ -2,6 +2,8 @@ const { withSentryConfig } = require('@sentry/nextjs')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // pacote do monorepo publicado como TypeScript (fonte)
+  transpilePackages: ['@brain-master/demo'],
   eslint: {
     ignoreDuringBuilds: true,
   },
