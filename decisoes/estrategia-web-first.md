@@ -11,7 +11,8 @@
 ### ADR-004 — Web First: pausar o mobile e focar no produto web comercial
 **Data da decisão:** 2026-06-04
 **Data do registro:** 2026-08-04
-**Status:** Aceito — em vigor
+**Status:** Aceito — **revisto em 2026-11-30**: o mobile foi retomado a pedido da usuária para a
+demonstração (ver ADR-006 em `arquitetura.md`). O web continua sendo o produto comercial principal.
 
 **Contexto:**
 

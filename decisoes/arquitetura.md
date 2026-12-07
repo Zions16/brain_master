@@ -161,3 +161,44 @@ middleware `bm_token` continua ativo e inalterado.
   migration na Entrega 2.
 
 **Revisão em:** início da Entrega 2 (backend e dados).
+
+---
+
+### ADR-006 — Mobile retomado sobre a mesma camada de demonstração do web
+**Data:** 2026-11-30 · **Status:** Aceito (Entrega 1 do mobile)
+
+**Contexto:**
+A usuária pediu para retomar o app mobile (pausado pelo ADR-004) e entregá-lo navegável para
+demonstração, com os 5 perfis, sem backend. O `apps/mobile` existente era só um scaffold
+(login + tela vazia) e **não abria**: o `package.json` raiz força `react@18.3.1` em todo o workspace
+(exigência do Next 14), enquanto o React Native 0.81 do Expo SDK 54 exige React 19.1.
+
+**Decisão:**
+1. **Mesmo app, sem recriar:** `codigo/apps/mobile` (Expo SDK 54 + Expo Router 6) foi reescrito por dentro.
+2. **Instalação própria:** `apps/mobile` saiu dos `workspaces` npm (`apps/web`, `apps/api`, `packages/*`)
+   e tem `package-lock.json` próprio. Assim o mobile usa React 19 e o web continua no React 18.
+3. **Regras sem duplicação:** tipos, regras (RN-001…), base fictícia, formatação e o repositório de
+   demonstração saíram de `apps/web/src/data` e `src/lib` para o pacote `packages/demo`
+   (`@brain-master/demo`), consumido pelo web (workspace + `transpilePackages`) e pelo mobile
+   (`file:../../packages/demo` + `metro.config.js` com `watchFolders`). O web manteve os mesmos
+   caminhos de import por meio de reexportações.
+4. **Injeção de dependências da demo:** o pacote não conhece navegador nem React Native. Cada app
+   injeta onde guardar a base (`definirArmazenamentoDemo`: web = sessionStorage, mobile = AsyncStorage
+   pré-carregado em memória) e quem está na sessão (`definirSessaoDemo`).
+5. **Entrega 2:** o app fala **só com a API** (`lib/api.ts`, JWT no Keychain/Keystore via
+   `expo-secure-store` em `lib/token-seguro.ts`). O cliente Supabase direto foi removido do mobile:
+   autorização por empresa/obra/perfil fica na API e na RLS.
+
+**Alternativas consideradas:**
+- `create-expo-app` novo — descartada: criaria um segundo app e perderia o vínculo com o monorepo.
+- Subir o web para React 19 — descartada: exige Next 15 e mexe no web que está em demonstração comercial.
+- Copiar `src/data` para o mobile — descartada: duplicaria as regras de negócio.
+
+**Consequências:**
+- Positivas: uma única implementação das regras demonstrativas para web e mobile; o mobile builda
+  sozinho no EAS (`apps/mobile` + `packages/demo`).
+- Trade-offs: `turbo` não orquestra mais o mobile (rodar `npm` dentro de `apps/mobile`);
+  `packages/demo` importa só **tipos** de `@brain-master/shared` (sem dependência em tempo de execução).
+- As regras em `packages/demo` são demonstrativas: na Entrega 2 a fonte da verdade é a API.
+
+**Revisão em:** início da Entrega 2 (conexão com a API).

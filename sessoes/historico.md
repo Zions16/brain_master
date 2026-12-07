@@ -51,3 +51,4 @@
 | Sprint 20 — Funcionários por obra | Concluído | Implementado em Sprint 12/sessão Jun-01 |
 | Sprint 21 — Relatório de fechamento | Concluído | Implementado em sessão Jun-02 |
 | Sprint 22 — Testes de integração | Não iniciado | Pulado — priorizado deploy em Sprint 23 |
+- 2026-11-30 · Demo web publicada na Vercel (projeto separado) e app mobile Expo retomado com `packages/demo` compartilhado (ADR-006); testado no emulador Android.

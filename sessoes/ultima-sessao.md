@@ -1,11 +1,52 @@
 # Última Sessão
 
 ## Data
-2026-11-28 (interface) · 2026-11-30 (demo publicada na Vercel)
+2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58)
+
+## Sessão 2026-12-07 (tarde): auditoria para a finalização do produto
+- O mobile SDK 58 **abriu no Samsung pelo Expo Go** (confirmado pela usuária).
+- Auditoria completa (Git, arquitetura, segurança). Resultado em
+  **`PLANO_FINALIZACAO_BRAIN_MASTER.md`** (raiz do projeto). Nada foi implementado nem commitado.
+- **Achados confirmados no código:**
+  - Vazamento entre empresas em `GET /medicoes/pendentes` (`listarPendentesAprovacao` ignora
+    `_empresaId`).
+  - `JWT_SECRET` com valor padrão fora de `production`.
+  - RN-031 e RN-032 não aplicadas na API.
+  - Códigos FUN/ENG com `Math.random` e 5 caracteres.
+  - Nenhum trigger de imutabilidade (RN-002/040/041).
+  - Críticos de dependência: `fast-jwt`, `next`, `@sentry/nextjs`, `proxy-addr`.
+  - A correção de medição na API viola RN-003.
+- **Verificado:** API com 16 testes passando; `tsc` OK em api, web, shared, validators e demo; Railway
+  responde 404 em `/health` (fora do ar); nenhum segredo versionado.
+- **Recomendação:** começar pelo Módulo 1 (Infra). Ordem: commits organizados → Supabase local →
+  Fastify 5 + `@fastify/jwt` 10 + `JWT_SECRET` obrigatório + correção do vazamento, com testes de
+  integração.
+- **Decisões pendentes da usuária:** seção 6 do plano (trial 7 ou 14 dias, escopo do engenheiro,
+  staging, forma dos commits, branches antigas).
+
+## Sessão 2026-12-04 a 2026-12-07: mobile no Samsung e migração para o SDK 58
+- **Auditoria (12-04):** o mobile tinha as 13 áreas de tela pedidas, com tsc, doctor e bundle OK.
+  Achado principal: nada do mobile estava commitado (77 alterações pendentes).
+- **"Something went wrong" no Expo Go:** a causa foi o `expo start` rodando sem login e sem terminal
+  interativo. O CLI tentava assinar o manifesto e respondia HTTP 500. A correção é
+  `npx expo start --offline`. Não era erro de código.
+- **"Incompatible with this version of Expo Go":** o Expo Go da Play Store é SDK 58, e o app era 54.
+  A usuária decidiu migrar o app.
+- **Migração (12-07):** feita na branch `feat/mobile-sdk-58`, com backup em
+  `~/Brain Master/backups-mobile/`. Passos 54 → 55 → 57 → 58.
+  - Versões finais: expo 58.1.1, RN 0.88.1, React 19.3.0, expo-router 58.0.34, TS 6.0.3.
+  - 7 arquivos alterados: `package.json`, `package-lock.json`, `app.json`, `tsconfig.json`, `Campos.tsx`,
+    `(tabs)/_layout.tsx` e `(tabs)/medicoes.tsx`. Nenhuma tela, visual ou regra mudou.
+  - Detalhes e tabela de versões: `codigo/apps/mobile/README.md` ("Migração para o SDK 58").
+  - Verificado: tsc, doctor 20/20, `install --check` e export de Android e iOS.
+  - **Não verificado:** o app aberto em aparelho (o emulador travou no boot).
+- **Como abrir no Samsung:** em `codigo/apps/mobile`, com o Node 22, rodar
+  `npx expo start --clear --offline` e ler o QR `exp://192.168.15.6:8081` pelo Expo Go 58.
+- **Sem commit:** a usuária autoriza depois de revisar o diff.
 
 ## Fase / Entrega atual
 **Entrega 1 — Interface (100% visual): CONCLUÍDA** na branch `feat/interface-demo` (commits 480714a e e813f1c, sem push).
-Demo publicada na Vercel para o cliente (ver abaixo). Próximo: refinamento visual tela por tela.
+Demo publicada na Vercel para o cliente e app mobile de demonstração pronto (ver abaixo).
 
 > ⚠️ **Esta versão é demonstrativa.** Interface e interações completas, mas **sem integração real com
 > backend, autenticação e segurança**. Todos os dados vêm de um repositório de demonstração no navegador
@@ -15,6 +56,56 @@ Sessão anterior (2026-08-04, infra/Railway fora do ar) resumida em `sessoes/his
 O bloqueio de infra continua valendo para a Entrega 2 (ver "Próxima ação").
 
 ---
+
+## App mobile retomado (2026-11-30) · ADR-006
+- `codigo/apps/mobile` (Expo SDK 54, RN 0.81, Expo Router 6) **reescrito por dentro**, sem criar outro app.
+  Não abria antes: o workspace forçava React 18 e o RN 0.81 exige React 19. Agora o mobile tem
+  instalação própria (fora dos `workspaces`), com `package-lock.json` próprio.
+- Regras, base fictícia, tipos e formatação foram movidos de `apps/web/src/data` e `src/lib` para
+  `codigo/packages/demo` (`@brain-master/demo`). Web e mobile usam o mesmo código; o web manteve os
+  caminhos de import com reexportações.
+- **Telas:**
+  - Login e cadastro simulados.
+  - Início de cada um dos 5 perfis.
+  - Obras, funcionários e serviços.
+  - Medições, com a cadeia de correções.
+  - Nova medição.
+  - Aprovações, inclusive em lote.
+  - Financeiro e folha.
+  - Pagamentos com confirmação.
+  - Fechamento em 3 etapas e histórico.
+  - Relatórios com compartilhamento.
+  - Assinatura e planos.
+  - Usuários, notificações, perfil e configurações.
+  - Materiais (prévia da Fase 2).
+- Abas por perfil; o seletor de perfil é só da demo; dados guardados no aparelho (AsyncStorage).
+- Preparado para a Entrega 2:
+  - `lib/api.ts` fala só com a API, nunca com o Supabase direto.
+  - O JWT fica no Keychain/Keystore (`lib/token-seguro.ts`).
+  - `data/index.ts` é o ponto único de troca do repositório.
+- EAS: `eas.json` com perfis development, preview (APK), preview-simulator e production;
+  `app.json` com `projectId` bd39f964-d013-4f57-ae7e-4172b4220fef, slug `brain-master` e bundle
+  `com.brainmaster.obras`. **Falta a usuária rodar `eas login` + `eas init`** (exige a conta dela).
+- **Verificação:**
+  - Mobile: `tsc` OK, expo-doctor 18/18, `expo export` de Android e iOS OK, nenhum segredo no bundle.
+  - Web: tsc, lint e build OK depois da mudança para o pacote.
+  - Testes no emulador Android pelo Expo Go:
+    - 5 perfis e aprovação.
+    - Correção (cadeia preservada) e fechamento quinzenal (FCH gerado).
+    - Pagamento com confirmação.
+    - Medição do engenheiro pendente.
+    - Persistência depois de reabrir o app.
+  - **iOS não verificado:** não há Xcode nesta máquina.
+- Bugs achados no Android e corrigidos:
+  - O teclado cobria as folhas inferiores (edge-to-edge).
+  - A barra de abas ficava sob a barra de gestos.
+  - Indicadores com larguras desiguais.
+  - Rótulos espremidos em listas de pares.
+  - Abas truncadas no detalhe da obra.
+  - Plurais errados.
+  - Horários de hoje no futuro na base fictícia.
+- Prints: `docs/prints-mobile/` (15 imagens do emulador Android).
+- Como rodar: `codigo/apps/mobile/README.md`.
 
 ## Demo comercial publicada (2026-11-30)
 - **URL pública:** https://brain-master-demo-hazel.vercel.app (abre direto na escolha de perfil)

@@ -1,10 +1,49 @@
 # Tarefas em Andamento — Brain Master
 
-## DIREÇÃO ATUAL: Web First
-Mobile pausado. Foco total no produto web comercial.
-Ver decisão: `decisoes/estrategia-web-first.md`
+## DIREÇÃO ATUAL: Web First + mobile de demonstração
+O web continua como produto comercial principal. O mobile foi retomado em 2026-11-30 para a demo
+(ADR-006). Ver `decisoes/estrategia-web-first.md`.
 
-**Atualizado em:** 2026-11-28
+**Atualizado em:** 2026-12-07
+
+---
+
+## Finalização do produto (Entrega 2) [PLANEJADA em 2026-12-07]
+Plano completo: `PLANO_FINALIZACAO_BRAIN_MASTER.md`. Módulos 1→12; nada iniciado.
+
+- [ ] Usuária decide a seção 6 do plano (trial, escopo do engenheiro, staging, commits, branches)
+- [ ] Commits organizados da `feat/mobile-sdk-58` (plano 1.3) + PR para a `main`
+- [ ] **Módulo 1 (Infra):** Supabase local; Fastify 5 + `@fastify/jwt` 10; `JWT_SECRET` obrigatório;
+  correção S1 (pendentes entre empresas); `AppError`; pacotes contracts/permissoes/api-client;
+  testes de integração; pgTAP no CI
+- [ ] Módulos 2–12 conforme o plano
+
+## Mobile — Migração para o Expo SDK 58 [✅ CONCLUÍDA em 2026-12-07; abriu no Samsung; sem commit]
+Branch `feat/mobile-sdk-58`, criada a partir de `feat/interface-demo` e levando as alterações ainda sem
+commit. Backup em `~/Brain Master/backups-mobile/mobile-sdk54-2026-12-07.tar.gz`.
+
+Motivo: o Expo Go atual da Play Store (Samsung da usuária) só roda o SDK 58, e o app estava no SDK 54.
+
+- [x] 54 → 55 → 57 → 58. O 56 foi pulado, como a Expo recomenda (regressão do Hermes V1).
+- [x] Versões: expo 58.1.1, react-native 0.88.1, react 19.3.0, expo-router 58.0.34, typescript 6.0.3.
+- [x] `tsc` OK (app + `packages/demo`), expo-doctor 20/20, `expo install --check` OK.
+- [x] `expo export` de Android e iOS OK.
+- [x] O Metro offline serve o SDK 58 no IP da rede. Web, API e lock do monorepo não foram alterados
+  (checksums conferidos).
+- [x] **Abriu no Samsung pelo Expo Go 58** (confirmado pela usuária em 2026-12-07). O emulador
+  Android desta máquina travou no boot.
+- [ ] Commit da migração (aguarda autorização da usuária)
+- [ ] Mobile sem lint (não há ESLint no app); re-incluir no CI junto com a dívida da Sprint 28.1
+
+## Mobile — Entrega 1 (demonstração) [✅ CONCLUÍDA em 2026-11-30, sem commit]
+- [x] App Expo existente retomado (sem `create-expo-app`), com instalação própria (React 19)
+- [x] `packages/demo` compartilhado com o web (regras sem duplicação)
+- [x] Todas as telas pedidas, 5 perfis, ações simuladas com as regras de negócio
+- [x] Testado no emulador Android pelo Expo Go; prints em `docs/prints-mobile/`
+- [ ] Usuária: `eas login` + `eas init --id bd39f964-…` e `eas build -p android --profile preview` (APK)
+- [ ] iOS: testar no Expo Go em um iPhone; para instalar o build, precisa de conta Apple Developer
+- [ ] Commit (aguarda revisão do diff)
+- [ ] Entrega 2: `data/api-repository.ts`, login real com JWT no SecureStore, `EXPO_PUBLIC_API_URL` por perfil
 
 ---
 
