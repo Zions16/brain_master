@@ -1,4 +1,4 @@
-import Fastify from 'fastify'
+import Fastify, { type FastifyError } from 'fastify'
 import fastifyJwt from '@fastify/jwt'
 import { Sentry } from './lib/sentry'
 import { pluginCors } from './plugins/cors'
@@ -49,7 +49,7 @@ export async function buildApp() {
 
   app.get('/health', async () => ({ status: 'ok' }))
 
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error.statusCode && error.statusCode < 500) {
       return reply.status(error.statusCode).send({
         statusCode: error.statusCode,
