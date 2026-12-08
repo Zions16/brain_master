@@ -64,6 +64,18 @@ npx expo start --clear --offline # mostra um QR code; --offline dispensa login n
 Para voltar aos dados iniciais, use **Mais › Restaurar dados da demo**. Para trocar de perfil, use
 **Mais › Trocar de perfil**.
 
+## Modo de dados (demo | api)
+
+O modo é escolhido no **bundle** pela variável `EXPO_PUBLIC_DATA_MODE` (ADR-007):
+
+| Valor | Fonte | Observação |
+|---|---|---|
+| ausente ou `demo` | `data/fonte.ts` — dados fictícios no aparelho | padrão; é o que roda no Expo Go hoje |
+| `api` | `data/fonte.api.ts` — API (`@brain-master/api-client`) | exige `EXPO_PUBLIC_API_URL`; **nenhuma tela ligada ainda** (respondem `NAO_IMPLEMENTADO`) |
+
+O `metro.config.js` troca `./fonte` por `./fonte.api` na resolução: no modo `api` a base fictícia não entra no
+bundle. Valor inválido derruba o bundle com mensagem clara.
+
 ## Emulador ou simulador
 
 ```bash

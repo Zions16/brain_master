@@ -1,8 +1,15 @@
 # CONTEXT — Auth
 
 ## Responsabilidade
-Login email+senha (GESTOR/FINANCEIRO/COMPRAS) e token FUN-XXXXX/ENG-XXXXX (FUNCIONARIO/ENGENHEIRO).
-Cadastro de empresa + gestor. Refresh e logout.
+Login email+senha (GESTOR/FINANCEIRO/COMPRAS) e código FUN-XXXXXXXX/ENG-XXXXXXXX (FUNCIONARIO/ENGENHEIRO).
+Cadastro de empresa + gestor. Refresh, renovação de sessão por código e logout.
+
+## Sprint 1 (ADR-008)
+- Código: 8 caracteres (`lib/codigo-acesso.ts`); no banco só `codigo_acesso_hash` (HMAC com `CODIGO_ACESSO_SEGREDO`).
+- Login por código cria uma `sessao` (`lib/sessao.ts`); JWT de 1 h com `sid`, conferido a cada requisição em `autenticar`.
+- `POST /auth/sessao/renovar`: rotação do refresh; reuso revoga a sessão. Logout de código revoga a sessão.
+- 5 falhas em 15 min por IP bloqueiam (`lib/tentativas.ts`, tabela `tentativa_acesso`). Exige `TRUST_PROXY` no hosting.
+- `expiresIn` do @fastify/jwt: número = SEGUNDOS. Use texto (`'3600s'`).
 
 ## Arquivos principais
 - `auth.service.ts` — lógica (3 clientes Supabase separados — NUNCA misturar)
@@ -21,9 +28,9 @@ Cadastro de empresa + gestor. Refresh e logout.
 ## Riscos
 - Chamar `signInWithPassword` no singleton `supabase` corrompe sessão RLS → ver `processo/erros-e-solucoes.md`
 - `SUPABASE_SERVICE_KEY` nunca no frontend/mobile
-- Token FUN-XXXXX é Fastify JWT, não Supabase JWT — `auth.uid()` não funciona para esses usuários
+- Token do código FUN/ENG é JWT da própria API (iss `brain-master-api`), não Supabase JWT — `auth.uid()` não funciona para esses usuários
 
 ## Antes de alterar
 - [ ] Os 3 clientes continuam separados?
-- [ ] Testar login email, token FUN e token ENG separadamente
+- [ ] Rodar `npm run test:integracao` (cobre login email, código FUN/ENG, sessões e bloqueio)
 - [ ] Rate limit ainda ativo após mudança?

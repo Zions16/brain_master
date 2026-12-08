@@ -1,7 +1,32 @@
 # Última Sessão
 
 ## Data
-2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58)
+2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança)
+
+## Sessão 2026-12-07 (noite): SPRINT 1 — infraestrutura e segurança
+Branch **`feat/sprint1-infra-seguranca`** (criada a partir de `feat/mobile-sdk-58`), **só commits locais, sem push**.
+Backups: `~/Brain Master/backups-mobile/obrasapp-pre-sprint1-*.tar.gz` + `obrasapp-git-pre-sprint1-*.bundle`.
+Detalhes técnicos: `docs/SPRINT1_API.md`.
+
+- **Git:** as 78 alterações viraram 3 commits na `feat/mobile-sdk-58` (demo extraído, mobile SDK 58, docs);
+  a sprint tem mais 6 commits (banco, Fastify 5, pacotes + DATA_MODE, segurança da API, CI, docs).
+- **Supabase local** (CLI 2.101 + Docker): as migrations **não subiam do zero** (função usada antes de existir e
+  versões repetidas) → renomeadas/antecipadas sem mudar conteúdo. 13 migrations + `seed_teste.sql` (2 empresas,
+  5 perfis, só fictício). pgTAP **26/26**.
+- **Fastify 5.12.8 + @fastify/jwt 10.2.9** (fast-jwt 6.3.7): `npm audit` da API sem críticas.
+- **S1, S3, S4, S5, S6, S7 e RN-033 corrigidos e testados.** Bug achado pelos próprios testes: `expiresIn`
+  numérico no @fastify/jwt é em segundos (o token duraria ~41 dias) → `'3600s'` + teste de `exp - iat`.
+- **Pacotes:** `contracts` (Repository explícito; demo `satisfies`), `permissoes` (matriz), `api-client`.
+- **DATA_MODE** no web (webpack) e no mobile (Metro): modo `api` sem a base fictícia no bundle (verificado).
+- **Testes:** API 16 unitários + **72 de integração** (estáveis em 2 execuções), permissões 8, api-client 11,
+  turbo lint/type-check/test 18/18, `next build` e `expo export` nos 2 modos, expo-doctor 20/20, docker build +
+  container (sai com 1 sem segredo). Prova de mutação: 7 falhas com as proteções removidas.
+- **CI:** novo job com pgTAP + integração; o filtro `!@brain-master/mobile` quebrava o lint desde que o mobile
+  saiu dos workspaces (corrigido). **Não rodou no GitHub** (sem push).
+- **Docs:** `docs/HOSTING_API_COMPARACAO.md` (aguarda região do Supabase), `docs/TRILHA_S8_WEB.md`,
+  `docs/STAGING_SUPABASE.md` (preparado, não criado), ADR-007/008/009 e decisões aprovadas.
+- **Pendências da usuária:** autorizar push/PR; informar região do Supabase e escolher hosting; autorizar criação
+  do staging; aprovar trilha S8.
 
 ## Sessão 2026-12-07 (tarde): auditoria para a finalização do produto
 - O mobile SDK 58 **abriu no Samsung pelo Expo Go** (confirmado pela usuária).

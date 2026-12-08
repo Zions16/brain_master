@@ -8,15 +8,31 @@ O web continua como produto comercial principal. O mobile foi retomado em 2026-1
 
 ---
 
-## Finalização do produto (Entrega 2) [PLANEJADA em 2026-12-07]
-Plano completo: `PLANO_FINALIZACAO_BRAIN_MASTER.md`. Módulos 1→12; nada iniciado.
+## Finalização do produto (Entrega 2)
+Plano: `PLANO_FINALIZACAO_BRAIN_MASTER.md`. Sprint 1: `docs/SPRINT1_API.md`.
 
-- [ ] Usuária decide a seção 6 do plano (trial, escopo do engenheiro, staging, commits, branches)
-- [ ] Commits organizados da `feat/mobile-sdk-58` (plano 1.3) + PR para a `main`
-- [ ] **Módulo 1 (Infra):** Supabase local; Fastify 5 + `@fastify/jwt` 10; `JWT_SECRET` obrigatório;
-  correção S1 (pendentes entre empresas); `AppError`; pacotes contracts/permissoes/api-client;
-  testes de integração; pgTAP no CI
-- [ ] Módulos 2–12 conforme o plano
+### Sprint 1 — Infra e segurança [✅ CONCLUÍDA LOCALMENTE em 2026-12-07; sem push]
+Branch `feat/sprint1-infra-seguranca`.
+- [x] Git organizado (3 commits da demo/mobile + 6 da sprint), backups criados
+- [x] Supabase local: 13 migrations + seed fictício (2 empresas, 5 perfis); pgTAP 26/26
+- [x] Fastify 5 + @fastify/jwt 10 (fast-jwt crítico resolvido; audit da API sem críticas)
+- [x] S1 isolamento da fila de aprovação · S3 segredos obrigatórios · S4 RN-032 · S5 RN-031 · RN-033
+- [x] S6 códigos com hash, bloqueio por tentativas, sessões revogáveis com rotação
+- [x] S7 triggers de imutabilidade (valem para a service_role)
+- [x] contracts / permissoes / api-client + AppError + DATA_MODE (web e mobile)
+- [x] 72 testes de integração + prova de mutação; CI com pgTAP e integração (validado localmente)
+- [x] Comparação de hosting documentada (decisão pendente)
+- [ ] **Usuária:** autorizar push + PR (`feat/mobile-sdk-58` e `feat/sprint1-infra-seguranca`) e ver o CI no GitHub
+- [ ] **Usuária:** informar a região do Supabase de produção e escolher o hosting
+- [ ] **Usuária:** autorizar a criação do Supabase staging (`docs/STAGING_SUPABASE.md`)
+- [ ] **Usuária:** aprovar mitigações S8 imediatas (`images.unoptimized`, Sentry 10.75.2)
+
+### Próximas
+- [ ] **Sprint 2 — Módulo 2 (Autenticação e usuários)**: emissão única de tokens pela API (e-mail também),
+  BFF com cookie httpOnly no web, login real nos dois apps no modo `api`, cadastro de FINANCEIRO/COMPRAS
+- [ ] Módulo 5: ativar/desativar funcionário (com revogação de sessões)
+- [ ] Billing: trial de 14 dias na API (hoje `TRIAL_DAYS = 7`) e nas interfaces
+- [ ] Trilha S8: Next 16 + React 19 no web (depois do Módulo 3)
 
 ## Mobile — Migração para o Expo SDK 58 [✅ CONCLUÍDA em 2026-12-07; abriu no Samsung; sem commit]
 Branch `feat/mobile-sdk-58`, criada a partir de `feat/interface-demo` e levando as alterações ainda sem

@@ -202,3 +202,70 @@ demonstração, com os 5 perfis, sem backend. O `apps/mobile` existente era só 
 - As regras em `packages/demo` são demonstrativas: na Entrega 2 a fonte da verdade é a API.
 
 **Revisão em:** início da Entrega 2 (conexão com a API).
+
+---
+
+### ADR-007 — Contrato, matriz de permissões e modo de dados separados
+**Data:** 2026-12-07 · **Status:** Aceito (Sprint 1)
+
+**Contexto:** o contrato de dados era `typeof demoRepository` (o que a demo faz, incluindo controles só da
+demo); havia três fontes de permissão (rotas da API, menus do web, menus do mobile); e a API não aplicava
+RN-031/RN-032 nem isolava a fila de aprovação (S1).
+
+**Decisão:**
+1. `packages/contracts`: `interface Repository` explícita (44 operações) + `DemoControls` separado; tipos de
+   domínio; formato único de erro `{ statusCode, code, message }`. O `demoRepository` declara
+   `satisfies RepositorioApp` (o compilador garante que a demo cumpre o contrato).
+2. `packages/permissoes`: matriz perfil × ação → escopo (`empresa`, `obras_vinculadas`, `proprio`). A API usa
+   `exigir(acao)` em toda rota e confere o escopo no banco (`lib/acesso.ts`); as interfaces vão usar a mesma
+   matriz para menus (nunca como segurança).
+3. `packages/api-client`: cliente `fetch` compartilhado (timeout, indisponibilidade, `ApiError`, renovação).
+4. Modo de dados no BUILD (`NEXT_PUBLIC_DATA_MODE` / `EXPO_PUBLIC_DATA_MODE`): a troca de `fonte.ts` por
+   `fonte.api.ts` é feita na resolução de módulos (webpack / Metro), então o modo `api` não carrega a base
+   fictícia. A base e o repositório da demo saíram do barrel para `@brain-master/demo/fonte`.
+
+**Consequências:** integração módulo a módulo substituindo `NAO_IMPLEMENTADO` no `criarRepositorioApi`;
+qualquer mudança de permissão passa pela matriz + testes de integração.
+
+---
+
+### ADR-008 — Códigos de acesso com hash e sessões revogáveis
+**Data:** 2026-12-07 · **Status:** Aceito (Sprint 1)
+
+**Contexto:** FUN/ENG entravam com 5 caracteres de `Math.random` guardados em texto puro, como único fator,
+recebendo JWT de 7 dias sem revogação; o e-mail interno do engenheiro continha o código.
+
+**Decisão:** 8 caracteres de alfabeto sem ambiguidade (`crypto.randomInt`); no banco só
+`HMAC-SHA256(CODIGO_ACESSO_SEGREDO, código)` — HMAC (e não bcrypt) porque o login busca pelo código; o
+segredo fica fora do banco. Cada login cria uma linha em `sessao`; o JWT (1 h, HS256, iss/aud fixos) leva o
+`sid` e a API confere a sessão a cada requisição. Refresh `<sid>.<segredo>` com rotação; reuso revoga a
+sessão. 5 falhas em 15 min por IP bloqueiam (tabela `tentativa_acesso`, IP só como HMAC).
+
+**Alternativas:** bcrypt/argon2 (inviável para busca por código); manter JWT longo sem sessão (sem revogação).
+
+**Consequências:** uma consulta extra por requisição para tokens de código; ao aplicar em produção os códigos
+atuais deixam de valer (gestor regenera); `TRUST_PROXY` precisa estar certo no hosting.
+
+---
+
+### ADR-009 — Supabase local, staging separado e imutabilidade no banco
+**Data:** 2026-12-07 · **Status:** Aceito (Sprint 1)
+
+**Decisão:** desenvolvimento e testes no Supabase local (CLI + Docker) com seed determinístico só de dados
+fictícios; staging em projeto separado (ver `docs/STAGING_SUPABASE.md`); migrations com versões únicas
+de 14 dígitos (as antigas foram renomeadas e `obra_vinculada` antecipada, sem mudar conteúdo). RN-002,
+RN-040 e RN-041 passam a ser garantidas por triggers, que valem também para a service_role.
+
+---
+
+## Decisões de produto registradas na Sprint 1 (2026-12-07)
+
+| Tema | Decisão |
+|---|---|
+| Trial | **14 dias**; a API é a fonte da verdade e interface e API usarão o mesmo período (aplicar no módulo de billing; hoje `TRIAL_DAYS = 7` no checkout) |
+| Engenheiro | Vê somente funcionários alocados nas obras vinculadas a ele (implementado na API) |
+| Funcionário | Vê somente os próprios registros (implementado na API) |
+| Empresas | Isolamento obrigatório (implementado e testado) |
+| Hosting da API | **Pendente**: comparação em `docs/HOSTING_API_COMPARACAO.md`; depende da região do Supabase |
+| Staging | Projeto Supabase separado da produção, só dados fictícios (preparado, não criado) |
+| Web e mobile | Continuam demonstrativos; integração das telas só depois de infraestrutura e segurança |
