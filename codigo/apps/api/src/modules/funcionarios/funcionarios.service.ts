@@ -1,6 +1,17 @@
 import { supabase } from '../../lib/supabase'
 import { CriarFuncionarioInput, EditarFuncionarioInput } from '@brain-master/validators'
 import { Funcionario, Medicao, Pagamento } from '@brain-master/shared/tipos'
+import { novoCodigoAcesso } from '../../lib/codigo-acesso'
+import { revogarSessoesDe } from '../../lib/sessao'
+import { ehUuid } from '../../lib/acesso'
+
+/**
+ * Colunas devolvidas ao cliente. NUNCA usar select('*') em funcionario:
+ * a tabela guarda o hash do código de acesso (S6).
+ */
+export const FUNCIONARIO_COLUNAS = 'id, empresa_id, obra_id, nome, funcao, tipo_pagamento, valor_base, ativo, created_at, codigo_acesso_gerado_em'
+
+export type FuncionarioComCodigo = Funcionario & { codigo_acesso: string }
 
 export interface ProducaoResult {
   funcionario_id: string
@@ -18,15 +29,26 @@ export interface ProducaoResult {
   }>
 }
 
-export async function listarFuncionarios(empresaId: string, obraId?: string): Promise<Funcionario[]> {
+/**
+ * @param obrasPermitidas  null = toda a empresa; lista = só funcionários alocados
+ *                         nestas obras (engenheiro: obras vinculadas — S5)
+ */
+export async function listarFuncionarios(empresaId: string, obraId?: string, obrasPermitidas: string[] | null = null): Promise<Funcionario[]> {
+  if (obraId !== undefined && !ehUuid(obraId)) throw { statusCode: 400, message: 'obra_id inválido' }
+  if (obrasPermitidas && obrasPermitidas.length === 0) return []
+
   let query = supabase
     .from('funcionario')
-    .select('*')
+    .select(FUNCIONARIO_COLUNAS)
     .eq('empresa_id', empresaId)
     .order('nome', { ascending: true })
 
+  if (obrasPermitidas) {
+    query = query.in('obra_id', obrasPermitidas)
+  }
   if (obraId) {
-    query = query.or(`obra_id.eq.${obraId},obra_id.is.null`)
+    // obraId já validado como UUID acima (o filtro .or() é montado como texto)
+    query = obrasPermitidas ? query.eq('obra_id', obraId) : query.or(`obra_id.eq.${obraId},obra_id.is.null`)
   }
 
   const { data, error } = await query
@@ -37,7 +59,7 @@ export async function listarFuncionarios(empresaId: string, obraId?: string): Pr
 export async function buscarFuncionario(id: string, empresaId: string): Promise<Funcionario> {
   const { data, error } = await supabase
     .from('funcionario')
-    .select('*')
+    .select(FUNCIONARIO_COLUNAS)
     .eq('id', id)
     .eq('empresa_id', empresaId)
     .single()
@@ -46,20 +68,36 @@ export async function buscarFuncionario(id: string, empresaId: string): Promise<
   return data as Funcionario
 }
 
-export async function criarFuncionario(input: CriarFuncionarioInput, empresaId: string): Promise<Funcionario> {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-  let suffix = ''
-  for (let i = 0; i < 5; i++) suffix += chars[Math.floor(Math.random() * chars.length)]
-  const token_acesso = `FUN-${suffix}`
+export async function criarFuncionario(input: CriarFuncionarioInput, empresaId: string): Promise<FuncionarioComCodigo> {
+  const { codigo, hash, geradoEm } = novoCodigoAcesso('FUN')
 
   const { data, error } = await supabase
     .from('funcionario')
-    .insert({ ...input, empresa_id: empresaId, ativo: true, token_acesso })
-    .select()
+    .insert({ ...input, empresa_id: empresaId, ativo: true, codigo_acesso_hash: hash, codigo_acesso_gerado_em: geradoEm })
+    .select(FUNCIONARIO_COLUNAS)
     .single()
 
   if (error || !data) throw { statusCode: 500, message: 'Erro ao criar funcionário' }
-  return data as Funcionario
+  // O código em texto aparece só nesta resposta (no banco fica apenas o hash).
+  return { ...(data as Funcionario), codigo_acesso: codigo }
+}
+
+/** Gera um novo código (o anterior deixa de valer) e encerra as sessões abertas. */
+export async function regenerarCodigoFuncionario(id: string, empresaId: string): Promise<FuncionarioComCodigo> {
+  await buscarFuncionario(id, empresaId)
+  const { codigo, hash, geradoEm } = novoCodigoAcesso('FUN')
+
+  const { data, error } = await supabase
+    .from('funcionario')
+    .update({ codigo_acesso_hash: hash, codigo_acesso_gerado_em: geradoEm })
+    .eq('id', id)
+    .eq('empresa_id', empresaId)
+    .select(FUNCIONARIO_COLUNAS)
+    .single()
+
+  if (error || !data) throw { statusCode: 500, message: 'Erro ao regenerar o código' }
+  await revogarSessoesDe({ tipo: 'funcionario', id }, 'código regenerado')
+  return { ...(data as Funcionario), codigo_acesso: codigo }
 }
 
 export async function editarFuncionario(id: string, input: EditarFuncionarioInput, empresaId: string): Promise<Funcionario> {
@@ -70,7 +108,7 @@ export async function editarFuncionario(id: string, input: EditarFuncionarioInpu
     .update(input)
     .eq('id', id)
     .eq('empresa_id', empresaId)
-    .select()
+    .select(FUNCIONARIO_COLUNAS)
     .single()
 
   if (error || !data) throw { statusCode: 500, message: 'Erro ao editar funcionário' }
@@ -86,7 +124,7 @@ export async function buscarMeuPerfil(
   // nome retornassem o registro errado.
   const { data, error } = await supabase
     .from('funcionario')
-    .select('*')
+    .select(FUNCIONARIO_COLUNAS)
     .eq('id', funcionarioId)
     .eq('empresa_id', empresaId)
     .eq('ativo', true)

@@ -6,7 +6,7 @@ export interface MembroObra {
   id: string
   nome: string
   perfil: string
-  token_acesso: string | null
+  codigo_acesso_gerado_em: string | null
 }
 
 export async function listarObras(empresaId: string): Promise<Obra[]> {
@@ -101,7 +101,7 @@ export async function listarMembros(obraId: string, empresaId: string): Promise<
 
   const { data, error } = await supabase
     .from('obra_usuario')
-    .select('usuario:usuario_id(id, nome, perfil, token_acesso)')
+    .select('usuario:usuario_id(id, nome, perfil, codigo_acesso_gerado_em)')
     .eq('obra_id', obraId)
 
   if (error) throw { statusCode: 500, message: 'Erro ao listar membros da obra' }

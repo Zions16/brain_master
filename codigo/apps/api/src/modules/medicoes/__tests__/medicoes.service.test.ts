@@ -26,7 +26,7 @@ function chain(result: { data: unknown; error: unknown } = { data: null, error: 
   c['then'] = (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) =>
     Promise.resolve(result).then(ok, fail)
   c['catch'] = (fail: (e: unknown) => unknown) => Promise.resolve(result).catch(fail)
-  return c as ReturnType<typeof supabase.from>
+  return c as unknown as ReturnType<typeof supabase.from>
 }
 
 // UUIDs fixos para facilitar leitura dos testes

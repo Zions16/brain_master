@@ -47,7 +47,8 @@ async function gravarHistorico(
   if (error) throw { statusCode: 500, message: 'Erro ao registrar histórico da medição' }
 }
 
-export async function listarMedicoes(obraId: string, empresaId: string): Promise<Medicao[]> {
+/** @param somenteFuncionarioId  RN-032: para o perfil FUNCIONARIO, só as próprias medições */
+export async function listarMedicoes(obraId: string, empresaId: string, somenteFuncionarioId?: string): Promise<Medicao[]> {
   await verificarObraEmpresa(obraId, empresaId)
 
   const { data, error } = await supabase
@@ -59,6 +60,7 @@ export async function listarMedicoes(obraId: string, empresaId: string): Promise
       medido_por_usuario:medido_por(id, nome)
     `)
     .eq('obra_id', obraId)
+    .match(somenteFuncionarioId ? { funcionario_id: somenteFuncionarioId } : {})
     .order('data', { ascending: false })
 
   if (error) throw { statusCode: 500, message: 'Erro ao listar medições' }
@@ -274,7 +276,21 @@ export async function rejeitarMedicao(
   return data as Medicao
 }
 
-export async function listarPendentesAprovacao(_empresaId: string): Promise<(Medicao & { obra: { id: string; nome: string } })[]> {
+/**
+ * S1 — fila de aprovação SOMENTE da empresa do usuário.
+ * A API usa a service_role (ignora RLS), então o isolamento é feito aqui:
+ * primeiro as obras da empresa, depois as medições pendentes dessas obras.
+ */
+export async function listarPendentesAprovacao(empresaId: string): Promise<(Medicao & { obra: { id: string; nome: string } })[]> {
+  const { data: obras, error: errObras } = await supabase
+    .from('obra')
+    .select('id')
+    .eq('empresa_id', empresaId)
+
+  if (errObras) throw { statusCode: 500, message: 'Erro ao listar pendentes de aprovação' }
+  const obraIds = (obras ?? []).map((o) => o.id as string)
+  if (obraIds.length === 0) return []
+
   const { data, error } = await supabase
     .from('medicao')
     .select(`
@@ -285,19 +301,11 @@ export async function listarPendentesAprovacao(_empresaId: string): Promise<(Med
       obra:obra_id(id, nome)
     `)
     .eq('status', 'pendente_aprovacao')
+    .in('obra_id', obraIds)
     .order('created_at', { ascending: true })
 
   if (error) throw { statusCode: 500, message: 'Erro ao listar pendentes de aprovação' }
-
-  // Filtra apenas medições de obras da empresa
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- resultado dinâmico do Supabase (join); tipar via geração de tipos no futuro
-  const rows = (data ?? []) as any[]
-  const daMesmaEmpresa = rows.filter((m) => {
-    // A query de RLS já garante isolamento, mas verificamos a obra_id via join
-    return m.obra !== null
-  })
-
-  return daMesmaEmpresa
+  return (data ?? []) as unknown as (Medicao & { obra: { id: string; nome: string } })[]
 }
 
 export async function buscarHistorico(id: string, obraId: string, empresaId: string): Promise<MedicaoHistorico[]> {

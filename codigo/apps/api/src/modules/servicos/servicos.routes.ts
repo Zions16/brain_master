@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { autenticar } from '../../middlewares/autenticar'
-import { autorizar } from '../../middlewares/autorizar'
+import { exigir } from '../../middlewares/autorizar'
+import { exigirObra } from '../../lib/acesso'
 import {
   handleListarServicos,
   handleCriarServico,
@@ -12,19 +13,20 @@ export async function servicosRoutes(app: FastifyInstance) {
   app.addHook('preHandler', autenticar)
 
   app.get('/:obraId/servicos', {
-    preHandler: [autorizar('GESTOR', 'ENGENHEIRO', 'FINANCEIRO', 'COMPRAS', 'FUNCIONARIO')],
+    // COMPRAS não vê preços de mão de obra (RN-033); escopo por obra (RN-031/RN-032)
+    preHandler: [exigir('servicos.ver'), exigirObra('servicos.ver')],
     handler: handleListarServicos,
   })
   app.post('/:obraId/servicos', {
-    preHandler: [autorizar('GESTOR')],
+    preHandler: [exigir('servicos.gerenciar'), exigirObra('servicos.gerenciar')],
     handler: handleCriarServico,
   })
   app.patch('/:obraId/servicos/:id', {
-    preHandler: [autorizar('GESTOR')],
+    preHandler: [exigir('servicos.gerenciar'), exigirObra('servicos.gerenciar')],
     handler: handleEditarServico,
   })
   app.delete('/:obraId/servicos/:id', {
-    preHandler: [autorizar('GESTOR')],
+    preHandler: [exigir('servicos.gerenciar'), exigirObra('servicos.gerenciar')],
     handler: handleDesativarServico,
   })
 }

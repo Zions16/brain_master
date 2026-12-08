@@ -17,6 +17,7 @@ export async function handleCriarEngenheiro(request: FastifyRequest, reply: Fast
   if (!body.success) {
     return reply.status(400).send({
       statusCode: 400,
+      code: 'REQUISICAO_INVALIDA',
       error: 'Bad Request',
       message: body.error.errors[0]?.message ?? 'Dados inválidos',
     })

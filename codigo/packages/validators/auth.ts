@@ -14,11 +14,25 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>
 
+// Código de acesso de campo (S6): prefixo + 8 caracteres de um alfabeto sem
+// ambiguidade (sem I, L, O, 0, 1). Aceita minúsculas e espaços nas pontas.
 export const tokenLoginSchema = z.object({
   token: z
-    .string({ required_error: 'Token é obrigatório' })
-    .regex(/^(FUN|ENG)-[A-Z0-9]{5}$/, { message: 'Token inválido — formato esperado: FUN-XXXXX ou ENG-XXXXX' }),
+    .string({ required_error: 'Código de acesso é obrigatório' })
+    .trim()
+    .toUpperCase()
+    .regex(/^(FUN|ENG)-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/, {
+      message: 'Código inválido — formato esperado: FUN-XXXXXXXX ou ENG-XXXXXXXX',
+    }),
+  /** Identificação opcional do aparelho, para listar e encerrar sessões. */
+  aparelho: z.string().trim().max(120).optional(),
 })
+
+export const renovarSessaoSchema = z.object({
+  refresh_token: z.string({ required_error: 'refresh_token é obrigatório' }).min(40).max(200),
+})
+
+export type RenovarSessaoInput = z.infer<typeof renovarSessaoSchema>
 
 export type TokenLoginInput = z.infer<typeof tokenLoginSchema>
 

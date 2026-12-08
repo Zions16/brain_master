@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { LoginInput, CadastroInput } from '@brain-master/validators'
-import { AuthResponse, Funcionario, UsuarioSession } from '@brain-master/shared/tipos'
+import { AuthResponse, UsuarioSession } from '@brain-master/shared/tipos'
+import { AppError } from '../../lib/app-error'
+import { hashCodigoAcesso } from '../../lib/codigo-acesso'
+import type { SessaoAtiva } from '../../lib/sessao'
 
 // Cliente isolado exclusivamente para operações de auth do usuário (signIn, refresh, signOut).
 // Nunca usar o singleton supabase para auth — signInWithPassword seta a sessão interna
@@ -19,7 +22,7 @@ export async function login(input: LoginInput): Promise<AuthResponse> {
   })
 
   if (error || !data.session) {
-    throw { statusCode: 401, message: 'Email ou senha inválidos' }
+    throw { statusCode: 401, code: 'CREDENCIAIS_INVALIDAS', message: 'Email ou senha inválidos' }
   }
 
   const { data: usuario, error: usuarioError } = await supabase
@@ -113,32 +116,54 @@ export async function cadastrar(input: CadastroInput): Promise<AuthResponse> {
   }
 }
 
-export async function buscarFuncionarioPorToken(token: string): Promise<Funcionario> {
+// ── Login por código de acesso (S6) ──────────────────────────────────────────
+// A busca é pelo HMAC do código; o código em texto nunca é gravado.
+
+export async function buscarFuncionarioPorCodigo(codigo: string): Promise<UsuarioSession | null> {
   const { data, error } = await supabase
     .from('funcionario')
-    .select('*')
-    .eq('token_acesso', token.toUpperCase())
+    .select('id, empresa_id, nome')
+    .eq('codigo_acesso_hash', hashCodigoAcesso(codigo))
     .eq('ativo', true)
-    .single()
+    .maybeSingle()
 
-  if (error || !data) {
-    throw { statusCode: 401, message: 'Token inválido ou funcionário inativo' }
-  }
-
-  return data as Funcionario
+  if (error) throw new AppError(500, 'ERRO_INTERNO', 'Erro ao validar o código de acesso')
+  if (!data) return null
+  return { id: data.id, empresa_id: data.empresa_id, nome: data.nome, perfil: 'FUNCIONARIO' }
 }
 
-export async function buscarEngenheiroPorToken(token: string): Promise<UsuarioSession> {
+export async function buscarEngenheiroPorCodigo(codigo: string): Promise<UsuarioSession | null> {
   const { data, error } = await supabase
     .from('usuario')
     .select('id, empresa_id, nome, perfil')
-    .eq('token_acesso', token.toUpperCase())
+    .eq('codigo_acesso_hash', hashCodigoAcesso(codigo))
     .eq('perfil', 'ENGENHEIRO')
-    .single()
+    .maybeSingle()
 
-  if (error || !data) {
-    throw { statusCode: 401, message: 'Token inválido ou engenheiro não encontrado' }
+  if (error) throw new AppError(500, 'ERRO_INTERNO', 'Erro ao validar o código de acesso')
+  return (data as UsuarioSession | null) ?? null
+}
+
+/** Usuário/funcionário dono de uma sessão, ainda ativo (para renovar o acesso). */
+export async function buscarSujeitoDaSessao(sessao: SessaoAtiva): Promise<UsuarioSession | null> {
+  if (sessao.sujeito_tipo === 'funcionario' && sessao.funcionario_id) {
+    const { data } = await supabase
+      .from('funcionario')
+      .select('id, empresa_id, nome')
+      .eq('id', sessao.funcionario_id)
+      .eq('empresa_id', sessao.empresa_id)
+      .eq('ativo', true)
+      .maybeSingle()
+    return data ? { id: data.id, empresa_id: data.empresa_id, nome: data.nome, perfil: 'FUNCIONARIO' } : null
   }
-
-  return data as UsuarioSession
+  if (sessao.usuario_id) {
+    const { data } = await supabase
+      .from('usuario')
+      .select('id, empresa_id, nome, perfil')
+      .eq('id', sessao.usuario_id)
+      .eq('empresa_id', sessao.empresa_id)
+      .maybeSingle()
+    return (data as UsuarioSession | null) ?? null
+  }
+  return null
 }

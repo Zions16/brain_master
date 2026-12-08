@@ -2,15 +2,18 @@ import { FastifyRequest, FastifyReply } from 'fastify'
 import { criarFuncionarioSchema, editarFuncionarioSchema, producaoQuerySchema } from '@brain-master/validators'
 import * as funcionariosService from './funcionarios.service'
 import { responderErro } from '../../lib/erros'
+import { obrasPermitidasParaListar } from '../../lib/acesso'
 
 export async function handleListarFuncionarios(
   request: FastifyRequest<{ Querystring: { obra_id?: string } }>,
   reply: FastifyReply,
 ) {
   try {
+    const obrasPermitidas = await obrasPermitidasParaListar(request.usuario, 'funcionarios.listar')
     const funcionarios = await funcionariosService.listarFuncionarios(
       request.usuario.empresa_id,
       request.query.obra_id,
+      obrasPermitidas,
     )
     return reply.send({ data: funcionarios })
   } catch (err) {
@@ -30,7 +33,7 @@ export async function handleBuscarFuncionario(request: FastifyRequest<{ Params: 
 export async function handleCriarFuncionario(request: FastifyRequest, reply: FastifyReply) {
   const body = criarFuncionarioSchema.safeParse(request.body)
   if (!body.success) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
     const funcionario = await funcionariosService.criarFuncionario(body.data, request.usuario.empresa_id)
@@ -43,7 +46,7 @@ export async function handleCriarFuncionario(request: FastifyRequest, reply: Fas
 export async function handleEditarFuncionario(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   const body = editarFuncionarioSchema.safeParse(request.body)
   if (!body.success) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
     const funcionario = await funcionariosService.editarFuncionario(request.params.id, body.data, request.usuario.empresa_id)
@@ -107,7 +110,7 @@ export async function handleCalcularProducao(
 ) {
   const query = producaoQuerySchema.safeParse(request.query)
   if (!query.success) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: query.error.errors[0]?.message ?? 'Parâmetros inválidos' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: query.error.errors[0]?.message ?? 'Parâmetros inválidos' })
   }
   try {
     const producao = await funcionariosService.calcularProducao(
@@ -119,6 +122,16 @@ export async function handleCalcularProducao(
       request.usuario.perfil,
     )
     return reply.send({ data: producao })
+  } catch (err) {
+    return responderErro(reply, err)
+  }
+}
+
+/** Gera um novo código de acesso (o anterior deixa de valer e as sessões são encerradas). */
+export async function handleRegenerarCodigo(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  try {
+    const funcionario = await funcionariosService.regenerarCodigoFuncionario(request.params.id, request.usuario.empresa_id)
+    return reply.send({ data: funcionario })
   } catch (err) {
     return responderErro(reply, err)
   }

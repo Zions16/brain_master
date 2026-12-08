@@ -38,7 +38,8 @@ export interface Usuario {
   empresa_id: string
   nome: string
   perfil: Perfil
-  token_acesso?: string
+  /** quando o código de acesso (engenheiro) foi gerado; o código em si nunca é devolvido */
+  codigo_acesso_gerado_em?: string | null
   created_at: string
 }
 
@@ -47,6 +48,8 @@ export interface UsuarioSession {
   empresa_id: string
   nome: string
   perfil: Perfil
+  /** presente no login por código (sessão revogável) */
+  sessao_id?: string
 }
 
 export interface Obra {
@@ -77,7 +80,8 @@ export interface Funcionario {
   funcao?: string
   tipo_pagamento: TipoPagamento
   valor_base?: number
-  token_acesso?: string
+  /** quando o código de acesso atual foi gerado (o código em si nunca é devolvido) */
+  codigo_acesso_gerado_em?: string | null
   ativo: boolean
   created_at: string
 }
@@ -177,6 +181,10 @@ export interface LoginDTO {
 export interface AuthResponse {
   access_token: string
   usuario: UsuarioSession
+  /** login por código: renovação com rotação (POST /auth/sessao/renovar) */
+  refresh_token?: string
+  /** validade do access_token, em segundos */
+  expires_in?: number
 }
 
 // ─────────────────────────────────────────────

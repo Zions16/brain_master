@@ -1,6 +1,11 @@
 import Fastify, { type FastifyError } from 'fastify'
 import fastifyJwt from '@fastify/jwt'
 import { Sentry } from './lib/sentry'
+import { config } from './lib/config'
+import { paraRespostaDeErro } from './lib/app-error'
+import { ACCESS_TOKEN_TTL_SEGUNDOS } from './lib/sessao'
+import { supabase } from './lib/supabase'
+import { JWT_AUDIENCIA, JWT_EMISSOR } from './middlewares/autenticar'
 import { pluginCors } from './plugins/cors'
 import { pluginHelmet } from './plugins/helmet'
 import { pluginRateLimit } from './plugins/rateLimit'
@@ -15,15 +20,27 @@ import { relatoriosRoutes } from './modules/relatorios/relatorios.routes'
 import { pagamentosRoutes } from './modules/pagamentos/pagamentos.routes'
 import { billingRoutes } from './modules/billing/billing.routes'
 
+const VERSAO_API = process.env.npm_package_version ?? '0.1.0'
+
 export async function buildApp() {
-  if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-    throw new Error('JWT_SECRET não definido. Configure a variável de ambiente antes de iniciar em produção.')
-  }
+  // S3: valida segredos e variáveis obrigatórias ANTES de qualquer registro.
+  // Lança (e a API não sobe) se JWT_SECRET/CODIGO_ACESSO_SEGREDO faltarem ou forem fracos.
+  const cfg = config()
 
   const app = Fastify({
-    logger: process.env.NODE_ENV !== 'test'
+    // N proxies confiáveis → confia nos N primeiros saltos (mesma regra do proxy-addr)
+    trustProxy: typeof cfg.trustProxy === 'number' ? (_endereco: string, salto: number) => salto < (cfg.trustProxy as number) : cfg.trustProxy,
+    logger: !cfg.ehTeste
       ? {
-          redact: ['req.headers.authorization', 'body.password', 'body.token'],
+          redact: [
+            'req.headers.authorization',
+            'req.headers.cookie',
+            'body.password',
+            'body.senha',
+            'body.token',
+            'body.codigo',
+            'body.refresh_token',
+          ],
           level: 'info',
         }
       : false,
@@ -33,7 +50,19 @@ export async function buildApp() {
   await pluginCors(app)
   await pluginRateLimit(app)
   await app.register(fastifyJwt, {
-    secret: process.env.JWT_SECRET ?? 'brain-master-dev-secret',
+    secret: cfg.jwtSecret,
+    sign: {
+      algorithm: 'HS256',
+      iss: JWT_EMISSOR,
+      aud: JWT_AUDIENCIA,
+      // Texto, não número: no @fastify/jwt um número é lido em SEGUNDOS.
+      expiresIn: `${ACCESS_TOKEN_TTL_SEGUNDOS}s`,
+    },
+    verify: {
+      algorithms: ['HS256'],
+      allowedIss: JWT_EMISSOR,
+      allowedAud: JWT_AUDIENCIA,
+    },
   })
 
   app.register(authRoutes, { prefix: '/api/v1/auth' })
@@ -47,23 +76,24 @@ export async function buildApp() {
   app.register(pagamentosRoutes, { prefix: '/api/v1/obras' })
   app.register(billingRoutes, { prefix: '/api/v1/billing' })
 
-  app.get('/health', async () => ({ status: 'ok' }))
+  // Liveness: responde 200 mesmo com o banco fora (para não reiniciar o
+  // container em loop quando o Supabase FREE pausa), mas informa o estado.
+  app.get('/health', async () => {
+    const { error } = await supabase.from('empresa').select('id', { head: true, count: 'exact' }).limit(1)
+    return { status: 'ok', versao: VERSAO_API, banco: error ? 'indisponivel' : 'ok' }
+  })
+
+  app.setNotFoundHandler((_request, reply) => {
+    return reply.status(404).send({ statusCode: 404, code: 'NAO_ENCONTRADO', error: 'Not Found', message: 'Rota não encontrada' })
+  })
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
-    if (error.statusCode && error.statusCode < 500) {
-      return reply.status(error.statusCode).send({
-        statusCode: error.statusCode,
-        error: error.name,
-        message: error.message,
-      })
+    const corpo = paraRespostaDeErro(error)
+    if (corpo.statusCode >= 500) {
+      Sentry.captureException(error)
+      app.log.error(error)
     }
-    Sentry.captureException(error)
-    app.log.error(error)
-    return reply.status(500).send({
-      statusCode: 500,
-      error: 'Internal Server Error',
-      message: 'Erro interno do servidor',
-    })
+    return reply.status(corpo.statusCode).send(corpo)
   })
 
   return app

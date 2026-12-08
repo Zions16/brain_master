@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: false,
+    // unitários (com mocks). Integração: vitest.integracao.config.ts (npm run test:integracao)
+    include: ['src/**/*.test.ts'],
   },
   resolve: {
     alias: {
