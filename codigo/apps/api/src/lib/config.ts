@@ -27,6 +27,8 @@ export interface ConfigApi {
   supabaseServiceKey: string
   /** Número de proxies confiáveis à frente da API (para obter o IP real). */
   trustProxy: number | boolean
+  /** Segredo do BFF do web (repasse do IP do cliente). Opcional. */
+  bffSegredo: string | null
 }
 
 export class ErroConfiguracao extends Error {
@@ -100,6 +102,7 @@ export function carregarConfig(env: NodeJS.ProcessEnv = process.env): ConfigApi 
     supabaseUrl,
     supabaseServiceKey,
     trustProxy: lerTrustProxy(env.TRUST_PROXY),
+    bffSegredo: env.BFF_SEGREDO ? validarSegredo('BFF_SEGREDO', env.BFF_SEGREDO, { ehTeste }) : null,
   }
 }
 

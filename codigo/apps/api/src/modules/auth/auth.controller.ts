@@ -18,6 +18,7 @@ import { prefixoDoCodigo } from '../../lib/codigo-acesso'
 import { ACCESS_TOKEN_TTL_SEGUNDOS, criarSessao, renovarSessao, revogarSessao, revogarSessoesDe } from '../../lib/sessao'
 import { MAX_FALHAS, MAX_FALHAS_POR_IP_LOGIN, chaveDe, chaveDoIp, estaBloqueado, registrarTentativa } from '../../lib/tentativas'
 import type { PayloadTokenApi } from '../../middlewares/autenticar'
+import { ipDoCliente } from '../../lib/ip-cliente'
 
 function requisicaoInvalida(reply: FastifyReply, message: string) {
   return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message })
@@ -72,8 +73,9 @@ export async function handleLogin(request: FastifyRequest, reply: FastifyReply) 
     return requisicaoInvalida(reply, body.error.errors[0]?.message ?? 'Dados inválidos')
   }
   const { email, senha, aparelho } = body.data
-  const chaveEmail = chaveDe('login-email', `${email}|${request.ip}`)
-  const chaveIp = chaveDe('login-ip', request.ip)
+  const ip = ipDoCliente(request)
+  const chaveEmail = chaveDe('login-email', `${email}|${ip}`)
+  const chaveIp = chaveDe('login-ip', ip)
 
   try {
     if ((await estaBloqueado(chaveEmail, MAX_FALHAS)) || (await estaBloqueado(chaveIp, MAX_FALHAS_POR_IP_LOGIN))) {
@@ -108,7 +110,7 @@ export async function handleTokenLogin(request: FastifyRequest, reply: FastifyRe
   }
 
   const { token: codigo, aparelho } = body.data
-  const chave = chaveDoIp(request.ip)
+  const chave = chaveDoIp(ipDoCliente(request))
 
   try {
     if (await estaBloqueado(chave)) {

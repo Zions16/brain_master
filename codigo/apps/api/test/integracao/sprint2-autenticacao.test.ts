@@ -99,6 +99,31 @@ describe('Login por e-mail e senha', () => {
   })
 })
 
+describe('IP do cliente repassado pelo BFF do web', () => {
+  const tentar = (ipReal: string, cabecalhos: Record<string, string>, ipConexao: string) =>
+    chamar('POST', `${V1}/auth/login`, { corpo: { email: BETA.gestor.email, senha: 'senha-errada-1' }, ip: ipConexao, headers: { 'x-bm-ip-cliente': ipReal, ...cabecalhos } })
+
+  it('com o segredo do BFF, cada cliente do web tem o próprio limite (um não bloqueia o outro)', async () => {
+    const servidorDoWeb = novoIp()
+    const bff = { 'x-bm-bff': process.env.BFF_SEGREDO! }
+    const atacante = novoIp()
+    for (let i = 0; i < 5; i++) await tentar(atacante, bff, servidorDoWeb)
+    expect((await tentar(atacante, bff, servidorDoWeb)).status).toBe(429)
+    // outro usuário do web, mesmo servidor de origem: não está bloqueado
+    const legitimo = await chamar('POST', `${V1}/auth/login`, {
+      corpo: { email: BETA.gestor.email, senha: SENHA_TESTE }, ip: servidorDoWeb, headers: { ...bff, 'x-bm-ip-cliente': novoIp() },
+    })
+    expect(legitimo.status).toBe(200)
+  })
+
+  it('sem o segredo (ou com segredo errado), o IP informado é ignorado — não dá para fugir do bloqueio', async () => {
+    const conexao = novoIp()
+    for (let i = 0; i < 5; i++) await tentar(novoIp(), { 'x-bm-bff': 'segredo-errado-qualquer-coisa-1234567890' }, conexao)
+    const r = await tentar(novoIp(), { 'x-bm-bff': 'segredo-errado-qualquer-coisa-1234567890' }, conexao)
+    expect(r.status).toBe(429)
+  })
+})
+
 describe('Token do Supabase não é mais aceito (um mecanismo só)', () => {
   it('JWT real do Supabase Auth (anon key + senha certa) → 401 TOKEN_INVALIDO', async () => {
     const anonKey = process.env.SUPABASE_ANON_KEY

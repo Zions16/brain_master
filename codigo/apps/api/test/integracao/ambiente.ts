@@ -14,3 +14,5 @@ if (anonKey) process.env.SUPABASE_ANON_KEY = anonKey
 // JWT_SECRET aleatório por execução; o segredo dos códigos é o do seed de teste.
 process.env.JWT_SECRET = randomBytes(32).toString('hex')
 process.env.CODIGO_ACESSO_SEGREDO = SEGREDO_CODIGO_TESTE
+// segredo do BFF do web (repasse do IP do cliente)
+process.env.BFF_SEGREDO = 'bff-teste-local-3f9a1c7e5b2d8f4a6c0e9b1d7f3a5c2e'
