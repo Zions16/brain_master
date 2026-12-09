@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { PERFIL_DESCRICAO, PERFIL_LABEL, PERFIS, USUARIO_DEMO, type Perfil } from '@brain-master/demo'
 import { cor, esp, fonte, raio } from '@/constants/theme'
 import { useSessao } from '@/lib/sessao'
+import { MODO_DEMONSTRACAO, autenticacao } from '@/data'
 import { toque } from '@/lib/toast'
 import { Botao, Campo, Entrada, Segmentado, T } from '@/components/ui'
 import type { Icone } from '@/lib/perfis'
@@ -40,13 +41,38 @@ export default function Login() {
     }, 350)
   }
 
+  /** modo api: login real; a navegação segue o perfil devolvido pela API */
+  async function entrarDeVerdade(acao: () => Promise<unknown>) {
+    setEntrando('form')
+    qc.clear()
+    try {
+      await acao()
+      router.replace('/inicio')
+    } catch (e) {
+      setErro(e instanceof Error && e.message ? e.message : 'Não foi possível entrar. Tente de novo.')
+      setEntrando(null)
+    }
+  }
+
   function enviar() {
     if (modo === 'email') {
+      const auth = autenticacao
+      if (!MODO_DEMONSTRACAO && auth) {
+        if (!email.includes('@') || !senha) return setErro('Informe o e-mail e a senha.')
+        setErro('')
+        return void entrarDeVerdade(() => auth.entrarComEmail(email.trim(), senha))
+      }
       if (!email.includes('@') || senha.length < 6) return setErro('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.')
       setErro('')
       return entrar('GESTOR', 'form')
     }
     const c = codigo.trim().toUpperCase()
+    const auth = autenticacao
+    if (!MODO_DEMONSTRACAO && auth) {
+      if (!/^(FUN|ENG)-[A-Z0-9]{8}$/.test(c)) return setErro('Código inválido. Use o formato FUN-XXXXXXXX ou ENG-XXXXXXXX.')
+      setErro('')
+      return void entrarDeVerdade(() => auth.entrarComCodigo(c))
+    }
     if (/^FUN-\d{5}$/.test(c)) return entrar('FUNCIONARIO', 'form')
     if (/^ENG-\d{5}$/.test(c)) return entrar('ENGENHEIRO', 'form')
     setErro('Código inválido. Use o formato FUN-12345 ou ENG-12345.')
@@ -72,6 +98,7 @@ export default function Login() {
         </View>
 
         <View style={{ padding: esp.xl, gap: esp.lg }}>
+          {MODO_DEMONSTRACAO && (
           <View style={st.demo}>
             <T v="subtitulo">Explorar a demonstração</T>
             <T v="pequeno" cor={cor.textoSec}>
@@ -107,11 +134,15 @@ export default function Login() {
             </View>
           </View>
 
-          <View style={st.separador}>
-            <View style={st.linha} />
-            <T v="legenda">ou simule o acesso</T>
-            <View style={st.linha} />
-          </View>
+          )}
+
+          {MODO_DEMONSTRACAO && (
+            <View style={st.separador}>
+              <View style={st.linha} />
+              <T v="legenda">ou simule o acesso</T>
+              <View style={st.linha} />
+            </View>
+          )}
 
           <Segmentado
             valor={modo}
@@ -130,12 +161,12 @@ export default function Login() {
                 <Entrada value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="voce@construtora.com.br" accessibilityLabel="E-mail" />
               </Campo>
               <Campo rotulo="Senha">
-                <Entrada value={senha} onChangeText={setSenha} secureTextEntry autoComplete="password" placeholder="Mínimo de 6 caracteres" accessibilityLabel="Senha" />
+                <Entrada value={senha} onChangeText={setSenha} secureTextEntry autoComplete="password" placeholder={MODO_DEMONSTRACAO ? 'Mínimo de 6 caracteres' : 'Sua senha'} accessibilityLabel="Senha" />
               </Campo>
             </>
           ) : (
-            <Campo rotulo="Código de acesso" dica="Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-31407 ou ENG-48213.">
-              <Entrada value={codigo} onChangeText={(t) => setCodigo(t.toUpperCase())} autoCapitalize="characters" placeholder="FUN-00000" accessibilityLabel="Código de acesso" />
+            <Campo rotulo="Código de acesso" dica={MODO_DEMONSTRACAO ? 'Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-31407 ou ENG-48213.' : 'Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-K7M2Q9XA.'}>
+              <Entrada value={codigo} onChangeText={(t) => setCodigo(t.toUpperCase())} autoCapitalize="characters" autoCorrect={false} placeholder={MODO_DEMONSTRACAO ? 'FUN-00000' : 'FUN-XXXXXXXX'} accessibilityLabel="Código de acesso" />
             </Campo>
           )}
           {!!erro && (
@@ -144,6 +175,11 @@ export default function Login() {
             </T>
           )}
           <Botao titulo={modo === 'email' ? 'Entrar' : 'Entrar com código'} variante="escuro" tamanho="lg" carregando={entrando === 'form'} onPress={enviar} />
+          {!MODO_DEMONSTRACAO && modo === 'email' && (
+            <Pressable onPress={() => router.push('/recuperar-senha')} accessibilityRole="link" style={{ alignSelf: 'center', paddingVertical: esp.xs }}>
+              <T v="pequeno" cor={cor.textoSec}>Esqueci minha senha</T>
+            </Pressable>
+          )}
           <Pressable onPress={() => router.push('/cadastro')} accessibilityRole="link" style={{ alignSelf: 'center', paddingVertical: esp.sm }}>
             <T v="pequeno">
               Ainda não tem conta? <T v="corpoForte" cor={cor.marcaTexto} style={{ fontSize: 13 }}>Teste grátis por 14 dias</T>

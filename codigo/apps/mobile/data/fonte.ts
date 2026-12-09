@@ -47,4 +47,4 @@ async function prepararDadosDemo(): Promise<void> {
   }
 }
 
-export const fonte: FonteDados = { modo: 'demo', repo: demoRepository, preparar: prepararDadosDemo }
+export const fonte: FonteDados = { modo: 'demo', repo: demoRepository, preparar: prepararDadosDemo, auth: null }

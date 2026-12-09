@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { cor, esp } from '@/constants/theme'
 import { useSessao } from '@/lib/sessao'
 import { toast } from '@/lib/toast'
+import { MODO_DEMONSTRACAO, autenticacao } from '@/data'
 import { Aviso, Botao, BotaoIcone, Campo, Entrada, Marcador, T } from '@/components/ui'
 
 export default function Cadastro() {
@@ -16,12 +17,17 @@ export default function Cadastro() {
   const [aceite, setAceite] = React.useState(false)
   const [tentou, setTentou] = React.useState(false)
   const [enviando, setEnviando] = React.useState(false)
+  const [erroApi, setErroApi] = React.useState('')
 
   const erros = {
     empresa: f.empresa.trim().length < 3 ? 'Informe o nome da empresa.' : undefined,
     nome: f.nome.trim().split(/\s+/).length < 2 ? 'Informe nome e sobrenome.' : undefined,
     email: !/^\S+@\S+\.\S+$/.test(f.email) ? 'Informe um e-mail válido.' : undefined,
-    senha: f.senha.length < 8 ? 'Use pelo menos 8 caracteres.' : undefined,
+    senha: MODO_DEMONSTRACAO
+      ? f.senha.length < 8 ? 'Use pelo menos 8 caracteres.' : undefined
+      : f.senha.length < 10 || !/[A-Za-z]/.test(f.senha) || !/[0-9]/.test(f.senha)
+        ? 'Use pelo menos 10 caracteres, com letras e números.'
+        : undefined,
     aceite: !aceite ? 'É preciso aceitar os termos.' : undefined,
   }
 
@@ -29,6 +35,18 @@ export default function Cadastro() {
     setTentou(true)
     if (Object.values(erros).some(Boolean)) return
     setEnviando(true)
+    setErroApi('')
+    if (!MODO_DEMONSTRACAO && autenticacao) {
+      qc.clear()
+      autenticacao
+        .cadastrar({ nome_empresa: f.empresa.trim(), nome_gestor: f.nome.trim(), email: f.email.trim(), senha: f.senha })
+        .then(() => router.replace('/inicio'))
+        .catch((e: unknown) => {
+          setErroApi(e instanceof Error && e.message ? e.message : 'Não foi possível criar a conta.')
+          setEnviando(false)
+        })
+      return
+    }
     setTimeout(() => {
       qc.clear()
       entrarComoPerfil('GESTOR')
@@ -51,9 +69,11 @@ export default function Cadastro() {
             14 dias grátis, sem cartão de crédito.
           </T>
         </View>
-        <Aviso tom="info" icone="info">
-          Versão de demonstração: o cadastro é simulado e nenhum dado é enviado.
-        </Aviso>
+        {MODO_DEMONSTRACAO && (
+          <Aviso tom="info" icone="info">
+            Versão de demonstração: o cadastro é simulado e nenhum dado é enviado.
+          </Aviso>
+        )}
         <Campo rotulo="Empresa" obrigatorio erro={tentou ? erros.empresa : undefined}>
           <Entrada value={f.empresa} onChangeText={set('empresa')} placeholder="Construtora Exemplo" erro={tentou && !!erros.empresa} accessibilityLabel="Empresa" />
         </Campo>
@@ -63,13 +83,18 @@ export default function Cadastro() {
         <Campo rotulo="E-mail" obrigatorio erro={tentou ? erros.email : undefined}>
           <Entrada value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="voce@construtora.com.br" erro={tentou && !!erros.email} accessibilityLabel="E-mail" />
         </Campo>
-        <Campo rotulo="Senha" obrigatorio erro={tentou ? erros.senha : undefined} dica="Mínimo de 8 caracteres.">
+        <Campo rotulo="Senha" obrigatorio erro={tentou ? erros.senha : undefined} dica={MODO_DEMONSTRACAO ? 'Mínimo de 8 caracteres.' : 'Mínimo de 10 caracteres, com letras e números.'}>
           <Entrada value={f.senha} onChangeText={set('senha')} secureTextEntry autoComplete="new-password" erro={tentou && !!erros.senha} accessibilityLabel="Senha" />
         </Campo>
         <Marcador marcado={aceite} aoMudar={setAceite} rotulo="Aceito os termos de uso e a política de privacidade" />
         {tentou && erros.aceite && (
           <T v="pequeno" cor={cor.perigo}>
             {erros.aceite}
+          </T>
+        )}
+        {!!erroApi && (
+          <T v="pequeno" cor={cor.perigo} accessibilityLiveRegion="polite">
+            {erroApi}
           </T>
         )}
         <Botao titulo="Criar conta e começar" tamanho="lg" carregando={enviando} onPress={criar} />

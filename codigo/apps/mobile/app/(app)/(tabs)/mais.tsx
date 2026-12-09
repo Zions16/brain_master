@@ -10,6 +10,7 @@ import { MENU_POR_PERFIL } from '@/lib/perfis'
 import { useSessao } from '@/lib/sessao'
 import { Avatar, Botao, Cabecalho, Cartao, Folha, ItemLista, Selo, T, Tela, Tocavel } from '@/components/ui'
 import { TrocarPerfilFolha } from '@/components/domain/perfil'
+import { MODO_DEMONSTRACAO, autenticacao } from '@/data'
 
 export default function Mais() {
   const u = useSessao((s) => s.usuario)
@@ -53,6 +54,7 @@ export default function Mais() {
         </View>
       ))}
 
+      {MODO_DEMONSTRACAO && (
       <View style={{ gap: esp.sm }}>
         <T v="rotulo" style={{ marginLeft: esp.xs }}>
           Demonstração
@@ -62,19 +64,22 @@ export default function Mais() {
           <ItemLista icone="rotate-ccw" titulo="Restaurar dados da demo" descricao="Volta obras, medições e pagamentos ao estado inicial" onPress={() => setRestaurar(true)} />
         </Cartao>
       </View>
+      )}
 
       <Botao
         titulo="Sair"
         icone="log-out"
         variante="secundario"
-        onPress={() => {
+        onPress={async () => {
           qc.clear()
-          sair()
+          // modo api: revoga a sessão na API e apaga o refresh do aparelho
+          if (autenticacao) await autenticacao.sair()
+          else sair()
           router.replace('/login')
         }}
       />
       <T v="legenda" style={{ textAlign: 'center' }} cor={cor.textoTerc}>
-        Brain Master {Constants.expoConfig?.version} · versão de demonstração com dados fictícios
+        Brain Master {Constants.expoConfig?.version}{MODO_DEMONSTRACAO ? ' · versão de demonstração com dados fictícios' : ''}
       </T>
 
       <TrocarPerfilFolha aberta={trocar} aoFechar={() => setTrocar(false)} />

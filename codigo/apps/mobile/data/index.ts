@@ -13,3 +13,6 @@ export const MODO_DEMONSTRACAO = fonte.modo === 'demo'
 
 /** Prepara a fonte de dados antes de abrir as telas. */
 export const prepararDados = () => fonte.preparar()
+
+/** Autenticação real (modo api); null no modo demonstração. */
+export const autenticacao = fonte.auth
