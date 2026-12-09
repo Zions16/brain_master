@@ -1,5 +1,14 @@
 # CONTEXT — Auth
 
+## Sprint 2 (ADR-010) — LEIA PRIMEIRO
+- A API emite TODOS os tokens (e-mail/senha e códigos). Token do Supabase Auth NÃO é aceito.
+- Senha conferida no banco: `supabase.rpc('bm_verificar_senha')` — NÃO usar `signInWithPassword` no servidor
+  (o GoTrue limita sign-in por IP e todas as chamadas da API saem do mesmo IP).
+- GoTrue só como ADMIN (`auth.admin.createUser`, `updateUserById`, `deleteUser`) num cliente isolado.
+- `autenticar` confere sessão + conta ativa + empresa ativa e usa o perfil ATUAL do banco.
+- Bloqueio: e-mail+IP (5) e IP (20) em 15 min; IP real do web via `x-bm-ip-cliente` + `BFF_SEGREDO`.
+- Testes: `npm run test:integracao` (sprint2-autenticacao, sprint2-empresa-usuarios, sprint2-cliente-sessao).
+
 ## Responsabilidade
 Login email+senha (GESTOR/FINANCEIRO/COMPRAS) e código FUN-XXXXXXXX/ENG-XXXXXXXX (FUNCIONARIO/ENGENHEIRO).
 Cadastro de empresa + gestor. Refresh, renovação de sessão por código e logout.
@@ -17,10 +26,9 @@ Cadastro de empresa + gestor. Refresh, renovação de sessão por código e logo
 - `auth.routes.ts` — rotas públicas (sem middleware `autenticar`)
 
 ## Regras de negócio críticas
-- **3 clientes Supabase obrigatórios** (ver `processo/metodos.md` — Padrão 3 Clientes):
-  - `supabase` → só queries `.from()` — nunca auth ops
-  - `authVerifyClient` → só `auth.getUser(jwt)`
-  - `authOpsClient` → só `signInWithPassword`, `refreshSession`, `signOut`
+- **Clientes Supabase separados** (ver `processo/metodos.md`):
+  - `supabase` → só queries `.from()`/`.rpc()` — nunca auth ops
+  - cliente admin isolado → só `auth.admin.*` (Sprint 2: `authVerifyClient`/`authOpsClient` deixaram de existir)
 - JWT FUNCIONARIO: `sub = funcionario.id` (tabela funcionario — não é auth.users.id)
 - JWT ENGENHEIRO: `sub = usuario.id` (tabela usuario = auth.users.id)
 - Rate limit: 5 tentativas de login por IP em 15 min no endpoint `/login`

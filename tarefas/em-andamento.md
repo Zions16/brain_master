@@ -27,9 +27,21 @@ Branch `feat/sprint1-infra-seguranca`.
 - [ ] **Usuária:** autorizar a criação do Supabase staging (`docs/STAGING_SUPABASE.md`)
 - [ ] **Usuária:** aprovar mitigações S8 imediatas (`images.unoptimized`, Sentry 10.75.2)
 
+### Sprint 2 — Autenticação, usuários, empresas e permissões [✅ CONCLUÍDA LOCALMENTE em 2026-12-09; sem push]
+Branch `feat/sprint2-autenticacao`. Detalhes: `docs/SPRINT2_AUTENTICACAO.md` · ADR-010.
+- [x] Login, logout, renovação com rotação, recuperação/redefinição de senha (API) — testados
+- [x] Cadastro de empresa, `/empresa`, `/usuarios`, convites, revogação de códigos — testados
+- [x] Cinco perfis pela matriz; isolamento entre empresas; anti-escalada de privilégio — testados
+- [x] RLS auditada: 3 falhas corrigidas (pgTAP 40/40)
+- [x] Web autentica no modo api (BFF + cookies httpOnly) — verificado no navegador; modo demo intacto
+- [x] Mobile autentica no modo api (SecureStore) — tsc/doctor/bundle; **falta abrir em aparelho**
+- [ ] **Usuária:** abrir o mobile no Samsung no modo api (API acessível na rede local ou staging)
+- [ ] Ligar as telas de gestão de usuários/convites no web e no mobile (API pronta)
+- [ ] Staging: desligar cadastro público no painel + `BFF_SEGREDO` + `RESEND_API_KEY`
+
 ### Próximas
-- [ ] **Sprint 2 — Módulo 2 (Autenticação e usuários)**: emissão única de tokens pela API (e-mail também),
-  BFF com cookie httpOnly no web, login real nos dois apps no modo `api`, cadastro de FINANCEIRO/COMPRAS
+- [ ] **Sprint 3 — Módulos 3/4 (permissões nas telas + Obras)**: telas de usuários/convites, obras com
+  `periodicidade`/`avanco_fisico`, primeiro módulo de dados real no modo api
 - [ ] Módulo 5: ativar/desativar funcionário (com revogação de sessões)
 - [ ] Billing: trial de 14 dias na API (hoje `TRIAL_DAYS = 7`) e nas interfaces
 - [ ] Trilha S8: Next 16 + React 19 no web (depois do Módulo 3)

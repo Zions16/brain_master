@@ -258,6 +258,39 @@ RN-040 e RN-041 passam a ser garantidas por triggers, que valem também para a s
 
 ---
 
+### ADR-010 — Autenticação: a API emite todos os tokens
+**Data:** 2026-12-09 · **Status:** Aceito (Sprint 2) · **Substitui** o uso de tokens do Supabase Auth pelos clientes
+
+**Contexto:** havia dois mecanismos — e-mail/senha devolvia o JWT do Supabase Auth; códigos FUN/ENG
+usavam JWT próprio com sessão revogável (ADR-008). Dois emissores, duas validações e duas formas de revogar.
+Além disso, autenticar pelo GoTrue a partir do servidor faria todos os logins saírem do mesmo IP, e o GoTrue
+limita sign-in por IP (30 a cada 5 min), o que travaria a API.
+
+**Decisão:**
+| Pergunta | Resposta |
+|---|---|
+| Quem autentica | A API. Senha conferida no banco por `bm_verificar_senha` (bcrypt do `auth.users`, tempo igual para e-mail inexistente); código FUN/ENG por HMAC (ADR-008). O GoTrue é usado só como admin (criar conta, trocar senha). |
+| Quem emite tokens | Só a API: JWT HS256 de 1 h (`iss`/`aud` fixos) com `sid` + refresh `<sid>.<segredo>`. Token do Supabase não é aceito. |
+| Validação | `autenticar`: assinatura, emissor, audiência, expiração + sessão ativa + conta ativa + empresa ativa, numa consulta. O perfil vem do banco a cada requisição. |
+| Renovação | `POST /auth/sessao/renovar` (alias `/auth/refresh`): rotação; reuso de refresh antigo revoga a sessão. |
+| Revogação | logout, encerrar todas, troca de senha, mudança de perfil, desativação de conta, regenerar/revogar código, empresa suspensa. |
+| Perfis e permissões | `GET /auth/eu` com as ações da matriz (`@brain-master/permissoes`). |
+| Isolamento | A empresa vem SÓ da sessão; campos de empresa enviados pelo cliente são descartados (zod). RLS corrigida como segunda linha. |
+| Contas novas | Cadastro público (empresa + gestor responsável) e convites para GESTOR/FINANCEIRO/COMPRAS. ENGENHEIRO e FUNCIONARIO continuam por código (sem mecanismo paralelo). Cadastro público direto no GoTrue desligado. |
+| Web | BFF no Next (route handlers): tokens só em cookies httpOnly + SameSite=Lax (+ Secure); Origin obrigatório nos POST (CSRF); o navegador nunca vê token. |
+| Mobile | `criarGestorSessao` (api-client): refresh no SecureStore, access em memória. |
+| IP do cliente | O BFF repassa o IP do navegador (`x-bm-ip-cliente`) autenticado por `BFF_SEGREDO`; sem o segredo o cabeçalho é ignorado. |
+
+**Alternativas:** manter o token do Supabase para e-mail (dois mecanismos; rate limit do GoTrue por IP);
+signInWithPassword + signOut a cada login (mesmo limite por IP e sessões órfãs no GoTrue); cookies não-httpOnly
+no web (tokens expostos a XSS).
+
+**Consequências:** uma consulta ao banco por requisição autenticada (sessão + conta + empresa); trocar o
+`JWT_SECRET` derruba todas as sessões (aceitável); a confirmação de e-mail e o MFA do GoTrue não são usados
+(avaliar MFA no futuro); em staging/produção é preciso desligar o cadastro público no painel do Supabase.
+
+---
+
 ## Decisões de produto registradas na Sprint 1 (2026-12-07)
 
 | Tema | Decisão |
@@ -269,3 +302,4 @@ RN-040 e RN-041 passam a ser garantidas por triggers, que valem também para a s
 | Hosting da API | **Pendente**: comparação em `docs/HOSTING_API_COMPARACAO.md`; depende da região do Supabase |
 | Staging | Projeto Supabase separado da produção, só dados fictícios (preparado, não criado) |
 | Web e mobile | Continuam demonstrativos; integração das telas só depois de infraestrutura e segurança |
+| Cadastro público no GoTrue | Desligado (contas criadas só pela API) — aplicar também no painel do staging/produção |

@@ -1,7 +1,29 @@
 # Última Sessão
 
 ## Data
-2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança)
+2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação)
+
+## Sessão 2026-12-08/09: SPRINT 2 — autenticação real, usuários, empresas e permissões
+Branch **`feat/sprint2-autenticacao`** (a partir da Sprint 1), **só commits locais, sem push**.
+Backup: `~/Brain Master/backups-mobile/obrasapp-pre-sprint2-*`. Detalhes: `docs/SPRINT2_AUTENTICACAO.md`; ADR-010.
+
+- **Arquitetura (ADR-010):** a API emite todos os tokens; senha conferida no banco (`bm_verificar_senha`)
+  porque o GoTrue limita sign-in por IP (todas as chamadas da API saem do mesmo IP); token do Supabase não é
+  mais aceito; `autenticar` confere sessão + conta + empresa e usa o perfil atual do banco.
+- **API:** login (bloqueio por e-mail+IP e por IP), cadastro, renovar, logout, encerrar todas, recuperar/redefinir
+  senha, `/auth/eu`, `/empresa`, `/usuarios`, convites (7 dias, uso único, aceite atômico), revogar código.
+- **Auditoria de RLS achou 3 falhas** (exploráveis com a anon key + login próprio): gestor de B se vinculava a obra
+  de A (`obra_usuario`), histórico imutável gravável em medição de outra empresa, hash do código legível por
+  colegas → corrigidas e testadas (pgTAP 40/40).
+- **Web:** BFF com cookies httpOnly (CSRF por Origin, repasse de IP com `BFF_SEGREDO`), login/cadastro/recuperação/
+  convite reais, perfil com dados reais; modo demo intacto. Verificado ponta a ponta no navegador.
+- **Mobile:** mesmo gestor de sessão (refresh no SecureStore); login/cadastro/recuperação/perfil reais no modo api;
+  patches do SDK 58 do expo-doctor. **Não aberto em aparelho.**
+- **Testes:** integração 131/131, pgTAP 40/40, turbo 18/18, 6 mutações detectadas.
+- **Achados:** a imagem local do Supabase dá segfault ao chamar função sem EXECUTE após SET ROLE (não acontece pelo
+  PostgREST); tempo de login revelava e-mails com bcrypt de custo diferente no seed (corrigido para custo 10).
+- **Pendências da usuária:** push/PR (3 branches); hosting (região do Supabase); staging + RESEND; abrir o mobile no
+  Samsung no modo api (precisa da API acessível na rede).
 
 ## Sessão 2026-12-07 (noite): SPRINT 1 — infraestrutura e segurança
 Branch **`feat/sprint1-infra-seguranca`** (criada a partir de `feat/mobile-sdk-58`), **só commits locais, sem push**.

@@ -58,10 +58,18 @@ Depois do seed:
 | `JWT_SECRET` | `openssl rand -hex 32` (exclusivo do staging) |
 | `CODIGO_ACESSO_SEGREDO` | `openssl rand -hex 32` (exclusivo do staging, diferente do anterior) |
 | `TRUST_PROXY` | `1` (há um proxy do provedor na frente) |
+| `BFF_SEGREDO` | `openssl rand -hex 32` — o MESMO valor no servidor do web de staging (ADR-010) |
+| `APP_URL` | URL do web de staging (links de convite e recuperação de senha) |
+| `RESEND_API_KEY` | chave de envio de e-mail (sem ela, convites e recuperação não chegam) |
 | `ALLOWED_ORIGINS` | URLs de preview do web de staging |
 | `STRIPE_*` | **Somente chaves de teste** (`sk_test_…`). Billing completo fica para outra sprint |
 
 Os segredos ficam **só no provedor** (painel do hosting) e nunca no repositório.
+
+## Ajuste obrigatório no painel (Sprint 2)
+
+- *Authentication → Providers → Email*: manter o provedor ligado, mas **desligar "Allow new users to sign up"**.
+  As contas são criadas só pela API (cadastro e convites — ADR-010).
 
 ## Cuidados
 
