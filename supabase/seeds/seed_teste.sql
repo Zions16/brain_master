@@ -5,7 +5,7 @@
 -- Determinístico: IDs fixos, usados pelos testes de integração da API
 -- (codigo/apps/api/test/integracao) e pelos testes pgTAP (supabase/tests).
 --
--- Senha de todos os usuários por e-mail: Senha-Teste-Local-123
+-- Senha de todos os usuários por e-mail: Senha-Teste-Local-123 (bcrypt custo 10, igual ao GoTrue)
 -- Códigos de acesso (HMAC com o segredo de TESTE abaixo; a API local usa o
 -- mesmo valor em CODIGO_ACESSO_SEGREDO — ver codigo/apps/api/.env.test):
 --   ENG-TSTA2222  engenheiro Alfa 1 (vinculado só à Obra Alfa Norte)
@@ -47,7 +47,7 @@ BEGIN
       confirmation_token, email_change, email_change_token_new, recovery_token
     ) VALUES (
       '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-      extensions.crypt(v_senha, extensions.gen_salt('bf')), now(),
+      extensions.crypt(v_senha, extensions.gen_salt('bf', 10)), now(),
       '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''
     );
     INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -75,6 +75,12 @@ BEGIN
     ('b0000000-0000-4000-8000-000000000011', 'b0000000-0000-4000-8000-000000000001', 'Gestor Beta',       'GESTOR',     NULL, NULL),
     ('b0000000-0000-4000-8000-000000000012', 'b0000000-0000-4000-8000-000000000001', 'Engenheiro Beta',   'ENGENHEIRO',
       encode(extensions.hmac('ENG-TSTB2222', v_segredo, 'sha256'), 'hex'), now());
+
+  -- e-mail espelhado do Auth (Sprint 2) e gestor responsável de cada empresa
+  UPDATE public.usuario AS usr SET email = lower(au.email)
+  FROM auth.users AS au WHERE au.id = usr.id;
+  UPDATE public.empresa SET gestor_responsavel_id = 'a0000000-0000-4000-8000-000000000011' WHERE id = 'a0000000-0000-4000-8000-000000000001';
+  UPDATE public.empresa SET gestor_responsavel_id = 'b0000000-0000-4000-8000-000000000011' WHERE id = 'b0000000-0000-4000-8000-000000000001';
 
   -- ── Obras e vínculos ────────────────────────────────────────────────────────
   INSERT INTO public.obra (id, empresa_id, nome, cliente, status) VALUES
