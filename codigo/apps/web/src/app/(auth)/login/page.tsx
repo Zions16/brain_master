@@ -10,6 +10,8 @@ import { Field, Input } from '@/components/ui/form'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { HOME_POR_PERFIL, PERFIL_DESCRICAO, PERFIL_LABEL, PERFIS, USUARIO_DEMO } from '@/lib/perfis'
 import { entrarComoPerfil } from '@/lib/sessao-demo'
+import { ErroSessao, entrarComCodigo, entrarComEmail } from '@/lib/sessao'
+import { MODO_DEMONSTRACAO } from '@/data'
 import { cn } from '@/lib/utils'
 import type { Perfil } from '@/data/types'
 
@@ -39,29 +41,54 @@ export default function LoginPage() {
     }, 450)
   }
 
+  async function entrarDeVerdade(chave: string, acao: () => Promise<Perfil>) {
+    setCarregando(chave)
+    qc.clear()
+    try {
+      const perfil = await acao()
+      router.push(HOME_POR_PERFIL[perfil])
+    } catch (e) {
+      setErro(e instanceof ErroSessao ? e.message : 'Não foi possível entrar. Tente de novo.')
+      setCarregando(null)
+    }
+  }
+
   function enviarEmail(e: React.FormEvent) {
     e.preventDefault()
-    if (!email.includes('@') || senha.length < 6) {
-      setErro('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.')
+    if (!email.includes('@') || senha.length < (MODO_DEMONSTRACAO ? 6 : 1)) {
+      setErro(MODO_DEMONSTRACAO ? 'Informe um e-mail válido e uma senha com pelo menos 6 caracteres.' : 'Informe o e-mail e a senha.')
       return
     }
     setErro('')
-    entrar('GESTOR', 'email')
+    if (MODO_DEMONSTRACAO) return entrar('GESTOR', 'email')
+    void entrarDeVerdade('email', () => entrarComEmail(email.trim(), senha))
   }
 
   function enviarCodigo(e: React.FormEvent) {
     e.preventDefault()
     const c = codigo.trim().toUpperCase()
-    if (/^FUN-\d{5}$/.test(c)) return entrar('FUNCIONARIO', 'codigo')
-    if (/^ENG-\d{5}$/.test(c)) return entrar('ENGENHEIRO', 'codigo')
-    setErro('Código inválido. Use o formato FUN-12345 ou ENG-12345.')
+    if (MODO_DEMONSTRACAO) {
+      if (/^FUN-\d{5}$/.test(c)) return entrar('FUNCIONARIO', 'codigo')
+      if (/^ENG-\d{5}$/.test(c)) return entrar('ENGENHEIRO', 'codigo')
+      setErro('Código inválido. Use o formato FUN-12345 ou ENG-12345.')
+      return
+    }
+    if (!/^(FUN|ENG)-[A-Z0-9]{8}$/.test(c)) {
+      setErro('Código inválido. Use o formato FUN-XXXXXXXX ou ENG-XXXXXXXX.')
+      return
+    }
+    setErro('')
+    void entrarDeVerdade('codigo', () => entrarComCodigo(c))
   }
 
   return (
     <AuthLayout>
       <h1 className="font-display text-[28px] font-bold tracking-tight text-zinc-900">Entrar</h1>
-      <p className="mt-1.5 text-sm text-zinc-600">Acesse a gestão das suas obras. Nesta demonstração, escolha um perfil abaixo.</p>
+      <p className="mt-1.5 text-sm text-zinc-600">
+        {MODO_DEMONSTRACAO ? 'Acesse a gestão das suas obras. Nesta demonstração, escolha um perfil abaixo.' : 'Acesse a gestão das suas obras.'}
+      </p>
 
+      {MODO_DEMONSTRACAO && (
       <div className="mt-6 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
         <p className="text-sm font-semibold text-zinc-900">Explorar a demonstração</p>
         <p className="mt-0.5 text-[13px] leading-snug text-zinc-700">Nenhuma credencial é verificada nesta versão. Escolha um perfil para entrar com dados fictícios.</p>
@@ -95,13 +122,17 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div className="mt-7 flex items-center gap-3 text-xs font-medium text-zinc-500">
-        <span className="h-px flex-1 bg-zinc-200" aria-hidden />
-        ou simule o acesso com e-mail ou código
-        <span className="h-px flex-1 bg-zinc-200" aria-hidden />
-      </div>
+      )}
 
-      <Tabs defaultValue="email" className="mt-4" onValueChange={() => setErro('')}>
+      {MODO_DEMONSTRACAO && (
+        <div className="mt-7 flex items-center gap-3 text-xs font-medium text-zinc-500">
+          <span className="h-px flex-1 bg-zinc-200" aria-hidden />
+          ou simule o acesso com e-mail ou código
+          <span className="h-px flex-1 bg-zinc-200" aria-hidden />
+        </div>
+      )}
+
+      <Tabs defaultValue="email" className={MODO_DEMONSTRACAO ? 'mt-4' : 'mt-6'} onValueChange={() => setErro('')}>
         <TabsList>
           <TabsTrigger value="email">E-mail e senha</TabsTrigger>
           <TabsTrigger value="codigo">Código de campo</TabsTrigger>
@@ -118,12 +149,23 @@ export default function LoginPage() {
             <Button type="submit" variant="dark" size="lg" className="w-full" loading={carregando === 'email'}>
               Entrar
             </Button>
+            {!MODO_DEMONSTRACAO && (
+              <p className="text-center text-sm">
+                <Link href="/recuperar-senha" className="font-medium text-zinc-600 hover:text-zinc-900 hover:underline">
+                  Esqueci minha senha
+                </Link>
+              </p>
+            )}
           </form>
         </TabsContent>
         <TabsContent value="codigo">
           <form onSubmit={enviarCodigo} noValidate className="space-y-4">
-            <Field label="Código de acesso" htmlFor="codigo" hint="Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-31407 ou ENG-48213.">
-              <Input id="codigo" value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} placeholder="FUN-00000" className="num uppercase tracking-wider" />
+            <Field
+              label="Código de acesso"
+              htmlFor="codigo"
+              hint={MODO_DEMONSTRACAO ? 'Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-31407 ou ENG-48213.' : 'Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-K7M2Q9XA.'}
+            >
+              <Input id="codigo" value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} placeholder={MODO_DEMONSTRACAO ? 'FUN-00000' : 'FUN-XXXXXXXX'} className="num uppercase tracking-wider" autoComplete="off" />
             </Field>
             {erro && <p className="text-[13px] font-medium text-red-700" role="alert">{erro}</p>}
             <Button type="submit" variant="dark" size="lg" className="w-full" loading={carregando === 'codigo'}>

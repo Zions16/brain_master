@@ -10,6 +10,9 @@ import { Field, Input } from '@/components/ui/form'
 import { Avatar } from '@/components/ui/misc'
 import { PERFIL_DESCRICAO, PERFIL_LABEL } from '@/lib/perfis'
 import { useAuthStore } from '@/store/auth'
+import { useRouter } from 'next/navigation'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { obterPerfilCompleto, sair, type PerfilApi } from '@/lib/sessao'
 import { cn } from '@/lib/utils'
 
 function Interruptor({ id, label, descricao, padrao }: { id: string; label: string; descricao: string; padrao: boolean }) {
@@ -25,9 +28,23 @@ function Interruptor({ id, label, descricao, padrao }: { id: string; label: stri
 }
 
 export default function PerfilPage() {
+  const router = useRouter()
+  async function encerrarTodas() {
+    await fetch('/api/proxy/auth/sessoes/encerrar-todas', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined)
+    await sair()
+    toast.success('Todas as sessões foram encerradas')
+    router.push('/login')
+  }
+
   const u = useAuthStore((s) => s.usuario)
   const [nome, setNome] = React.useState(u?.nome ?? '')
+  // modo api: dados reais do servidor (empresa, e-mail)
+  const [real, setReal] = React.useState<PerfilApi | null>(null)
+  React.useEffect(() => {
+    void obterPerfilCompleto().then(setReal)
+  }, [])
   if (!u) return null
+  const empresaNome = MODO_DEMONSTRACAO ? 'Construtora Vale Norte' : (real?.empresa.nome ?? '')
   const campo = u.perfil === 'FUNCIONARIO' || u.perfil === 'ENGENHEIRO'
   return (
     <div className="mx-auto max-w-3xl animate-fade-in">
@@ -37,7 +54,7 @@ export default function PerfilPage() {
           <Avatar nome={u.nome} size="lg" />
           <div>
             <p className="text-lg font-semibold text-zinc-900">{u.nome}</p>
-            <div className="mt-1 flex items-center gap-2"><Badge tone="brand">{PERFIL_LABEL[u.perfil]}</Badge><span className="text-xs text-zinc-500">Construtora Vale Norte</span></div>
+            <div className="mt-1 flex items-center gap-2"><Badge tone="brand">{PERFIL_LABEL[u.perfil]}</Badge><span className="text-xs text-zinc-500">{empresaNome}</span></div>
           </div>
         </div>
         <p className="border-t border-zinc-100 px-5 py-3 text-[13px] text-zinc-600">{PERFIL_DESCRICAO[u.perfil]}</p>
@@ -46,10 +63,18 @@ export default function PerfilPage() {
       <Card className="mt-6">
         <CardHeader title="Dados pessoais" icon={UserRound} />
         <form className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); toast.success('Dados salvos (simulação)', { description: 'Nesta versão nada é enviado ao servidor.' }) }}>
-          <Field label="Nome" htmlFor="p-nome" className="sm:col-span-2"><Input id="p-nome" value={nome} onChange={(e) => setNome(e.target.value)} /></Field>
-          {!campo && <Field label="E-mail" htmlFor="p-email"><Input id="p-email" type="email" defaultValue={`${u.nome.split(' ')[0].toLowerCase()}@valenorte.demo`} /></Field>}
-          <Field label="Telefone" htmlFor="p-tel"><Input id="p-tel" inputMode="tel" defaultValue="(81) 9 0000-0000" /></Field>
-          <div className="flex justify-end sm:col-span-2"><Button type="submit" variant="primary">Salvar</Button></div>
+          <Field label="Nome" htmlFor="p-nome" className="sm:col-span-2" hint={MODO_DEMONSTRACAO ? undefined : 'Para corrigir nome ou e-mail, fale com o gestor da empresa.'}><Input id="p-nome" value={nome} onChange={(e) => setNome(e.target.value)} readOnly={!MODO_DEMONSTRACAO} disabled={!MODO_DEMONSTRACAO} /></Field>
+          {!campo && (
+            <Field label="E-mail" htmlFor="p-email">
+              {MODO_DEMONSTRACAO ? (
+                <Input id="p-email" type="email" defaultValue={`${u.nome.split(' ')[0].toLowerCase()}@valenorte.demo`} />
+              ) : (
+                <Input id="p-email" type="email" value={real?.email ?? ''} readOnly disabled />
+              )}
+            </Field>
+          )}
+          {MODO_DEMONSTRACAO && <Field label="Telefone" htmlFor="p-tel"><Input id="p-tel" inputMode="tel" defaultValue="(81) 9 0000-0000" /></Field>}
+          {MODO_DEMONSTRACAO && <div className="flex justify-end sm:col-span-2"><Button type="submit" variant="primary">Salvar</Button></div>}
         </form>
       </Card>
 
@@ -61,9 +86,22 @@ export default function PerfilPage() {
               <span className="flex items-center gap-3 text-sm text-zinc-700"><KeyRound size={16} aria-hidden /> Você entra com o código de acesso fornecido pelo gestor.</span>
             </div>
           ) : (
-            <Button variant="secondary" onClick={() => toast('Alteração de senha disponível na Entrega 2', { description: 'A autenticação real ainda não está conectada nesta versão.' })}><KeyRound size={16} aria-hidden /> Alterar senha</Button>
+            <div className="flex flex-wrap gap-2">
+              {MODO_DEMONSTRACAO ? (
+                <Button variant="secondary" onClick={() => toast('Alteração de senha disponível na versão com conta real', { description: 'Na demonstração não há senha.' })}><KeyRound size={16} aria-hidden /> Alterar senha</Button>
+              ) : (
+                <>
+                  <Button variant="secondary" onClick={() => router.push('/recuperar-senha')}><KeyRound size={16} aria-hidden /> Alterar senha</Button>
+                  <Button variant="secondary" onClick={encerrarTodas}><ShieldCheck size={16} aria-hidden /> Encerrar todas as sessões</Button>
+                </>
+              )}
+            </div>
           )}
-          <p className="text-xs text-zinc-500">Versão de demonstração: autenticação, sessão e permissões reais serão conectadas na próxima etapa.</p>
+          <p className="text-xs text-zinc-500">
+            {MODO_DEMONSTRACAO
+              ? 'Versão de demonstração: autenticação, sessão e permissões reais existem na versão com conta.'
+              : 'Para trocar a senha, enviamos um link ao seu e-mail. Encerrar as sessões desconecta todos os aparelhos, inclusive este.'}
+          </p>
         </div>
       </Card>
 

@@ -9,6 +9,8 @@ import { EmptyState, Skeleton } from '@/components/ui/misc'
 import { SheetContent } from '@/components/ui/dialog'
 import { HOME_POR_PERFIL, NAV, PERFIL_LABEL, podeAcessar } from '@/lib/perfis'
 import { useAuthStore } from '@/store/auth'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { carregarPerfil } from '@/lib/sessao'
 import { cn } from '@/lib/utils'
 import { NavContent, Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -62,7 +64,7 @@ function SemAcesso({ perfil }: { perfil: Perfil }) {
       <EmptyState
         icon={Lock}
         title={`O perfil ${PERFIL_LABEL[perfil]} não acessa esta área`}
-        description="Na demonstração, cada perfil vê apenas o menu e as telas pertinentes. No produto, essa restrição também é aplicada pela API."
+        description={MODO_DEMONSTRACAO ? 'Na demonstração, cada perfil vê apenas o menu e as telas pertinentes. No produto, essa restrição também é aplicada pela API.' : 'Esta área não faz parte das permissões do seu perfil.'}
         action={
           <Button asChild variant="dark">
             <Link href={HOME_POR_PERFIL[perfil]}>Ir para o início</Link>
@@ -78,14 +80,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const hidratado = useAuthStore((s) => s._hasHydrated)
   const usuario = useAuthStore((s) => s.usuario)
+  // modo api: o perfil vem do servidor (sessão real); o que está no navegador não basta
+  const [verificado, setVerificado] = React.useState(MODO_DEMONSTRACAO)
 
   React.useEffect(() => {
+    if (MODO_DEMONSTRACAO) return
+    let ativo = true
+    carregarPerfil().finally(() => ativo && setVerificado(true))
+    return () => {
+      ativo = false
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (!verificado) return
     if (hidratado && !usuario) router.replace('/login')
     // o middleware manda sessões já abertas para /dashboard: cada perfil tem seu próprio início
     if (usuario && pathname === '/dashboard' && usuario.perfil !== 'GESTOR') router.replace(HOME_POR_PERFIL[usuario.perfil])
-  }, [hidratado, usuario, router, pathname])
+  }, [verificado, hidratado, usuario, router, pathname])
 
-  if (!hidratado || !usuario) {
+  if (!verificado || !hidratado || !usuario) {
     return (
       <div className="flex min-h-[100dvh]">
         <div className="hidden w-64 bg-zinc-950 lg:block" />

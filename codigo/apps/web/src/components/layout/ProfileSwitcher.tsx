@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
 import { HOME_POR_PERFIL, PERFIL_DESCRICAO, PERFIL_LABEL, PERFIS, USUARIO_DEMO } from '@/lib/perfis'
 import { entrarComoPerfil } from '@/lib/sessao-demo'
+import { MODO_DEMONSTRACAO } from '@/data'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 import type { Perfil } from '@/data/types'
@@ -15,6 +16,8 @@ import type { Perfil } from '@/data/types'
  * Não representa autenticação nem controle de acesso real.
  */
 export function ProfileSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | 'topbar' }) {
+  // trocar de perfil sem login só existe na demonstração
+  if (!MODO_DEMONSTRACAO) return null
   const router = useRouter()
   const qc = useQueryClient()
   const usuario = useAuthStore((s) => s.usuario)

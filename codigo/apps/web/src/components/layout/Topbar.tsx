@@ -13,7 +13,8 @@ import { repo } from '@/data'
 import { useNotificacoes, useRepoMutation } from '@/data/hooks'
 import { PERFIL_LABEL } from '@/lib/perfis'
 import { relativo } from '@/lib/format'
-import { sair } from '@/lib/sessao-demo'
+import { sair } from '@/lib/sessao'
+import { MODO_DEMONSTRACAO } from '@/data'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 import { CommandPalette } from './CommandPalette'
@@ -92,13 +93,15 @@ function UserMenu() {
           </MenuItem>
         )}
         <MenuSeparator />
-        <MenuItem onSelect={restaurar}>
-          <RotateCcw size={16} /> Restaurar dados da demo
-        </MenuItem>
+        {MODO_DEMONSTRACAO && (
+          <MenuItem onSelect={restaurar}>
+            <RotateCcw size={16} /> Restaurar dados da demo
+          </MenuItem>
+        )}
         <MenuItem
           destructive
-          onSelect={() => {
-            sair()
+          onSelect={async () => {
+            await sair()
             qc.clear()
             router.push('/login')
           }}
@@ -148,7 +151,9 @@ export function Topbar() {
       <CommandPalette open={buscaAberta} onOpenChange={setBuscaAberta} />
 
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-        <span className="hidden items-center rounded-md border border-brand-200 bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-800 md:inline-flex">Modo demonstração</span>
+        {MODO_DEMONSTRACAO && (
+          <span className="hidden items-center rounded-md border border-brand-200 bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-800 md:inline-flex">Modo demonstração</span>
+        )}
         <div className="hidden w-[180px] sm:block lg:hidden">
           <ProfileSwitcher variant="topbar" />
         </div>

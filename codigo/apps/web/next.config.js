@@ -9,8 +9,10 @@ const MODO_DADOS = modoBruto === '' ? 'demo' : modoBruto
 if (MODO_DADOS !== 'demo' && MODO_DADOS !== 'api') {
   throw new Error(`NEXT_PUBLIC_DATA_MODE inválido: "${process.env.NEXT_PUBLIC_DATA_MODE}". Use "demo" ou "api".`)
 }
-if (MODO_DADOS === 'api' && !/^https?:\/\//.test(process.env.NEXT_PUBLIC_API_URL ?? '')) {
-  throw new Error('NEXT_PUBLIC_DATA_MODE=api exige NEXT_PUBLIC_API_URL (http:// ou https://).')
+// modo api: o navegador fala com o BFF; a URL da API fica só no servidor
+const URL_API = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? ''
+if (MODO_DADOS === 'api' && !/^https?:\/\//.test(URL_API)) {
+  throw new Error('NEXT_PUBLIC_DATA_MODE=api exige API_URL (http:// ou https://) no servidor do web.')
 }
 
 const PASTA_DATA = path.join(__dirname, 'src', 'data')

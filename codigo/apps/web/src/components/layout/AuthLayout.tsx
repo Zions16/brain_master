@@ -34,7 +34,9 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </div>
-        <p className="relative mt-12 text-xs text-zinc-400">Versão de demonstração. Dados fictícios.</p>
+        {process.env.NEXT_PUBLIC_DATA_MODE !== 'api' && (
+          <p className="relative mt-12 text-xs text-zinc-400">Versão de demonstração. Dados fictícios.</p>
+        )}
       </aside>
       <main className="flex items-center justify-center bg-white px-5 py-10 sm:px-10">
         <div className="w-full max-w-[440px]">
