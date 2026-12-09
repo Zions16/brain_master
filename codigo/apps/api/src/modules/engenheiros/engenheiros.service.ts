@@ -109,3 +109,17 @@ export async function regenerarToken(id: string, empresaId: string): Promise<Eng
 
   return { ...(data as EngenheiroRow), codigo_acesso: codigo }
 }
+
+/** Revoga o código (sem gerar outro): o engenheiro não entra mais até o gestor regenerar. */
+export async function revogarCodigo(id: string, empresaId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('usuario')
+    .update({ codigo_acesso_hash: null, codigo_acesso_gerado_em: null })
+    .eq('id', id)
+    .eq('empresa_id', empresaId)
+    .eq('perfil', 'ENGENHEIRO')
+    .select('id')
+  if (error) throw { statusCode: 500, message: 'Erro ao revogar o código' }
+  if (!data || data.length === 0) throw { statusCode: 404, message: 'Engenheiro não encontrado' }
+  await revogarSessoesDe({ tipo: 'usuario', id }, 'código revogado')
+}

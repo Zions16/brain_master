@@ -1,20 +1,49 @@
+// Controllers de autenticação (ADR-010). A API emite todos os tokens.
 import { FastifyRequest, FastifyReply } from 'fastify'
 import '@fastify/jwt'
-import { loginSchema, tokenLoginSchema, cadastroSchema, renovarSessaoSchema } from '@brain-master/validators'
+import {
+  loginSchema,
+  tokenLoginSchema,
+  cadastroSchema,
+  renovarSessaoSchema,
+  recuperarSenhaSchema,
+  redefinirSenhaSchema,
+} from '@brain-master/validators'
+import type { SessaoEmitida } from '@brain-master/contracts'
 import type { UsuarioSession } from '@brain-master/shared/tipos'
 import * as authService from './auth.service'
 import { responderErro } from '../../lib/erros'
 import { AppError } from '../../lib/app-error'
 import { prefixoDoCodigo } from '../../lib/codigo-acesso'
-import { ACCESS_TOKEN_TTL_SEGUNDOS, criarSessao, renovarSessao, revogarSessao } from '../../lib/sessao'
-import { chaveDoIp, estaBloqueado, registrarTentativa } from '../../lib/tentativas'
+import { ACCESS_TOKEN_TTL_SEGUNDOS, criarSessao, renovarSessao, revogarSessao, revogarSessoesDe } from '../../lib/sessao'
+import { MAX_FALHAS, MAX_FALHAS_POR_IP_LOGIN, chaveDe, chaveDoIp, estaBloqueado, registrarTentativa } from '../../lib/tentativas'
 import type { PayloadTokenApi } from '../../middlewares/autenticar'
 
 function requisicaoInvalida(reply: FastifyReply, message: string) {
   return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message })
 }
 
-async function assinarAcesso(reply: FastifyReply, usuario: UsuarioSession, sessaoId: string, tipo: PayloadTokenApi['tipo']) {
+const muitasTentativas = () =>
+  new AppError(429, 'MUITAS_TENTATIVAS', 'Muitas tentativas sem sucesso. Aguarde 15 minutos e tente de novo.')
+
+/** Abre uma sessão revogável e devolve os tokens (formato único para todos os logins). */
+export async function emitirSessao(
+  reply: FastifyReply,
+  usuario: UsuarioSession,
+  tipo: PayloadTokenApi['tipo'],
+  aparelho?: string,
+): Promise<SessaoEmitida> {
+  const { sessaoId, refreshToken } = await criarSessao({ tipo, id: usuario.id, empresaId: usuario.empresa_id }, aparelho)
+  return assinarSessao(reply, usuario, sessaoId, tipo, refreshToken)
+}
+
+async function assinarSessao(
+  reply: FastifyReply,
+  usuario: UsuarioSession,
+  sessaoId: string,
+  tipo: PayloadTokenApi['tipo'],
+  refreshToken: string,
+): Promise<SessaoEmitida> {
   const payload: PayloadTokenApi = {
     sub: usuario.id,
     empresa_id: usuario.empresa_id,
@@ -24,34 +53,45 @@ async function assinarAcesso(reply: FastifyReply, usuario: UsuarioSession, sessa
     tipo,
   }
   // emissor, audiência, algoritmo e validade vêm do registro do @fastify/jwt (app.ts)
-  return reply.jwtSign(payload)
+  const access_token = await reply.jwtSign(payload)
+  return {
+    access_token,
+    refresh_token: refreshToken,
+    expires_in: ACCESS_TOKEN_TTL_SEGUNDOS,
+    usuario: { id: usuario.id, empresa_id: usuario.empresa_id, nome: usuario.nome, perfil: usuario.perfil, sessao_id: sessaoId },
+  }
 }
 
+/**
+ * Login por e-mail e senha.
+ * Bloqueio: 5 falhas por (e-mail + IP) ou 20 por IP em 15 min → 429.
+ */
 export async function handleLogin(request: FastifyRequest, reply: FastifyReply) {
   const body = loginSchema.safeParse(request.body)
-
   if (!body.success) {
     return requisicaoInvalida(reply, body.error.errors[0]?.message ?? 'Dados inválidos')
   }
+  const { email, senha, aparelho } = body.data
+  const chaveEmail = chaveDe('login-email', `${email}|${request.ip}`)
+  const chaveIp = chaveDe('login-ip', request.ip)
 
   try {
-    const result = await authService.login(body.data)
-    return reply.status(200).send({ data: result })
-  } catch (err) {
-    return responderErro(reply, err)
-  }
-}
+    if ((await estaBloqueado(chaveEmail, MAX_FALHAS)) || (await estaBloqueado(chaveIp, MAX_FALHAS_POR_IP_LOGIN))) {
+      throw muitasTentativas()
+    }
 
-export async function handleRefresh(request: FastifyRequest, reply: FastifyReply) {
-  const { refresh_token } = (request.body ?? {}) as { refresh_token?: string }
+    let usuario: UsuarioSession
+    try {
+      usuario = await authService.autenticarPorSenha(email, senha)
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'CREDENCIAIS_INVALIDAS') {
+        await Promise.all([registrarTentativa(chaveEmail, false), registrarTentativa(chaveIp, false)])
+      }
+      throw err
+    }
+    await registrarTentativa(chaveEmail, true)
 
-  if (!refresh_token) {
-    return requisicaoInvalida(reply, 'refresh_token é obrigatório')
-  }
-
-  try {
-    const result = await authService.refresh(refresh_token)
-    return reply.status(200).send({ data: result })
+    return reply.status(200).send({ data: await emitirSessao(reply, usuario, 'usuario', aparelho) })
   } catch (err) {
     return responderErro(reply, err)
   }
@@ -59,8 +99,7 @@ export async function handleRefresh(request: FastifyRequest, reply: FastifyReply
 
 /**
  * Login por código de acesso (FUN-XXXXXXXX / ENG-XXXXXXXX) — S6.
- * - 5 falhas em 15 min por IP bloqueiam novas tentativas (contadas no banco).
- * - Cria uma sessão revogável; devolve access token (1 h) + refresh token.
+ * 5 falhas em 15 min por IP bloqueiam novas tentativas (contadas no banco).
  */
 export async function handleTokenLogin(request: FastifyRequest, reply: FastifyReply) {
   const body = tokenLoginSchema.safeParse(request.body)
@@ -88,23 +127,13 @@ export async function handleTokenLogin(request: FastifyRequest, reply: FastifyRe
     }
     await registrarTentativa(chave, true)
 
-    const { sessaoId, refreshToken } = await criarSessao({ tipo, id: usuario.id, empresaId: usuario.empresa_id }, aparelho)
-    const access_token = await assinarAcesso(reply, usuario, sessaoId, tipo)
-
-    return reply.status(200).send({
-      data: {
-        access_token,
-        refresh_token: refreshToken,
-        expires_in: ACCESS_TOKEN_TTL_SEGUNDOS,
-        usuario: { ...usuario, sessao_id: sessaoId },
-      },
-    })
+    return reply.status(200).send({ data: await emitirSessao(reply, usuario, tipo, aparelho) })
   } catch (err) {
     return responderErro(reply, err)
   }
 }
 
-/** Renovação do acesso por código, com rotação do refresh token. */
+/** Renovação do acesso (todos os logins), com rotação do refresh token. */
 export async function handleRenovarSessao(request: FastifyRequest, reply: FastifyReply) {
   const body = renovarSessaoSchema.safeParse(request.body)
   if (!body.success) {
@@ -115,49 +144,88 @@ export async function handleRenovarSessao(request: FastifyRequest, reply: Fastif
     const { sessao, refreshToken } = await renovarSessao(body.data.refresh_token)
     const usuario = await authService.buscarSujeitoDaSessao(sessao)
     if (!usuario) {
-      await revogarSessao(sessao.id, 'usuário inativo ou removido')
-      throw new AppError(401, 'SESSAO_REVOGADA', 'Acesso desativado. Fale com o gestor da obra.')
+      await revogarSessao(sessao.id, 'conta ou empresa inativa')
+      throw new AppError(401, 'SESSAO_REVOGADA', 'Acesso desativado. Fale com o gestor da empresa.')
     }
-    const access_token = await assinarAcesso(reply, usuario, sessao.id, sessao.sujeito_tipo)
-    return reply.status(200).send({
-      data: {
-        access_token,
-        refresh_token: refreshToken,
-        expires_in: ACCESS_TOKEN_TTL_SEGUNDOS,
-        usuario: { ...usuario, sessao_id: sessao.id },
-      },
-    })
+    return reply.status(200).send({ data: await assinarSessao(reply, usuario, sessao.id, sessao.sujeito_tipo, refreshToken) })
   } catch (err) {
     return responderErro(reply, err)
   }
 }
 
+/** Cadastro público de empresa + gestor. Já devolve a sessão. */
 export async function handleCadastro(request: FastifyRequest, reply: FastifyReply) {
   const body = cadastroSchema.safeParse(request.body)
-
   if (!body.success) {
     return requisicaoInvalida(reply, body.error.errors[0]?.message ?? 'Dados inválidos')
   }
 
   try {
-    const result = await authService.cadastrar(body.data)
-    return reply.status(201).send({ data: result })
+    const usuario = await authService.cadastrar(body.data)
+    return reply.status(201).send({ data: await emitirSessao(reply, usuario, 'usuario') })
   } catch (err) {
     return responderErro(reply, err)
   }
 }
 
-export async function handleLogout(request: FastifyRequest, reply: FastifyReply) {
+/** Perfil autenticado (sem dados sensíveis). */
+export async function handleEu(request: FastifyRequest, reply: FastifyReply) {
   try {
-    if (request.usuario?.sessao_id) {
-      // login por código: revoga a sessão (o access token deixa de valer na hora)
-      await revogarSessao(request.usuario.sessao_id, 'logout')
-    } else {
-      const token = request.headers.authorization?.slice(7) ?? ''
-      await authService.logout(token)
-    }
-  } catch {
-    // logout é idempotente: responde 204 mesmo se a sessão já não existir
+    return reply.send({ data: await authService.perfilAutenticado(request.usuario) })
+  } catch (err) {
+    return responderErro(reply, err)
+  }
+}
+
+/** Encerra a sessão atual. O access token deixa de valer na hora. */
+export async function handleLogout(request: FastifyRequest, reply: FastifyReply) {
+  if (request.usuario?.sessao_id) {
+    await revogarSessao(request.usuario.sessao_id, 'logout').catch(() => undefined)
   }
   return reply.status(204).send()
+}
+
+/** Encerra TODAS as sessões do usuário (ex.: perdeu o celular). */
+export async function handleEncerrarTodas(request: FastifyRequest, reply: FastifyReply) {
+  try {
+    const tipo = request.usuario.perfil === 'FUNCIONARIO' ? 'funcionario' : 'usuario'
+    await revogarSessoesDe({ tipo, id: request.usuario.id }, 'encerradas pelo usuário')
+    return reply.status(204).send()
+  } catch (err) {
+    return responderErro(reply, err)
+  }
+}
+
+/** Pede a recuperação de senha. Resposta idêntica exista ou não o e-mail. */
+export async function handleRecuperarSenha(request: FastifyRequest, reply: FastifyReply) {
+  const body = recuperarSenhaSchema.safeParse(request.body)
+  if (!body.success) {
+    return requisicaoInvalida(reply, body.error.errors[0]?.message ?? 'E-mail inválido')
+  }
+  try {
+    const chave = chaveDe('recuperacao', body.data.email)
+    // no máximo 5 pedidos por e-mail em 15 min (conta como "falha" para reaproveitar a janela)
+    if (!(await estaBloqueado(chave, MAX_FALHAS))) {
+      await registrarTentativa(chave, false)
+      await authService.solicitarRecuperacao(body.data.email)
+    }
+  } catch (err) {
+    request.log.error(err)
+  }
+  return reply.status(202).send({
+    data: { mensagem: 'Se o e-mail estiver cadastrado, você vai receber as instruções para criar uma nova senha.' },
+  })
+}
+
+export async function handleRedefinirSenha(request: FastifyRequest, reply: FastifyReply) {
+  const body = redefinirSenhaSchema.safeParse(request.body)
+  if (!body.success) {
+    return requisicaoInvalida(reply, body.error.errors[0]?.message ?? 'Dados inválidos')
+  }
+  try {
+    await authService.redefinirSenha(body.data.token, body.data.nova_senha)
+    return reply.status(204).send()
+  } catch (err) {
+    return responderErro(reply, err)
+  }
 }

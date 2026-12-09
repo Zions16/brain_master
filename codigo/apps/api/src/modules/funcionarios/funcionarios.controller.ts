@@ -136,3 +136,13 @@ export async function handleRegenerarCodigo(request: FastifyRequest<{ Params: { 
     return responderErro(reply, err)
   }
 }
+
+/** Revoga o código de acesso (o funcionário não entra mais até um novo código). */
+export async function handleRevogarCodigo(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  try {
+    await funcionariosService.revogarCodigoFuncionario(request.params.id, request.usuario.empresa_id)
+    return reply.status(204).send()
+  } catch (err) {
+    return responderErro(reply, err)
+  }
+}

@@ -19,6 +19,9 @@ import { medicoesGlobalRoutes } from './modules/medicoes/medicoes.global.routes'
 import { relatoriosRoutes } from './modules/relatorios/relatorios.routes'
 import { pagamentosRoutes } from './modules/pagamentos/pagamentos.routes'
 import { billingRoutes } from './modules/billing/billing.routes'
+import { empresaRoutes } from './modules/empresa/empresa.routes'
+import { usuariosRoutes } from './modules/usuarios/usuarios.routes'
+import { convitesRoutes } from './modules/convites/convites.routes'
 
 const VERSAO_API = process.env.npm_package_version ?? '0.1.0'
 
@@ -40,6 +43,8 @@ export async function buildApp() {
             'body.token',
             'body.codigo',
             'body.refresh_token',
+            'body.nova_senha',
+            'query.token',
           ],
           level: 'info',
         }
@@ -75,6 +80,9 @@ export async function buildApp() {
   app.register(relatoriosRoutes, { prefix: '/api/v1/relatorios' })
   app.register(pagamentosRoutes, { prefix: '/api/v1/obras' })
   app.register(billingRoutes, { prefix: '/api/v1/billing' })
+  app.register(empresaRoutes, { prefix: '/api/v1/empresa' })
+  app.register(usuariosRoutes, { prefix: '/api/v1/usuarios' })
+  app.register(convitesRoutes, { prefix: '/api/v1/convites' })
 
   // Liveness: responde 200 mesmo com o banco fora (para não reiniciar o
   // container em loop quando o Supabase FREE pausa), mas informa o estado.

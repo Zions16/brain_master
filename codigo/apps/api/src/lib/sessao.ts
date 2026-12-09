@@ -26,6 +26,15 @@ export interface SessaoAtiva {
   funcionario_id: string | null
 }
 
+/** Sessão + estado atual do dono e da empresa (lidos do banco a cada requisição). */
+export interface SessaoValidada extends SessaoAtiva {
+  empresa_status: string
+  /** perfil ATUAL no banco (usuario) ou FUNCIONARIO */
+  perfil_atual: string | null
+  conta_ativa: boolean
+  nome_atual: string | null
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function sha256(valor: string): string {
@@ -56,18 +65,42 @@ export async function criarSessao(sujeito: SujeitoSessao, aparelho?: string): Pr
   return { sessaoId: data.id as string, refreshToken: `${data.id}.${segredo}` }
 }
 
-/** Sessão válida (não revogada, não expirada) ou null. */
-export async function buscarSessaoAtiva(sessaoId: string): Promise<SessaoAtiva | null> {
+/**
+ * Sessão válida (não revogada, não expirada) com o estado atual da conta e da
+ * empresa, numa única consulta. null se não existir/revogada/expirada.
+ */
+export async function buscarSessaoAtiva(sessaoId: string): Promise<SessaoValidada | null> {
   if (!UUID.test(sessaoId)) return null
   const { data, error } = await supabase
     .from('sessao')
-    .select('id, empresa_id, sujeito_tipo, usuario_id, funcionario_id')
+    .select(
+      'id, empresa_id, sujeito_tipo, usuario_id, funcionario_id, ' +
+        'empresa:empresa_id!inner(status), usuario:usuario_id(ativo, perfil, nome), funcionario:funcionario_id(ativo, nome)',
+    )
     .eq('id', sessaoId)
     .is('revogada_em', null)
     .gt('expira_em', new Date().toISOString())
     .maybeSingle()
   if (error) throw new AppError(500, 'ERRO_INTERNO', 'Não foi possível validar a sessão')
-  return (data as SessaoAtiva | null) ?? null
+  if (!data) return null
+
+  const linha = data as unknown as SessaoAtiva & {
+    empresa: { status: string } | null
+    usuario: { ativo: boolean; perfil: string; nome: string } | null
+    funcionario: { ativo: boolean; nome: string } | null
+  }
+  const dono = linha.sujeito_tipo === 'funcionario' ? linha.funcionario : linha.usuario
+  return {
+    id: linha.id,
+    empresa_id: linha.empresa_id,
+    sujeito_tipo: linha.sujeito_tipo,
+    usuario_id: linha.usuario_id,
+    funcionario_id: linha.funcionario_id,
+    empresa_status: linha.empresa?.status ?? 'desconhecido',
+    perfil_atual: linha.sujeito_tipo === 'funcionario' ? 'FUNCIONARIO' : (linha.usuario?.perfil ?? null),
+    conta_ativa: dono?.ativo === true,
+    nome_atual: dono?.nome ?? null,
+  }
 }
 
 export async function revogarSessao(sessaoId: string, motivo: string): Promise<void> {

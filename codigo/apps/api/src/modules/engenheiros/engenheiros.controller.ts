@@ -41,3 +41,12 @@ export async function handleRegenerarToken(request: FastifyRequest, reply: Fasti
     return responderErro(reply, err)
   }
 }
+
+export async function handleRevogarCodigo(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  try {
+    await svc.revogarCodigo(request.params.id, request.usuario.empresa_id)
+    return reply.status(204).send()
+  } catch (err) {
+    return responderErro(reply, err)
+  }
+}

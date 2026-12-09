@@ -1,91 +1,44 @@
 import { FastifyInstance } from 'fastify'
-import { handleLogin, handleRefresh, handleLogout, handleTokenLogin, handleCadastro, handleRenovarSessao } from './auth.controller'
+import {
+  handleLogin,
+  handleLogout,
+  handleTokenLogin,
+  handleCadastro,
+  handleRenovarSessao,
+  handleEu,
+  handleEncerrarTodas,
+  handleRecuperarSenha,
+  handleRedefinirSenha,
+} from './auth.controller'
 import { autenticar } from '../../middlewares/autenticar'
 
+/** Limite por IP em memória (1ª barreira); o bloqueio real por tentativas fica no banco. */
+function limite(max: number, janela: string, message: string) {
+  return {
+    rateLimit: {
+      max,
+      timeWindow: janela,
+      errorResponseBuilder: () => ({ statusCode: 429, code: 'MUITAS_TENTATIVAS', error: 'Too Many Requests', message }),
+    },
+  }
+}
+
 export async function authRoutes(app: FastifyInstance) {
-  app.post('/login', {
-    config: {
-      rateLimit: {
-        max: 5,
-        timeWindow: '15 minutes',
-        errorResponseBuilder: () => ({
-          statusCode: 429,
-          code: 'MUITAS_TENTATIVAS',
-          error: 'Too Many Requests',
-          message: 'Muitas tentativas de login. Tente novamente em 15 minutos.',
-        }),
-      },
-    },
-    handler: handleLogin,
-  })
+  // ── Públicas ───────────────────────────────────────────────────────────────
+  app.post('/login', { config: limite(30, '15 minutes', 'Muitas tentativas de login. Tente novamente em 15 minutos.'), handler: handleLogin })
+  app.post('/cadastro', { config: limite(10, '1 hour', 'Muitos cadastros. Tente novamente em 1 hora.'), handler: handleCadastro })
+  app.post('/token-login', { config: limite(10, '1 hour', 'Muitas tentativas. Tente novamente em 1 hora.'), handler: handleTokenLogin })
 
-  app.post('/cadastro', {
-    config: {
-      rateLimit: {
-        max: 10,
-        timeWindow: '1 hour',
-        errorResponseBuilder: () => ({
-          statusCode: 429,
-          code: 'MUITAS_TENTATIVAS',
-          error: 'Too Many Requests',
-          message: 'Muitos cadastros. Tente novamente em 1 hora.',
-        }),
-      },
-    },
-    handler: handleCadastro,
-  })
+  // Renovação (todos os logins). /refresh é o nome antigo, mantido como alias.
+  const renovar = { config: limite(60, '15 minutes', 'Muitas renovações. Tente novamente em 15 minutos.'), handler: handleRenovarSessao }
+  app.post('/sessao/renovar', renovar)
+  app.post('/refresh', renovar)
 
-  app.post('/token-login', {
-    config: {
-      rateLimit: {
-        max: 10,
-        timeWindow: '1 hour',
-        errorResponseBuilder: () => ({
-          statusCode: 429,
-          code: 'MUITAS_TENTATIVAS',
-          error: 'Too Many Requests',
-          message: 'Muitas tentativas. Tente novamente em 1 hora.',
-        }),
-      },
-    },
-    handler: handleTokenLogin,
-  })
+  app.post('/senha/recuperar', { config: limite(10, '15 minutes', 'Muitos pedidos. Tente novamente em 15 minutos.'), handler: handleRecuperarSenha })
+  app.post('/senha/redefinir', { config: limite(10, '15 minutes', 'Muitas tentativas. Tente novamente em 15 minutos.'), handler: handleRedefinirSenha })
 
-  app.post('/refresh', {
-    config: {
-      rateLimit: {
-        max: 30,
-        timeWindow: '15 minutes',
-        errorResponseBuilder: () => ({
-          statusCode: 429,
-          code: 'MUITAS_TENTATIVAS',
-          error: 'Too Many Requests',
-          message: 'Muitas tentativas de refresh. Tente novamente em 15 minutos.',
-        }),
-      },
-    },
-    handler: handleRefresh,
-  })
-
-  // Login por código: renovação do access token com rotação do refresh token (S6)
-  app.post('/sessao/renovar', {
-    config: {
-      rateLimit: {
-        max: 30,
-        timeWindow: '15 minutes',
-        errorResponseBuilder: () => ({
-          statusCode: 429,
-          code: 'MUITAS_TENTATIVAS',
-          error: 'Too Many Requests',
-          message: 'Muitas renovações. Tente novamente em 15 minutos.',
-        }),
-      },
-    },
-    handler: handleRenovarSessao,
-  })
-
-  app.post('/logout', {
-    preHandler: [autenticar],
-    handler: handleLogout,
-  })
+  // ── Autenticadas ───────────────────────────────────────────────────────────
+  app.get('/eu', { preHandler: [autenticar], handler: handleEu })
+  app.post('/logout', { preHandler: [autenticar], handler: handleLogout })
+  app.post('/sessoes/encerrar-todas', { preHandler: [autenticar], handler: handleEncerrarTodas })
 }

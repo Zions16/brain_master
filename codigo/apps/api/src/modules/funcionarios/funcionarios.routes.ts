@@ -12,6 +12,7 @@ import {
   handleListarPagamentosDoFuncionario,
   handleBuscarMeuPerfil,
   handleRegenerarCodigo,
+  handleRevogarCodigo,
 } from './funcionarios.controller'
 
 export async function funcionariosRoutes(app: FastifyInstance) {
@@ -32,6 +33,10 @@ export async function funcionariosRoutes(app: FastifyInstance) {
   app.post('/:id/regenerar-codigo', {
     preHandler: [exigir('funcionarios.regenerar_codigo'), exigirFuncionario('funcionarios.regenerar_codigo')],
     handler: handleRegenerarCodigo,
+  })
+  app.post('/:id/revogar-codigo', {
+    preHandler: [exigir('funcionarios.regenerar_codigo'), exigirFuncionario('funcionarios.regenerar_codigo')],
+    handler: handleRevogarCodigo,
   })
   app.get('/:id', { preHandler: [exigir('funcionarios.ver'), exigirFuncionario('funcionarios.ver')], handler: handleBuscarFuncionario })
   app.patch('/:id', { preHandler: [exigir('funcionarios.gerenciar')], handler: handleEditarFuncionario })

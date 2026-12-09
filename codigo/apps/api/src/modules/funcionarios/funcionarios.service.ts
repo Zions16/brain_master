@@ -243,3 +243,15 @@ export async function calcularProducao(
     por_servico: Array.from(porServico.values()),
   }
 }
+
+/** Revoga o código (sem gerar outro) e encerra as sessões abertas. */
+export async function revogarCodigoFuncionario(id: string, empresaId: string): Promise<void> {
+  await buscarFuncionario(id, empresaId)
+  const { error } = await supabase
+    .from('funcionario')
+    .update({ codigo_acesso_hash: null, codigo_acesso_gerado_em: null })
+    .eq('id', id)
+    .eq('empresa_id', empresaId)
+  if (error) throw { statusCode: 500, message: 'Erro ao revogar o código' }
+  await revogarSessoesDe({ tipo: 'funcionario', id }, 'código revogado')
+}
