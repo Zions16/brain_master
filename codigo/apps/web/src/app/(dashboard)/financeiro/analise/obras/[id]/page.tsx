@@ -10,7 +10,7 @@ import { Progress } from '@/components/ui/misc'
 import { ObraStatus } from '@/components/domain/status'
 import { GroupedColumns, StackedShare } from '@/components/charts/Charts'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
-import { AvisoRateio, FiltrosAnalise, pctOuTraco, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { AvisoRateio, FiltrosAnalise, pctOuTraco, useFiltroAnalise, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
 import { DemonstrativoResultado } from '@/components/domain/analise-financeira-blocos'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, dataCurta } from '@/lib/format'
@@ -63,7 +63,8 @@ export default function ObraRentabilidadePage({ params }: { params: { id: string
           <Card className="xl:col-span-2">
             <CardHeader title="Evolução mensal da obra" description="Receita medida, custos diretos e lucro bruto." />
             <div className="px-3 pb-4 pt-2 sm:px-5">
-              <GroupedColumns data={d.mensal} x="rotulo" series={[{ key: 'receita_medida', nome: 'Receita medida' }, { key: 'custos_diretos', nome: 'Custos diretos' }, { key: 'lucro_bruto', nome: 'Lucro bruto', cor: '#0d9488' }]} />
+              <GroupedColumns data={rotularMeses(d.mensal)} x="rotulo" series={[{ key: 'receita_medida', nome: 'Receita medida' }, { key: 'custos_diretos', nome: 'Custos diretos' }, { key: 'lucro_bruto', nome: 'Lucro bruto', cor: '#0d9488' }]} />
+              <NotaMesParcial mensal={d.mensal} />
             </div>
           </Card>
         )}

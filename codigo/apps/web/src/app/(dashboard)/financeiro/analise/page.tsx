@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Stat } from '@/components/ui/stat'
 import { GroupedColumns, RankingBars, StackedShare } from '@/components/charts/Charts'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
-import { AvisoRateio, deltaStat, FiltrosAnalise, Nota, pctOuTraco, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { AvisoRateio, deltaStat, FiltrosAnalise, Nota, pctOuTraco, useFiltroAnalise, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
 import { DemonstrativoResultado, TabelaComparacao } from '@/components/domain/analise-financeira-blocos'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, brlCompact } from '@/lib/format'
@@ -93,7 +93,7 @@ export default function AnaliseVisaoGeralPage() {
             <CardHeader title="Receita × custos" description="Por mês, dentro do período filtrado." />
             <div className="px-3 pb-4 pt-2 sm:px-5">
               <GroupedColumns
-                data={d.mensal}
+                data={rotularMeses(d.mensal)}
                 x="rotulo"
                 series={[
                   { key: 'receita_medida', nome: 'Receita medida' },
@@ -101,6 +101,7 @@ export default function AnaliseVisaoGeralPage() {
                   { key: 'despesas_operacionais', nome: 'Despesas operacionais' },
                 ]}
               />
+            <NotaMesParcial mensal={d.mensal} />
             </div>
           </Card>
         )}
@@ -117,7 +118,8 @@ export default function AnaliseVisaoGeralPage() {
           <Card className="xl:col-span-2">
             <CardHeader title="Lucro bruto × lucro líquido" description="A diferença entre as barras são as despesas operacionais do mês." />
             <div className="px-3 pb-4 pt-2 sm:px-5">
-              <GroupedColumns data={d.mensal} x="rotulo" series={[{ key: 'lucro_bruto', nome: 'Lucro bruto', cor: '#0d9488' }, { key: 'lucro_liquido', nome: 'Lucro líquido', cor: '#2563eb' }]} />
+              <GroupedColumns data={rotularMeses(d.mensal)} x="rotulo" series={[{ key: 'lucro_bruto', nome: 'Lucro bruto', cor: '#0d9488' }, { key: 'lucro_liquido', nome: 'Lucro líquido', cor: '#2563eb' }]} />
+              <NotaMesParcial mensal={d.mensal} />
             </div>
           </Card>
         )}

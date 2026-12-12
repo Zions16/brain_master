@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Stat } from '@/components/ui/stat'
 import { MultiLineChart } from '@/components/charts/Charts'
 import { CardLoading } from '@/components/domain/shared'
-import { deltaStat, pctOuTraco, periodoDoPreset, SeloDemo } from '@/components/domain/analise-financeira'
+import { deltaStat, pctOuTraco, periodoDoPreset, SeloDemo, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl } from '@/lib/format'
 
@@ -105,7 +105,7 @@ export function ResultadoEmpresa() {
           <CardHeader title="Evolução do lucro" description="Lucro bruto e lucro líquido por mês. A distância entre as linhas são as despesas operacionais." />
           <div className="px-3 pb-4 pt-2 sm:px-5">
             <MultiLineChart
-              data={d.mensal}
+              data={rotularMeses(d.mensal)}
               x="rotulo"
               altura={240}
               series={[
@@ -113,6 +113,7 @@ export function ResultadoEmpresa() {
                 { key: 'lucro_liquido', nome: 'Lucro líquido' },
               ]}
             />
+          <NotaMesParcial mensal={d.mensal} />
           </div>
         </Card>
       )}

@@ -56,6 +56,11 @@ export type MesFinanceiro = {
   lucro_liquido: number
   pago: number
   pendente: number
+  /** true quando o período cobre só parte do mês (ex.: mês corrente até hoje) */
+  parcial: boolean
+  /** dias do mês dentro do período */
+  dias_considerados: number
+  dias_no_mes: number
 }
 
 export interface RentabilidadeObra {

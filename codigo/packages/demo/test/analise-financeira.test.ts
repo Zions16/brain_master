@@ -140,6 +140,16 @@ describe('resultado', () => {
     expect(semFatura.receita_contratada).toBe(150_000)
   })
 
+  it('marca o mês incompleto como parcial, sem mudar os valores', () => {
+    const r = calcularAnaliseFinanceira(e, { inicio: '2026-10-01', fim: '2026-11-12' })
+    expect(r.mensal.map((m) => [m.parcial, m.dias_considerados, m.dias_no_mes])).toEqual([
+      [false, 31, 31],
+      [true, 12, 30],
+    ])
+    const soNov = calcularAnaliseFinanceira(e, { inicio: '2026-11-01', fim: '2026-11-12' }).resumo
+    expect(r.mensal[1]!.receita_medida).toBe(soNov.receita_medida)
+  })
+
   it('comparação usa o período anterior de mesmo tamanho', () => {
     const r = calcularAnaliseFinanceira(e, NOV)
     expect(r.comparacao.fim).toBe('2026-10-31')

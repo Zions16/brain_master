@@ -253,6 +253,9 @@ export function calcularAnaliseFinanceira(bruta: EntradaAnalise, filtro: FiltroA
   const comAno = parseISODate(filtro.inicio).getFullYear() !== parseISODate(filtro.fim).getFullYear()
   const mensal: MesFinanceiro[] = meses.map((m) => {
     const r = calcularJanela(e, pags, escopo, m).resumo
+    const a = parseISODate(m.inicio)
+    const diasNoMes = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate()
+    const diasConsiderados = diffDays(m.fim, m.inicio) + 1
     return {
       mes: `${m.inicio.slice(0, 7)}-01`,
       rotulo: rotuloMes(m.inicio, comAno),
@@ -263,6 +266,9 @@ export function calcularAnaliseFinanceira(bruta: EntradaAnalise, filtro: FiltroA
       lucro_liquido: r.lucro_liquido,
       pago: r.pagamentos_realizados,
       pendente: r.pagamentos_pendentes,
+      parcial: diasConsiderados < diasNoMes,
+      dias_considerados: diasConsiderados,
+      dias_no_mes: diasNoMes,
     }
   })
 

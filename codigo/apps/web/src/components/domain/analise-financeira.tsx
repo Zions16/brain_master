@@ -3,7 +3,7 @@
 // navegação, avisos e formatos. Os números vêm de getAnaliseFinanceira.
 import * as React from 'react'
 import { AlertTriangle, FlaskConical, Info, Scale } from 'lucide-react'
-import type { AnaliseFinanceira, FiltroAnaliseFinanceira, ResumoFinanceiro } from '@brain-master/contracts'
+import type { AnaliseFinanceira, FiltroAnaliseFinanceira, MesFinanceiro, ResumoFinanceiro } from '@brain-master/contracts'
 import { NavTabs } from '@/components/ui/tabs'
 import { Input, Select } from '@/components/ui/form'
 import { Badge } from '@/components/ui/badge'
@@ -203,6 +203,23 @@ export function Nota({ children, className }: { children: React.ReactNode; class
     <p className={cn('flex items-start gap-2 text-xs leading-relaxed text-zinc-600', className)}>
       <Info size={14} className="mt-0.5 shrink-0 text-zinc-500" aria-hidden />
       <span>{children}</span>
+    </p>
+  )
+}
+
+// ── Mês parcial ──────────────────────────────────────────────────────────────
+
+/** Rótulo com asterisco no mês que o período cobre só em parte (valores intactos). */
+export function rotularMeses(mensal: MesFinanceiro[]): Array<Omit<MesFinanceiro, 'parcial'>> {
+  return mensal.map(({ parcial, ...m }) => (parcial ? { ...m, rotulo: `${m.rotulo}*` } : m))
+}
+
+export function NotaMesParcial({ mensal }: { mensal: MesFinanceiro[] }) {
+  const parciais = mensal.filter((m) => m.parcial)
+  if (!parciais.length) return null
+  return (
+    <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+      {parciais.map((m) => `* ${m.rotulo}: mês parcial, considera só ${m.dias_considerados} de ${m.dias_no_mes} dias.`).join(' ')} Não compare diretamente com meses completos.
     </p>
   )
 }

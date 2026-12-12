@@ -6,7 +6,7 @@ import { DataTable } from '@/components/ui/data-table'
 import { PagamentoStatus } from '@/components/domain/status'
 import { GroupedColumns, RankingBars } from '@/components/charts/Charts'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
-import { FiltrosAnalise, Nota, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { FiltrosAnalise, Nota, useFiltroAnalise, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, dataCurta, rotuloCurtoPeriodo } from '@/lib/format'
 
@@ -33,7 +33,8 @@ export default function AnalisePagamentosPage() {
           <Card className="xl:col-span-2">
             <CardHeader title="Evolução mensal" description="Pago pela data do pagamento; pendente pelo fim do período fechado." />
             <div className="px-3 pb-4 pt-2 sm:px-5">
-              <GroupedColumns data={d.mensal} x="rotulo" series={[{ key: 'pago', nome: 'Pago', cor: '#0d9488' }, { key: 'pendente', nome: 'Pendente', cor: '#ea580c' }]} />
+              <GroupedColumns data={rotularMeses(d.mensal)} x="rotulo" series={[{ key: 'pago', nome: 'Pago', cor: '#0d9488' }, { key: 'pendente', nome: 'Pendente', cor: '#ea580c' }]} />
+              <NotaMesParcial mensal={d.mensal} />
             </div>
           </Card>
         )}

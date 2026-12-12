@@ -128,13 +128,16 @@ export default function DashboardPage() {
                       </div>
                     ))}
                     <div className="flex items-center justify-between gap-3 py-3">
-                      <dt className="font-semibold text-zinc-900">Margem bruta sobre mão de obra</dt>
+                      <dt className="font-semibold text-zinc-900">Margem bruta sobre mão de obra (acumulada)</dt>
                       <dd className="num text-right">
                         <span className="block font-semibold text-emerald-700">{brl(margem)}</span>
                         <span className="text-xs text-zinc-500">{pct(margemPct, 1)} da receita</span>
                       </dd>
                     </div>
                   </dl>
+                  <p className="px-5 pb-4 text-xs leading-relaxed text-zinc-500">
+                    Receita medida menos só a mão de obra, desde o início das obras em andamento. Não desconta materiais, outros custos nem despesas da empresa, por isso não é o lucro líquido mostrado em Resultado da empresa.
+                  </p>
                 </Card>
                 <Card>
                   <CardHeader title="Despesa com mão de obra" description="Por obra, últimos 30 dias." />
