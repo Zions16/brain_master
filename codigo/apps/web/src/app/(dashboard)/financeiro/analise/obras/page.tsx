@@ -58,9 +58,9 @@ export default function RentabilidadeObrasPage() {
               { key: 'contr', header: 'Contratado', align: 'right', cell: (o) => <span className="num">{brlCompact(o.valor_contratado)}</span> },
               { key: 'med', header: 'Medido', align: 'right', cell: (o) => <span className="num">{brl(o.valor_medido)}</span> },
               { key: 'rec', header: 'Recebido', align: 'right', cell: (o) => <span className="num">{brl(o.valor_recebido)}</span> },
-              { key: 'mo', header: 'Mão de obra', align: 'right', hideOnMobile: true, cell: (o) => <span className="num">{brl(o.custo_mao_obra)}</span> },
-              { key: 'mat', header: 'Materiais', align: 'right', hideOnMobile: true, cell: (o) => <span className="num">{brl(o.custo_materiais)}</span> },
-              { key: 'out', header: 'Outros diretos', align: 'right', hideOnMobile: true, cell: (o) => <span className="num">{brl(o.custo_outros)}</span> },
+              { key: 'mo', header: 'Mão de obra', align: 'right', cell: (o) => <span className="num">{brl(o.custo_mao_obra)}</span> },
+              { key: 'mat', header: 'Materiais', align: 'right', cell: (o) => <span className="num">{brl(o.custo_materiais)}</span> },
+              { key: 'out', header: 'Outros diretos', align: 'right', cell: (o) => <span className="num">{brl(o.custo_outros)}</span> },
               { key: 'lb', header: 'Lucro bruto', align: 'right', cell: (o) => <span className={cn('num font-semibold', o.lucro_bruto < 0 ? 'text-red-700' : 'text-zinc-900')}>{brl(o.lucro_bruto)}</span> },
               { key: 'mg', header: 'Margem', align: 'right', cell: (o) => <span className="num">{pctOuTraco(o.margem)}</span> },
             ]}

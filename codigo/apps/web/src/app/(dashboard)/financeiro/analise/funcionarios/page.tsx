@@ -56,7 +56,7 @@ export default function RentabilidadeFuncionariosPage() {
               { key: 's', header: 'Serviços', align: 'right', hideOnMobile: true, cell: (f) => <span className="num">{f.servicos.length}</span> },
               { key: 'r', header: 'Receita atribuída', align: 'right', cell: (f) => <span className="num">{brl(f.receita_atribuida)}</span> },
               { key: 'p', header: 'Valor pago', align: 'right', cell: (f) => <span className="num">{brl(f.valor_pago)}</span> },
-              { key: 'cd', header: 'Custos alocados', align: 'right', hideOnMobile: true, cell: (f) => <span className="num">{brl(f.custos_diretos_alocados)}</span> },
+              { key: 'cd', header: 'Custos alocados', align: 'right', cell: (f) => <span className="num">{brl(f.custos_diretos_alocados)}</span> },
               { key: 'c', header: 'Contribuição bruta', align: 'right', cell: (f) => <span className={cn('num font-semibold', f.contribuicao_bruta < 0 ? 'text-red-700' : 'text-zinc-900')}>{brl(f.contribuicao_bruta)}</span> },
               { key: 'm', header: 'Margem', align: 'right', cell: (f) => <span className="num">{pctOuTraco(f.margem_contribuicao)}</span> },
             ]}

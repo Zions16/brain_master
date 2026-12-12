@@ -11,6 +11,7 @@ import { ColumnChart, RankingBars } from '@/components/charts/Charts'
 import { AlertaLista, AtividadeLista, CardLoading, ErroCarregar, QuickLink } from '@/components/domain/shared'
 import { colunasMedicao } from '@/components/domain/medicoes'
 import { ObraStatus } from '@/components/domain/status'
+import { ResultadoEmpresa } from '@/components/domain/resultado-empresa'
 import { useDashboard } from '@/data/hooks'
 import { brl, brlCompact, pct, primeiroNome, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
@@ -52,7 +53,10 @@ export default function DashboardPage() {
         }
       />
 
-      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores">
+      <ResultadoEmpresa />
+
+      <h2 className="mb-3 text-sm font-semibold text-zinc-900">Operação</h2>
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores da operação">
         <Stat label="Obras em andamento" icon={Building2} loading={isLoading} value={d?.obras_ativas} hint={d ? `de ${d.obras_total} obras cadastradas` : undefined} />
         <Stat label="Funcionários ativos" icon={HardHat} loading={isLoading} value={d?.funcionarios_ativos} hint={d ? `${d.funcionarios_em_campo} com produção nos últimos 7 dias` : undefined} />
         <Stat label="Produção no mês" icon={TrendingUp} loading={isLoading} value={d ? brl(d.producao_mes) : ''} delta={d ? { valor: delta, rotulo: 'vs. mesmo período do mês anterior' } : undefined} />
