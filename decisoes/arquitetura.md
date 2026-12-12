@@ -291,6 +291,69 @@ no web (tokens expostos a XSS).
 
 ---
 
+### ADR-011 — Central de Importação: extração, revisão humana e gravação pelo domínio
+**Data:** 2026-12-10 · **Status:** Aceito (D1, D4, D5, D8 aprovadas em 2026-12-10; B1 implementada) · Detalhes: `docs/CENTRAL_IMPORTACAO_PROPOSTAS.md`
+
+**Contexto:** o cliente quer importar planilhas (boletins de medição, contratos) e documentos fiscais já usados
+por ele. Os documentos reais têm fórmulas com erros (saldo subestimado em R$ 12.028,67 na planilha BM Tech Norte),
+dados ausentes (obra, contratante) e uma NFS-e que não corresponde à planilha. Os destinos (contrato, boletim,
+NF) ainda não existem no banco.
+
+**Decisão:**
+- Pipeline em etapas: detector de formato → parser por formato → `DocumentoExtraido` (modelo canônico com origem
+  célula/página de cada valor) → classificador → mapeador → validação/recálculo → revisão → gravação.
+- Parsers e classificador num pacote puro (`packages/importacao`), sem rede e sem banco; novos formatos entram
+  como novos parsers.
+- **Nada é gravado no domínio sem aprovação explícita**; valores financeiros exigem confirmação própria.
+- Fórmulas da origem nunca são regra: o sistema recalcula e mostra a divergência.
+- A gravação usa os **mesmos serviços de domínio** da interface, numa transação; todo registro guarda
+  `importacao_id` e a origem.
+- Duplicidade por SHA-256 do arquivo + chaves de negócio (chave da NF, contrato+item+local, nº do boletim).
+- Classificação determinística no MVP; IA só sobre rótulos (nunca valores), opcional por empresa.
+- Arquivos em bucket privado com prefixo `<empresa_id>/`; fila de jobs em tabela do Postgres no MVP.
+
+**Alternativas:** gravar direto nas tabelas a partir do parser (pula validações e triggers do domínio);
+IA lendo o documento inteiro (envia dados de clientes a terceiros e pode inventar valores); importar as
+fórmulas do Excel (propagaria os erros encontrados).
+
+**Precisão (revisada em 2026-12-10):** preço `numeric(20,10)`, quantidade `numeric(18,6)`, dinheiro
+`numeric(16,2)`; valor da linha arredondado uma vez (meio para longe do zero), totais = soma das linhas;
+diferença de total por arredondamento da origem vira alerta, nunca ajuste silencioso.
+
+**Núcleo contratual (2026-12-10):** migration `20261210000000_nucleo_contratual.sql` — FKs compostas por
+empresa, RN-050..056 por trigger (valem para a service_role), histórico append-only, RLS só leitura para
+GESTOR/FINANCEIRO. API guarda a análise em revisão; gravação no domínio só após aprovação humana.
+Detalhes: `docs/NUCLEO_CONTRATUAL.md`.
+
+**Implementação (B1):** leitor de .xlsx próprio (ZIP em memória + `saxes`), sem ExcelJS: a árvore dele traz
+`unzipper` (zip slip, alto) e `uuid` (moderado), inaceitável para arquivos de terceiros.
+
+**Consequências:** exige criar antes o núcleo contratual (cliente, contrato, local, item, boletim, documento
+fiscal); a revisão humana torna a importação mais lenta, mas auditável.
+
+---
+
+### ADR-012 — Propostas em Excel geradas editando o pacote original do modelo
+**Data:** 2026-12-10 · **Status:** Proposto (aguarda aprovação)
+
+**Contexto:** a proposta gerada precisa ter aparência praticamente igual ao modelo do cliente. Teste de ida e
+volta com ExcelJS 4 na planilha real: logotipo, mesclas, comentários e impressão mantidos; **as 11 formas
+perdidas** (linhas de assinatura, caixas de data, PARCIAL/FINAL) e a validação de dados duplicada.
+
+**Decisão:** o gerador copia o `.xlsx` original e reescreve **só** o XML das células mapeadas (valores e
+cache das fórmulas calculado pelo sistema, com recálculo ao abrir); todas as outras partes do pacote ficam
+byte a byte iguais. Primeira versão com área de itens de linhas fixas; se a proposta não couber, a exportação
+avisa antes. PDF idêntico via LibreOffice headless em worker isolado (sem rede); alternativa barata é PDF
+com layout próprio do Brain Master.
+
+**Alternativas:** ExcelJS/SheetJS abrir-e-salvar (perde formas; SheetJS community não grava estilos);
+openpyxl em Python (também descarta formas e exigiria outro runtime); gerar do zero (não fica igual ao modelo).
+
+**Consequências:** inserir linhas exigirá deslocar mesclas, fórmulas, desenhos e validações (etapa futura,
+testada por modelo); só `.xlsx` serve como modelo (`.xls` e `.numbers` apenas para leitura de valores).
+
+---
+
 ## Decisões de produto registradas na Sprint 1 (2026-12-07)
 
 | Tema | Decisão |

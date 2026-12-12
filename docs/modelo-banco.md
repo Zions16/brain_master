@@ -250,3 +250,7 @@ CREATE POLICY "obra_usuario_acesso" ON obra
 3. `pagamento` com `status = 'realizado'` — imutável (RN-011)
 4. `valor_calculado` — sempre calculado no backend: `quantidade × servico.valor_pagamento`
 5. Isolamento por `empresa_id` obrigatório em todas as queries (RLS)
+6. Núcleo contratual (cliente, contrato, local, contrato_item, boletim_medicao, boletim_item,
+   documento_fiscal, arquivo, importacao, auditoria_contratual): RN-050 a RN-056 — ver
+   `docs/NUCLEO_CONTRATUAL.md` (FKs compostas por empresa, nada apagado, boletim aprovado imutável,
+   histórico append-only, preço 10 casas / quantidade 6 / dinheiro 2)

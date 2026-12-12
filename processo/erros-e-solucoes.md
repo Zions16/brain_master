@@ -4,6 +4,37 @@ Registro cronológico de erros encontrados durante o desenvolvimento, com causa 
 
 ---
 
+## [2026-12-10] CHECK aceitava motivo NULL (cancelamento/descarte sem motivo)
+
+**Contexto:** núcleo contratual — `boletim_medicao` cancelado exige motivo; `importacao` descartada também.
+**Sintoma:** o teste pgTAP "cancelamento exige motivo" passou o UPDATE sem erro.
+**Causa raiz:** `CHECK (status <> 'cancelado' OR length(trim(motivo)) >= 3)`: com motivo NULL a expressão vale
+NULL, e CHECK só rejeita FALSE.
+**Solução:** `coalesce(length(trim(motivo)), 0) >= 3`.
+**Lição:** em CHECK, toda condição sobre coluna anulável precisa de `coalesce`/`IS NOT NULL` explícito; testar
+sempre o caso NULL.
+
+## [2026-12-10] Tolerância de 1 centavo escondia erro de arredondamento
+
+**Contexto:** Central de Importação — conferência linha a linha do boletim.
+**Sintoma:** com preço cortado em 6 casas, o item 1 da cópia anônima dava R$ 200.263,76; a planilha (e a conta
+exata) dá R$ 200.263,75. Nenhum alerta, porque a comparação tolerava 1 centavo.
+**Causa raiz:** o preço vem de fórmula de composição com ~10 casas; cortar em 6 muda o centavo.
+**Solução:** preço com 10 casas (`numeric(20,10)`, tipo `Preco10`) e tolerância ZERO por linha; diferença de
+total da origem por arredondamento vira o alerta `DIFERENCA_DE_ARREDONDAMENTO`.
+**Lição:** tolerância em conferência financeira esconde exatamente o erro que se quer achar. Comparar exato e
+explicar a diferença.
+
+## [2026-12-10] Documento de análise com identificadores reais
+
+**Contexto:** revisão antes do commit da Entrega B1.
+**Sintoma:** os arquivos reais estavam fora do Git, mas o documento de análise copiava CNPJs, chave da NF,
+endereço, pedido e código da obra.
+**Solução:** identificadores trocados por descrições; versão completa em `~/Brain Master/fixtures-reais/`.
+**Lição:** "dados reais fora do Git" vale para TEXTO também; buscar CNPJ/chave/endereço no diff antes de commitar.
+
+---
+
 ## [2026-06-22] Deploy do billing derrubou a API (502)
 
 **Contexto:** Sprint 29 — merge do billing na main → deploy Railway

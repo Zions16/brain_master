@@ -4,7 +4,7 @@
 O web continua como produto comercial principal. O mobile foi retomado em 2026-11-30 para a demo
 (ADR-006). Ver `decisoes/estrategia-web-first.md`.
 
-**Atualizado em:** 2026-12-07
+**Atualizado em:** 2026-12-10
 
 ---
 
@@ -38,6 +38,23 @@ Branch `feat/sprint2-autenticacao`. Detalhes: `docs/SPRINT2_AUTENTICACAO.md` · 
 - [ ] **Usuária:** abrir o mobile no Samsung no modo api (API acessível na rede local ou staging)
 - [ ] Ligar as telas de gestão de usuários/convites no web e no mobile (API pronta)
 - [ ] Staging: desligar cadastro público no painel + `BFF_SEGREDO` + `RESEND_API_KEY`
+
+### Central de Importação + Gerador de Propostas [A ✅ + B1 ✅ + núcleo contratual ✅ em 2026-12-10; sem commit]
+Branch `feat/central-importacao-propostas` (a partir da Sprint 2; sem commit). Análise: `docs/CENTRAL_IMPORTACAO_PROPOSTAS.md` · ADR-011/012 (propostos).
+- [x] Os 3 documentos estudados (planilha BM Tech Norte, NFS-e nº 12, Diretrizes); 9 inconsistências na planilha
+- [x] Spike de fidelidade: ExcelJS perde as 11 formas da planilha → ADR-012 (edição do XML original)
+- [x] Decisões D1 (extração primeiro), D4 (sem IA), D5 (6 casas), D8 (originais fora do Git) — 2026-12-10
+- [x] Entrega B1: `codigo/packages/importacao` (detector, ZIP/XML/xlsx próprios, CSV, classificador, boletim, recálculo, registros) — 61 testes + 1 com o arquivo real
+- [x] Precisão revisada: preço 10 casas, quantidade 6, dinheiro 2; tolerância zero por linha; alerta de arredondamento
+- [x] Núcleo contratual (migration `20261210000000_nucleo_contratual.sql`), RN-050..056, RLS, histórico — pgTAP 91/91
+- [x] API `/importacoes` (analisar → revisão → descartar; sem gravação no domínio) — integração 144/144
+- [ ] **Usuária:** aprovar o commit (diff apresentado em 2026-12-10)
+- [ ] Aprovar importação → gravar no núcleo contratual (serviço transacional, revisão campo a campo)
+- [ ] Storage do arquivo original (bucket privado por empresa)
+- [ ] Telas web/mobile da Central + modo demo
+- [ ] **Usuária:** decidir D2, D3, D6, D7, D9, D10 restantes (seção 12)
+- [ ] **Usuária:** enviar os modelos reais de proposta dos clientes (D7)
+- [ ] Núcleo contratual (cliente, contrato, local, item, boletim, documento fiscal, catálogo)
 
 ### Próximas
 - [ ] **Sprint 3 — Módulos 3/4 (permissões nas telas + Obras)**: telas de usuários/convites, obras com

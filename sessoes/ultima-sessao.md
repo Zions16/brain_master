@@ -1,7 +1,48 @@
 # Última Sessão
 
 ## Data
-2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação)
+2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação) · 2026-12-10 (Central de Importação + Propostas: análise)
+
+## Sessão 2026-12-10 (2ª continuação): PRECISÃO + NÚCLEO CONTRATUAL + SEGURANÇA + INTEGRAÇÃO
+Pedido: precisão 10/6/2, revisão do B1 antes do commit, núcleo contratual, segurança, integração com o B1.
+- **Precisão:** `Preco10` (10 casas) no pacote; tolerância zero por linha; alerta `DIFERENCA_DE_ARREDONDAMENTO`.
+  Real: período R$ 73.734,00 (bate); F48 ,08 × linhas ,07 explicado. Com 6 casas havia erro escondido (item 1 ,76×,75).
+- **Banco:** `20261210000000_nucleo_contratual.sql` — arquivo, importacao, cliente, contrato, contrato_composicao,
+  local, contrato_item, boletim_medicao, boletim_item, documento_fiscal, auditoria_contratual. FKs compostas por
+  empresa; RN-050..056 por trigger; RLS só leitura GESTOR/FINANCEIRO; `bm_registrar_importacao` (só service_role).
+- **API:** módulo `importacoes` (POST/GET/GET :id/descartar), só GESTOR; matriz +12 ações; validators e contracts.
+- **Testes:** pgTAP 91/91 · integração 144/144 · importacao 66/66 (com real) · turbo 21/21 · mobile tsc OK ·
+  4 mutações detectadas. pgTAP achou bug real (CHECK com NULL) → corrigido.
+- **Revisão de dados reais:** doc de análise tinha CNPJs/chave/endereço reais → trocados; cópia completa fora do Git.
+- Sem commit (aguarda aprovação do diff). Doc: `docs/NUCLEO_CONTRATUAL.md`.
+
+## Sessão 2026-12-10 (continuação): ENTREGA B1 — extração sem gravação
+Decisões da usuária: D1 extração primeiro · D4 sem IA · D5 6 casas + centavo por linha · D8 originais fora do Git.
+- **Pacote `codigo/packages/importacao`** (sem rede/banco): detector por conteúdo, ZIP em memória com limites,
+  XML via `saxes` sem DOCTYPE, leitor .xlsx próprio (fórmulas compartilhadas, cache, datas, mesclas, comentários),
+  CSV pt-BR/1252, classificador, extrator de boletim (cabeçalho de 4 linhas mescladas), recálculo em BigInt,
+  registros sugeridos com origem. ExcelJS descartado (unzipper/uuid com alertas). Ver `CONTEXT.md` do pacote.
+- **Fixtures:** originais + script de anonimização em `~/Brain Master/fixtures-reais/` (fora do Git);
+  `test/fixtures/boletim-exemplo-anonimo.xlsx` versionável (valores × 1,25, mesmas fórmulas e formas).
+- **Testes:** 61 + 1 real (`BM_FIXTURES_REAIS=...`), turbo 21/21, 3 mutações detectadas; números conferidos em Python.
+- **Achado D5:** preço com 6 casas dá o período do arquivo real R$ 0,01 acima (73.734,01); 10 casas bate.
+  Correção da análise: 10 itens `un` fracionados (não 11).
+- Sem commit. Branch `feat/central-importacao-propostas`.
+
+## Sessão 2026-12-10: CENTRAL DE IMPORTAÇÃO + GERADOR DE PROPOSTAS — Entrega A (análise)
+Branch **`feat/central-importacao-propostas`** (a partir da Sprint 2), **sem commit, sem push**. Nenhum código nem migration.
+Sprint 2 reverificada antes: pgTAP 40/40, integração 131/131, turbo 18/18.
+
+- **Documento:** `docs/CENTRAL_IMPORTACAO_PROPOSTAS.md`; ADR-011 (pipeline) e ADR-012 (Excel por edição do XML) propostos.
+- **Planilha BM Tech Norte:** 1 aba, 2 blocos × 17 serviços; preço = composição × % MO × fração da etapa; medição do
+  período estimada por pesos de setor. Erros: saldo financeiro subestimado em **R$ 12.028,67** (item 17 do bloco B fora
+  das somas), fórmulas de acumulado ausentes nas linhas 38–44, `G42=G41/5`; obra/contratante ausentes.
+- **NFS-e nº 12:** texto nativo (sem OCR); chave confere com CNPJ/número/competência; **não corresponde à planilha**
+  (outro serviço, valor, local e pedido) → associação automática tem de falhar.
+- **Spike:** ExcelJS 4 abre e salva perdendo as 11 formas e duplicando a validação de dados.
+- **Divergências D1–D10** aguardam a usuária: destinos não existem no banco (núcleo contratual primeiro); `medicao` é
+  produção, não medição do cliente; perfis Encarregado/RH não existem; IA e LGPD; precisão `numeric(10,2)`;
+  nenhum modelo de proposta recebido; documentos reais fora do Git.
 
 ## Sessão 2026-12-08/09: SPRINT 2 — autenticação real, usuários, empresas e permissões
 Branch **`feat/sprint2-autenticacao`** (a partir da Sprint 1), **só commits locais, sem push**.
