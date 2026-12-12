@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Mocked before imports — vi.mock is hoisted automatically
 vi.mock('../../../lib/supabase', () => ({
-  supabase: { from: vi.fn() },
+  supabase: { from: vi.fn(), rpc: vi.fn() },
 }))
 
 import {
@@ -15,11 +15,12 @@ import {
 import { supabase } from '../../../lib/supabase'
 
 const mockFrom = vi.mocked(supabase.from)
+const mockRpc = vi.mocked(supabase.rpc)
 
 // Cria um chain fluente que resolve para `result` tanto via .single() quanto await direto
 function chain(result: { data: unknown; error: unknown } = { data: null, error: null }) {
   const c: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'order', 'insert', 'update']) {
+  for (const m of ['select', 'eq', 'in', 'order', 'insert', 'update', 'limit']) {
     c[m] = () => c
   }
   c['single'] = () => Promise.resolve(result)
@@ -161,68 +162,67 @@ describe('registrarMedicao', () => {
 // ──────────────────────────────────────────────────────────────
 
 describe('corrigirMedicao', () => {
-  // Sequência de from() dentro da função:
-  //   1. obra (verificarObraEmpresa, dentro de buscarMedicaoComVerificacao)
-  //   2. medicao (buscarMedicaoComVerificacao)
-  //   3. servico (para recálculo)
-  //   4. medicao_historico (gravarHistorico quantidade)
-  //   5. medicao_historico (gravarHistorico valor_calculado — apenas se valor mudou)
-  //   6. medicao (update)
+  // RN-003 (D1): a API confere empresa/obra/medição e chama bm_corrigir_medicao,
+  // que, numa transação, marca a original como `corrigida` e cria a NOVA versão
+  // `pendente_aprovacao`. A API nunca faz UPDATE de quantidade/valor.
+  //   1. obra (verificarObraEmpresa)   2. medicao (busca)   3. pagamento_medicao
+  //   4. rpc bm_corrigir_medicao
 
   const corrigirInput = { quantidade: 15, motivo: 'Erro na contagem inicial do dia' }
+  const novaVersao = {
+    ...baseMedicao, id: 'med--0000-0000-0000-000000000002', quantidade: 15, valor_calculado: 300,
+    status: 'pendente_aprovacao', substitui_id: IDS.med,
+  }
 
-  it('recalcula valor_calculado com a nova quantidade', async () => {
-    const medicaoOriginal = { ...baseMedicao, quantidade: 10, valor_calculado: 200 }
-    const medicaoAtualizada = { ...baseMedicao, quantidade: 15, valor_calculado: 300, status: 'corrigida' }
-
+  it('devolve a NOVA versão pendente de aprovação, ligada à original', async () => {
     mockFrom
-      .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))           // obra
-      .mockReturnValueOnce(chain({ data: medicaoOriginal, error: null }))             // medicao fetch
-      .mockReturnValueOnce(chain({ data: { valor_pagamento: 20, valor_cobranca: null }, error: null })) // servico
-      .mockReturnValueOnce(chain({ data: null, error: null }))                        // historico quantidade
-      .mockReturnValueOnce(chain({ data: null, error: null }))                        // historico valor_calculado
-      .mockReturnValueOnce(chain({ data: medicaoAtualizada, error: null }))           // medicao update
+      .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
+      .mockReturnValueOnce(chain({ data: baseMedicao, error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+    mockRpc.mockResolvedValueOnce({ data: novaVersao, error: null } as never)
 
     const result = await corrigirMedicao(IDS.med, corrigirInput, IDS.obra, IDS.empresa, IDS.usuario)
 
-    expect(result.quantidade).toBe(15)
-    expect(result.valor_calculado).toBe(300)
-    expect(result.status).toBe('corrigida')
-  })
-
-  it('não grava historico de valor_calculado quando valor não muda', async () => {
-    // quantidade 10 → 10 com mesmo serviço → valor_calculado não muda
-    const medicaoOriginal = { ...baseMedicao, quantidade: 10, valor_calculado: 200 }
-    const medicaoAtualizada = { ...baseMedicao, quantidade: 10, valor_calculado: 200, status: 'corrigida' }
-
-    mockFrom
-      .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
-      .mockReturnValueOnce(chain({ data: medicaoOriginal, error: null }))
-      .mockReturnValueOnce(chain({ data: { valor_pagamento: 20, valor_cobranca: null }, error: null }))
-      .mockReturnValueOnce(chain({ data: null, error: null }))    // historico quantidade
-      // sem historico de valor_calculado
-      .mockReturnValueOnce(chain({ data: medicaoAtualizada, error: null })) // medicao update
-
-    const result = await corrigirMedicao(
-      IDS.med, { quantidade: 10, motivo: 'Confirmar sem alteração de valor' },
-      IDS.obra, IDS.empresa, IDS.usuario,
-    )
-
-    expect(result.status).toBe('corrigida')
-    // 4 chamadas: obra, medicao, servico, historico-qtd, update
-    expect(mockFrom).toHaveBeenCalledTimes(5)
+    expect(result).toMatchObject({ id: novaVersao.id, status: 'pendente_aprovacao', substitui_id: IDS.med, valor_calculado: 300 })
+    expect(mockRpc).toHaveBeenCalledWith('bm_corrigir_medicao', {
+      p_medicao_id: IDS.med, p_obra_id: IDS.obra, p_quantidade: 15, p_motivo: corrigirInput.motivo, p_usuario: IDS.usuario,
+    })
+    // nenhum UPDATE/INSERT direto pela API: só leituras antes da função do banco
+    expect(mockFrom).toHaveBeenCalledTimes(3)
   })
 
   it('throws 400 ao tentar corrigir medição cancelada', async () => {
-    const medicaoCancelada = { ...baseMedicao, status: 'cancelada' }
-
     mockFrom
       .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
-      .mockReturnValueOnce(chain({ data: medicaoCancelada, error: null }))
+      .mockReturnValueOnce(chain({ data: { ...baseMedicao, status: 'cancelada' }, error: null }))
 
     await expect(
       corrigirMedicao(IDS.med, corrigirInput, IDS.obra, IDS.empresa, IDS.usuario),
     ).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('cancelada') })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('recusa com 409 MEDICAO_SUBSTITUIDA corrigir a versão antiga', async () => {
+    mockFrom
+      .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
+      .mockReturnValueOnce(chain({ data: { ...baseMedicao, status: 'corrigida' }, error: null }))
+
+    await expect(
+      corrigirMedicao(IDS.med, corrigirInput, IDS.obra, IDS.empresa, IDS.usuario),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'MEDICAO_SUBSTITUIDA' })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('traduz a recusa do banco (correção simultânea) para 409 MEDICAO_SUBSTITUIDA', async () => {
+    mockFrom
+      .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
+      .mockReturnValueOnce(chain({ data: baseMedicao, error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'BM_MEDICAO_SUBSTITUIDA: corrija a versão mais recente da medição' } } as never)
+
+    await expect(
+      corrigirMedicao(IDS.med, corrigirInput, IDS.obra, IDS.empresa, IDS.usuario),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'MEDICAO_SUBSTITUIDA' })
   })
 })
 
@@ -286,6 +286,7 @@ describe('cancelarMedicao', () => {
     mockFrom
       .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
       .mockReturnValueOnce(chain({ data: medicaoAtiva, error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))                          // pagamento_medicao: não paga
       .mockReturnValueOnce(chain({ data: null, error: null }))          // historico
       .mockReturnValueOnce(chain({ data: medicaoCancelada, error: null })) // update
 
@@ -304,6 +305,20 @@ describe('cancelarMedicao', () => {
     await expect(
       cancelarMedicao(IDS.med, cancelarInput, IDS.obra, IDS.empresa, IDS.usuario),
     ).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('cancelada') })
+  })
+
+  it('recusa com 409 cancelar medição de pagamento realizado, sem gravar histórico', async () => {
+    mockFrom
+      .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
+      .mockReturnValueOnce(chain({ data: { ...baseMedicao, status: 'ativa' }, error: null }))
+      .mockReturnValueOnce(chain({ data: [{ pagamento_id: 'pag-realizado' }], error: null }))  // vínculo vigente
+      .mockReturnValueOnce(chain({ data: [{ id: 'pag-realizado' }], error: null }))           // pagamento realizado
+
+    await expect(
+      cancelarMedicao(IDS.med, cancelarInput, IDS.obra, IDS.empresa, IDS.usuario),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'MEDICAO_JA_PAGA' })
+    expect(mockFrom).toHaveBeenCalledTimes(4)
+    expect(mockFrom).not.toHaveBeenCalledWith('medicao_historico')
   })
 })
 

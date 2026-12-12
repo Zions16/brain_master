@@ -111,6 +111,10 @@ export interface Medicao {
   aprovado_por?: string
   status: StatusMedicao
   observacao?: string
+  /** RN-003 — medição que esta versão corrigida substitui */
+  substitui_id?: string | null
+  /** RN-003 — versão corrigida que substituiu esta (só em buscarMedicao) */
+  substituida_por_id?: string | null
   created_at: string
   // relações opcionais (quando carregadas pelo backend)
   funcionario?: Pick<Funcionario, 'id' | 'nome' | 'funcao'>

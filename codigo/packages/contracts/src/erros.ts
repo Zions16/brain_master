@@ -36,6 +36,9 @@ export const CODIGOS_ERRO = [
   'REGISTRO_DE_OUTRO_FUNCIONARIO',
   // regras de negócio
   'REGRA_IMUTABILIDADE',
+  'MEDICOES_JA_PAGAS',
+  'MEDICAO_JA_PAGA',
+  'MEDICAO_SUBSTITUIDA',
   // central de importação
   'ARQUIVO_RECUSADO',
   'ARQUIVO_JA_ENVIADO',
