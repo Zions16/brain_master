@@ -1,7 +1,7 @@
 'use client'
 import * as React from 'react'
 import Link from 'next/link'
-import { Banknote, CalendarRange, ClipboardCheck, FileSpreadsheet, ListChecks, Lock, Wallet } from 'lucide-react'
+import { Banknote, CalendarRange, TrendingUp, ClipboardCheck, FileSpreadsheet, ListChecks, Lock, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
@@ -27,6 +27,7 @@ export default function FinanceiroPage() {
         description="Produção a pagar, pagamentos pendentes e realizados. Valores calculados só com medições aprovadas."
         actions={
           <>
+            <Button asChild variant="secondary"><Link href="/financeiro/analise"><TrendingUp size={16} aria-hidden /> Análise e rentabilidade</Link></Button>
             <Button asChild variant="secondary"><Link href="/financeiro/folha"><FileSpreadsheet size={16} aria-hidden /> Folha</Link></Button>
             <Button asChild variant="primary"><Link href="/fechamento"><ListChecks size={16} aria-hidden /> Fechar período</Link></Button>
           </>

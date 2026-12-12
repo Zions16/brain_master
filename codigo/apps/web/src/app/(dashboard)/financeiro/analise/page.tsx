@@ -1,0 +1,160 @@
+'use client'
+import Link from 'next/link'
+import { Banknote, Clock3, FileText, HandCoins, Landmark, Receipt, Ruler, TrendingUp } from 'lucide-react'
+import { Card, CardHeader } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Stat } from '@/components/ui/stat'
+import { GroupedColumns, RankingBars, StackedShare } from '@/components/charts/Charts'
+import { CardLoading, ErroCarregar } from '@/components/domain/shared'
+import { AvisoRateio, deltaStat, FiltrosAnalise, Nota, pctOuTraco, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { DemonstrativoResultado, TabelaComparacao } from '@/components/domain/analise-financeira-blocos'
+import { useAnaliseFinanceira } from '@/data/hooks'
+import { brl, brlCompact } from '@/lib/format'
+
+export default function AnaliseVisaoGeralPage() {
+  const { filtro } = useFiltroAnalise()
+  const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
+  if (error) return <ErroCarregar erro={error} />
+  const r = d?.resumo
+  const a = d?.comparacao.resumo
+  const carregando = isLoading || !d || !r || !a
+
+  return (
+    <>
+      <FiltrosAnalise dados={d} />
+      <AvisoRateio dados={d} />
+
+      <h2 className="mb-3 text-sm font-semibold text-zinc-900">Receita</h2>
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          label="Receita contratada"
+          icon={FileText}
+          loading={carregando}
+          value={r ? (r.receita_contratada === null ? 'Não se aplica' : brlCompact(r.receita_contratada)) : ''}
+          hint={r?.receita_contratada === null ? 'contrato não se divide por funcionário' : 'soma dos contratos; não é receita do período'}
+        />
+        <Stat label="Receita medida" icon={Ruler} loading={carregando} value={r ? brl(r.receita_medida) : ''} delta={r && a ? deltaStat(r.receita_medida, a.receita_medida) : undefined} hint="medições vigentes aprovadas" />
+        <Stat label="Receita faturada" icon={Receipt} loading={carregando} value={r ? brl(r.receita_faturada) : ''} delta={r && a ? deltaStat(r.receita_faturada, a.receita_faturada) : undefined} hint="faturas emitidas no período" />
+        <Stat label="Receita recebida" icon={Landmark} loading={carregando} value={r ? brl(r.receita_recebida) : ''} delta={r && a ? deltaStat(r.receita_recebida, a.receita_recebida) : undefined} hint="dinheiro que entrou no período" />
+      </section>
+
+      <h2 className="mb-3 mt-6 text-sm font-semibold text-zinc-900">Custos e resultado</h2>
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          label="Custos diretos"
+          icon={HandCoins}
+          loading={carregando}
+          value={r ? brl(r.custos_diretos) : ''}
+          delta={r && a ? deltaStat(r.custos_diretos, a.custos_diretos, true) : undefined}
+          footer={r && (
+            <dl className="space-y-1 text-xs">
+              <div className="flex justify-between"><dt className="text-zinc-500">Mão de obra</dt><dd className="num font-medium text-zinc-800">{brl(r.custo_mao_obra)}</dd></div>
+              <div className="flex justify-between"><dt className="text-zinc-500">Materiais</dt><dd className="num font-medium text-zinc-800">{brl(r.custo_materiais)}</dd></div>
+              <div className="flex justify-between"><dt className="text-zinc-500">Outros diretos</dt><dd className="num font-medium text-zinc-800">{brl(r.custo_outros_diretos)}</dd></div>
+            </dl>
+          )}
+        />
+        <Stat label="Lucro bruto" icon={TrendingUp} loading={carregando} value={r ? brl(r.lucro_bruto) : ''} delta={r && a ? deltaStat(r.lucro_bruto, a.lucro_bruto) : undefined} hint={r ? `margem bruta ${pctOuTraco(r.margem_bruta)}` : undefined} />
+        <Stat label="Despesas operacionais" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_operacionais) : ''} delta={r && a ? deltaStat(r.despesas_operacionais, a.despesas_operacionais, true) : undefined} hint="custos indiretos da empresa" />
+        <Stat
+          emphasis
+          label="Lucro líquido"
+          loading={carregando}
+          value={r ? brl(r.lucro_liquido) : ''}
+          delta={r && a ? deltaStat(r.lucro_liquido, a.lucro_liquido) : undefined}
+          footer={r && (
+            <dl className="space-y-1 text-xs">
+              <div className="flex justify-between"><dt className="text-zinc-400">Margem de lucro líquida</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_liquida)}</dd></div>
+              <div className="flex justify-between"><dt className="text-zinc-400">Margem bruta</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_bruta)}</dd></div>
+            </dl>
+          )}
+        />
+      </section>
+
+      <h2 className="mb-3 mt-6 text-sm font-semibold text-zinc-900">Pagamentos aos funcionários</h2>
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Stat label="Pagamentos realizados" icon={Banknote} loading={carregando} value={r ? brl(r.pagamentos_realizados) : ''} hint={d ? `${d.pagamentos.qtd_pago} pagamentos marcados como realizados no período` : undefined} />
+        <Stat label="Pagamentos pendentes" icon={Clock3} loading={carregando} value={r ? brl(r.pagamentos_pendentes) : ''} hint="fechados e ainda não pagos; não contam como pagos" />
+      </section>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {carregando ? (
+          <div className="xl:col-span-2"><CardLoading /></div>
+        ) : (
+          <Card className="xl:col-span-2">
+            <CardHeader title="Receita × custos" description="Por mês, dentro do período filtrado." />
+            <div className="px-3 pb-4 pt-2 sm:px-5">
+              <GroupedColumns
+                data={d.mensal}
+                x="rotulo"
+                series={[
+                  { key: 'receita_medida', nome: 'Receita medida' },
+                  { key: 'custos_diretos', nome: 'Custos diretos' },
+                  { key: 'despesas_operacionais', nome: 'Despesas operacionais' },
+                ]}
+              />
+            </div>
+          </Card>
+        )}
+        <Card>
+          <CardHeader title="Demonstrativo do resultado" description={d?.periodo_rotulo} />
+          <div className="mt-3">{r ? <DemonstrativoResultado r={r} /> : <CardLoading altura="h-48" />}</div>
+        </Card>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {carregando ? (
+          <div className="xl:col-span-2"><CardLoading /></div>
+        ) : (
+          <Card className="xl:col-span-2">
+            <CardHeader title="Lucro bruto × lucro líquido" description="A diferença entre as barras são as despesas operacionais do mês." />
+            <div className="px-3 pb-4 pt-2 sm:px-5">
+              <GroupedColumns data={d.mensal} x="rotulo" series={[{ key: 'lucro_bruto', nome: 'Lucro bruto', cor: '#0d9488' }, { key: 'lucro_liquido', nome: 'Lucro líquido', cor: '#2563eb' }]} />
+            </div>
+          </Card>
+        )}
+        <Card>
+          <CardHeader title="Composição dos custos" description="Custos diretos e despesas do período." />
+          <div className="px-5 pb-5 pt-4">
+            {r && (
+              <StackedShare
+                data={[
+                  { label: 'Mão de obra', valor: r.custo_mao_obra },
+                  { label: 'Materiais', valor: r.custo_materiais },
+                  { label: 'Outros diretos', valor: r.custo_outros_diretos },
+                  { label: 'Despesas operacionais', valor: r.despesas_operacionais },
+                ]}
+              />
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Rentabilidade por obra" description="Lucro bruto no período." action={<Button asChild variant="ghost" size="sm"><Link href="/financeiro/analise/obras">Detalhar</Link></Button>} />
+          <div className="px-5 pb-5 pt-4">
+            {d && <RankingBars data={d.obras.slice(0, 6).map((o) => ({ label: `${o.obra} · ${pctOuTraco(o.margem)}`, valor: o.lucro_bruto }))} />}
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Rentabilidade por funcionário" description="Contribuição bruta estimada (não é lucro líquido)." action={<Button asChild variant="ghost" size="sm"><Link href="/financeiro/analise/funcionarios">Detalhar</Link></Button>} />
+          <div className="px-5 pb-5 pt-4">
+            {d && <RankingBars data={d.funcionarios.slice(0, 6).map((f) => ({ label: f.nome, valor: f.contribuicao_bruta }))} />}
+          </div>
+        </Card>
+      </div>
+
+      <Card className="mt-6">
+        <CardHeader title="Comparação entre períodos" description={d ? `Período filtrado (${d.periodo_rotulo}) contra o anterior de mesmo tamanho (${d.comparacao.rotulo}).` : undefined} />
+        <div className="mt-3">{r && a && d && <TabelaComparacao atual={r} anterior={a} rotuloAnterior={d.comparacao.rotulo} />}</div>
+      </Card>
+
+      <Card className="mt-6 p-5">
+        <Nota>
+          Receita medida considera só a versão vigente de cada medição: versões corrigidas, canceladas e pendentes de aprovação ficam fora. Pagamentos pendentes não contam como pagos e um mesmo pagamento nunca é somado duas vezes. Valores em reais com 2 casas, somados em centavos; quantidades com até 6 casas e preços unitários com até 10.
+        </Nota>
+      </Card>
+    </>
+  )
+}

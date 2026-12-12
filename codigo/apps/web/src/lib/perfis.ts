@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Lock,
+  TrendingUp,
   Ruler,
   Settings,
   UserRound,
@@ -65,6 +66,7 @@ export const NAV: Record<Perfil, NavGroup[]> = {
       titulo: 'Financeiro',
       itens: [
         { href: '/financeiro', label: 'Financeiro', icon: Wallet },
+        { href: '/financeiro/analise', label: 'Análise financeira', icon: TrendingUp },
         { href: '/fechamento', label: 'Fechamento', icon: ListChecks },
         { href: '/relatorios', label: 'Relatórios', icon: BarChart3 },
       ],
@@ -102,7 +104,7 @@ export const NAV: Record<Perfil, NavGroup[]> = {
     },
   ],
   FINANCEIRO: [
-    { itens: [{ href: '/financeiro', label: 'Financeiro', icon: Wallet }] },
+    { itens: [{ href: '/financeiro', label: 'Financeiro', icon: Wallet }, { href: '/financeiro/analise', label: 'Análise financeira', icon: TrendingUp }] },
     {
       titulo: 'Pagamentos',
       itens: [
