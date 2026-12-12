@@ -11,6 +11,14 @@ import { DemonstrativoResultado, TabelaComparacao } from '@/components/domain/an
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, brlCompact } from '@/lib/format'
 
+const COMPARACAO_GRAFICO = [
+  { chave: 'receita_medida', rotulo: 'Receita medida' },
+  { chave: 'receita_recebida', rotulo: 'Recebida' },
+  { chave: 'custos_diretos', rotulo: 'Custos diretos' },
+  { chave: 'lucro_bruto', rotulo: 'Lucro bruto' },
+  { chave: 'lucro_liquido', rotulo: 'Lucro líquido' },
+] as const
+
 export default function AnaliseVisaoGeralPage() {
   const { filtro } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
@@ -147,6 +155,18 @@ export default function AnaliseVisaoGeralPage() {
 
       <Card className="mt-6">
         <CardHeader title="Comparação entre períodos" description={d ? `Período filtrado (${d.periodo_rotulo}) contra o anterior de mesmo tamanho (${d.comparacao.rotulo}).` : undefined} />
+        {r && a && d && (
+          <div className="px-3 pb-2 pt-2 sm:px-5">
+            <GroupedColumns
+              data={COMPARACAO_GRAFICO.map(({ chave, rotulo }) => ({ rotulo, atual: r[chave], anterior: a[chave] }))}
+              x="rotulo"
+              series={[
+                { key: 'anterior', nome: d.comparacao.rotulo, cor: '#a1a1aa' },
+                { key: 'atual', nome: d.periodo_rotulo },
+              ]}
+            />
+          </div>
+        )}
         <div className="mt-3">{r && a && d && <TabelaComparacao atual={r} anterior={a} rotuloAnterior={d.comparacao.rotulo} />}</div>
       </Card>
 
