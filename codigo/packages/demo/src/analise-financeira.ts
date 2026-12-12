@@ -8,6 +8,7 @@
 // - Pagamento cancelado fica fora; pendente nunca conta como realizado; o mesmo
 //   pagamento (ou um registro repetido para o mesmo funcionário, obra e período)
 //   é contado uma vez só.
+// - Custos, despesas e faturas com o mesmo id entram uma vez só.
 // - Valores somados em centavos inteiros; quantidades em milionésimos (6 casas).
 import type {
   AnaliseFinanceira,
@@ -87,6 +88,12 @@ export function pagamentosUnicos(pagamentos: Pagamento[]): { lista: Pagamento[];
     }
   })
   return { lista: Array.from(porChave.values()), duplicados }
+}
+
+/** Lançamentos únicos por id: um custo, despesa ou fatura repetido não é somado de novo. */
+export function unicosPorId<T extends { id: string }>(lista: T[]): T[] {
+  const vistos = new Set<string>()
+  return lista.filter((x) => (vistos.has(x.id) ? false : (vistos.add(x.id), true)))
 }
 
 interface Janela {
@@ -223,7 +230,8 @@ function rotuloMes(iso: string, comAno: boolean): string {
   return comAno ? `${MESES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}` : MESES[d.getMonth()]
 }
 
-export function calcularAnaliseFinanceira(e: EntradaAnalise, filtro: FiltroAnaliseFinanceira): AnaliseFinanceira {
+export function calcularAnaliseFinanceira(bruta: EntradaAnalise, filtro: FiltroAnaliseFinanceira): AnaliseFinanceira {
+  const e: EntradaAnalise = { ...bruta, custos: unicosPorId(bruta.custos), despesas: unicosPorId(bruta.despesas), faturas: unicosPorId(bruta.faturas) }
   if (!ISO.test(filtro.inicio) || !ISO.test(filtro.fim)) throw new FiltroInvalidoError('Período inválido: use datas AAAA-MM-DD.')
   if (filtro.inicio > filtro.fim) throw new FiltroInvalidoError('O início do período deve ser anterior ao fim.')
   if (diffDays(filtro.fim, filtro.inicio) > 731) throw new FiltroInvalidoError('O período máximo é de dois anos.')

@@ -121,6 +121,25 @@ describe('resultado', () => {
     expect(r.funcionarios).toHaveLength(1)
   })
 
+  it('custo, despesa e fatura repetidos (mesmo id) entram uma vez só', () => {
+    const repetida = { ...e, custos: [...e.custos, e.custos[0]!], despesas: [...e.despesas, e.despesas[0]!], faturas: [...e.faturas, e.faturas[0]!] }
+    const r = calcularAnaliseFinanceira(repetida, NOV)
+    expect(r.resumo.custo_materiais).toBe(150)
+    expect(r.resumo.despesas_operacionais).toBe(300)
+    expect(r.resumo.receita_faturada).toBe(800)
+    expect(r.lancamentos.filter((l) => l.id === 'c1')).toHaveLength(1)
+  })
+
+  it('receita contratada é a soma dos contratos e não muda com faturas recebidas', () => {
+    const dez = { inicio: '2026-12-01', fim: '2026-12-31' }
+    const r = calcularAnaliseFinanceira(e, dez).resumo
+    expect(r.receita_recebida).toBe(800)
+    expect(r.receita_contratada).toBe(150_000)
+    const semFatura = calcularAnaliseFinanceira({ ...e, faturas: [] }, dez).resumo
+    expect(semFatura.receita_recebida).toBe(0)
+    expect(semFatura.receita_contratada).toBe(150_000)
+  })
+
   it('comparação usa o período anterior de mesmo tamanho', () => {
     const r = calcularAnaliseFinanceira(e, NOV)
     expect(r.comparacao.fim).toBe('2026-10-31')
