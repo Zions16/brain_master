@@ -24,7 +24,10 @@ export default function MedicoesPage() {
       />
       <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-[13px] leading-snug text-zinc-700 shadow-card">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden />
-        <p>Medições nunca são apagadas. Uma correção mantém a original como <strong>corrigida</strong> e cria uma nova medição que a substitui, com o motivo registrado no histórico.</p>
+        <p>
+          Medições nunca são apagadas. Uma correção mantém a original como <strong>corrigida</strong> e cria uma nova medição que a substitui, com o motivo registrado no histórico.{' '}
+          <Link href="/medicoes/correcao-demonstracao" className="font-semibold text-brand-700 hover:underline">Ver demonstração da cadeia de versões</Link>
+        </p>
       </div>
       <MedicoesExplorer />
     </div>
