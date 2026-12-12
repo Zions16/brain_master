@@ -59,6 +59,46 @@ total_período = SUM(valor_calculado) WHERE
 
 ---
 
+## Análise financeira e rentabilidade (2026-12-12)
+
+Implementado em `packages/demo/src/analise-financeira.ts` (função pura, testada) e exposto por
+`getAnaliseFinanceira` (GESTOR e FINANCEIRO). Hoje só a demonstração responde, com dados fictícios.
+
+### RN-060 — Definições
+- **Receita contratada:** soma dos contratos das obras do filtro. É estoque, não receita do período.
+  Não se aplica ao filtro por funcionário.
+- **Receita medida:** valor de cobrança (`valor_cobranca_calculado`) das medições vigentes do período.
+- **Receita faturada / recebida:** faturas emitidas / recebidas dentro do período.
+- **Custos diretos:** mão de obra (`valor_calculado` das medições vigentes) + materiais + outros custos da obra.
+- **Despesas operacionais:** custos indiretos da empresa (escritório, contabilidade, veículos, sistemas).
+- **Lucro bruto** = receita medida - custos diretos. **Lucro líquido** = lucro bruto - despesas operacionais.
+- **Margem** = lucro / receita medida, com 1 casa; sem receita, não há margem.
+
+### RN-061 — Só medições vigentes entram
+`status = 'ativa'` e sem substituta. Versões corrigidas, canceladas e pendentes de aprovação nunca
+são somadas (uma cadeia original → v2 → v3 conta só a v3).
+
+### RN-062 — Pagamentos na análise
+- Realizado conta pela `data_pagamento` dentro do período; pendente, pelo fim do período fechado.
+- Pendente nunca é somado ao total pago. Cancelado fica fora.
+- Um mesmo pagamento (mesmo id, ou mesmo funcionário + obra + período) é contado uma vez; os
+  repetidos são informados em `duplicados_ignorados`.
+
+### RN-063 — Rateio em recortes
+Com filtro por obra ou funcionário, despesas operacionais (e, por funcionário, materiais, outros
+custos e faturas) são rateadas pela participação na receita medida. A resposta marca
+`valores_rateados = true` e a tela avisa que são estimativas.
+
+### RN-064 — Contribuição por funcionário não é lucro individual
+Contribuição bruta estimada = receita atribuída à produção - mão de obra - custos diretos da obra
+rateados. Despesas da empresa não são divididas por pessoa.
+
+### Precisão
+Valores somados em centavos inteiros; quantidades em milionésimos (6 casas). Os preços unitários
+(10 casas) já vêm gravados em cada medição.
+
+---
+
 ## Materiais
 
 ### RN-020 — Alerta de estoque

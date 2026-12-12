@@ -3,6 +3,18 @@
 ## Data
 2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação) · 2026-12-10 (Central de Importação + Propostas: análise)
 
+## Sessão 2026-12-12: Análise financeira e rentabilidade (web, modo demo)
+- Novo módulo `/financeiro/analise` (GESTOR e FINANCEIRO): Visão geral, Rentabilidade por obra
+  (+ detalhe), Rentabilidade por funcionário (+ detalhe) e Pagamentos. Filtros de período, empresa
+  (só a própria), obra e funcionário, mantidos entre as abas.
+- Cálculo em `packages/demo/src/analise-financeira.ts` (RN-060 a RN-064), 13 testes. Lançamentos
+  fictícios (faturas, materiais, outros custos, despesas) derivados das medições da base demo em
+  `financeiro-ficticio.ts`; nada é guardado nem misturado a dados reais.
+- Contrato `AnaliseFinanceira` em `packages/contracts/src/financeiro.ts`; rota proposta em
+  `docs/api-rotas.md`. Modo api responde NAO_IMPLEMENTADO.
+- Achado (não corrigido, anterior a esta entrega): cookie `bm_token` sem a sessão no localStorage
+  deixa o app em branco (o middleware manda para /dashboard e o cliente não tem usuário).
+
 ## Sessão 2026-12-11: FINALIZAÇÃO DO HOTFIX P0 + P1 (decisões D1–D4 aprovadas)
 - **D1:** `20261210000002_hotfix_versao_medicao_e_rls_obra.sql` — correção gera nova versão (`substitui_id`,
   `pendente_aprovacao`), original `corrigida` imutável (RN-044), uma versão seguinte por medição, vínculo de

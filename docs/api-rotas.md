@@ -92,6 +92,20 @@ Authorization: Bearer <accessToken>
 
 ---
 
+## ANÁLISE FINANCEIRA (proposta, 2026-12-12)
+
+Contrato pronto em `packages/contracts/src/financeiro.ts`; hoje só o modo demo responde. No modo
+`api` a operação `getAnaliseFinanceira` devolve `NAO_IMPLEMENTADO` até a rota existir.
+
+| Método | Rota | Descrição | Perfis |
+|---|---|---|---|
+| GET | `/financeiro/analise?inicio&fim&obra_id&funcionario_id` | Resumo, mensal, obras, funcionários e pagamentos (`AnaliseFinanceira`) | GESTOR, FINANCEIRO |
+
+Para a rota real faltam no banco: faturas ao cliente e recebimentos, custos de materiais e outros
+custos diretos por obra, despesas operacionais. A regra de cálculo (RN-060 a RN-064) já está pronta e testada.
+
+---
+
 ## IMPORTAÇÕES (Central de Importação, 2026-12-10)
 
 | Método | Rota | Descrição | Perfil |
