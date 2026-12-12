@@ -1,0 +1,396 @@
+// Motor da análise financeira (RN-060 a RN-064). Função pura: recebe os
+// registros e o filtro e devolve o contrato AnaliseFinanceira. Não sabe se os
+// dados são fictícios ou reais; quem chama informa a origem.
+//
+// Regras que este arquivo garante:
+// - Só medições VIGENTES entram (status ativa e sem substituta): versões
+//   corrigidas, canceladas e pendentes de aprovação nunca são somadas.
+// - Pagamento cancelado fica fora; pendente nunca conta como realizado; o mesmo
+//   pagamento (ou um registro repetido para o mesmo funcionário, obra e período)
+//   é contado uma vez só.
+// - Valores somados em centavos inteiros; quantidades em milionésimos (6 casas).
+import type {
+  AnaliseFinanceira,
+  FiltroAnaliseFinanceira,
+  LancamentoCusto,
+  MesFinanceiro,
+  PagamentoAnalise,
+  RentabilidadeFuncionario,
+  RentabilidadeObra,
+  ResumoFinanceiro,
+} from '@brain-master/contracts'
+import { addDays, diffDays, entre, parseISODate, toISODate } from './dates'
+import { UNIDADE_LABEL } from './format'
+import { rotuloPeriodo } from './rules'
+import type { Funcionario, Medicao, Obra, Pagamento, Servico } from './types'
+
+export interface FaturaCliente {
+  id: string
+  obra_id: string
+  /** mês medido, AAAA-MM-01 */
+  competencia: string
+  emitida_em: string
+  valor: number
+  recebida_em?: string
+}
+
+export interface DespesaOperacional {
+  id: string
+  data: string
+  descricao: string
+  valor: number
+}
+
+export interface EntradaAnalise {
+  origem: AnaliseFinanceira['origem']
+  empresa: { id: string; nome: string }
+  obras: Obra[]
+  funcionarios: Funcionario[]
+  servicos: Servico[]
+  medicoes: Medicao[]
+  pagamentos: Pagamento[]
+  custos: Omit<LancamentoCusto, 'obra'>[]
+  despesas: DespesaOperacional[]
+  faturas: FaturaCliente[]
+}
+
+export class FiltroInvalidoError extends Error {}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+export const centavos = (v: number): number => Math.round(v * 100)
+const reais = (c: number): number => c / 100
+const micro = (q: number): number => Math.round(q * 1_000_000)
+const margem = (lucro: number, receita: number): number | null => (receita === 0 ? null : Math.round((lucro / receita) * 1000) / 10)
+const rateio = (c: number, parte: number, todo: number): number => (todo === 0 ? 0 : Math.round((c * parte) / todo))
+
+/** RN-061 — medição que entra em receita e custo: aprovada e não substituída. */
+export function medicaoVigente(m: Pick<Medicao, 'status' | 'substituida_por_id'>): boolean {
+  return m.status === 'ativa' && !m.substituida_por_id
+}
+
+/** RN-062 — pagamentos válidos, sem cancelados e sem repetição. */
+export function pagamentosUnicos(pagamentos: Pagamento[]): { lista: Pagamento[]; duplicados: number } {
+  const porId = new Map<string, Pagamento>()
+  for (const p of pagamentos) if (p.status !== 'cancelado' && !porId.has(p.id)) porId.set(p.id, p)
+  const porChave = new Map<string, Pagamento>()
+  let duplicados = pagamentos.filter((p) => p.status !== 'cancelado').length - porId.size
+  porId.forEach((p) => {
+    const chave = `${p.funcionario_id}|${p.obra_id}|${p.periodo_inicio}|${p.periodo_fim}`
+    const atual = porChave.get(chave)
+    if (!atual) porChave.set(chave, p)
+    else {
+      duplicados += 1
+      // um realizado prevalece sobre um pendente repetido
+      if (atual.status !== 'realizado' && p.status === 'realizado') porChave.set(chave, p)
+    }
+  })
+  return { lista: Array.from(porChave.values()), duplicados }
+}
+
+interface Janela {
+  inicio: string
+  fim: string
+}
+
+interface Escopo {
+  obras: Obra[]
+  funcionarioId?: string
+}
+
+interface PorObra {
+  obra: Obra
+  receitaObra: number
+  medido: number
+  mao: number
+  materiais: number
+  outros: number
+  faturado: number
+  recebido: number
+  pago: number
+  pendente: number
+}
+
+interface Calculo {
+  resumo: ResumoFinanceiro
+  porObra: PorObra[]
+  pagos: Pagamento[]
+  pendentes: Pagamento[]
+  medicoes: Medicao[]
+  receitaPorFuncObra: Map<string, Map<string, number>>
+  receitaObra: Map<string, number>
+}
+
+function calcularJanela(e: EntradaAnalise, pags: Pagamento[], escopo: Escopo, j: Janela): Calculo {
+  const idsObras = new Set(escopo.obras.map((o) => o.id))
+  const fid = escopo.funcionarioId
+  const todas = e.medicoes.filter((m) => medicaoVigente(m) && entre(m.data, j.inicio, j.fim))
+
+  // receita de todas as obras (para ratear despesas) e por funcionário em cada obra
+  const receitaObra = new Map<string, number>()
+  const receitaPorFuncObra = new Map<string, Map<string, number>>()
+  let receitaEmpresa = 0
+  for (const m of todas) {
+    const c = centavos(m.valor_cobranca_calculado)
+    receitaEmpresa += c
+    receitaObra.set(m.obra_id, (receitaObra.get(m.obra_id) ?? 0) + c)
+    const mapa = receitaPorFuncObra.get(m.funcionario_id) ?? new Map<string, number>()
+    mapa.set(m.obra_id, (mapa.get(m.obra_id) ?? 0) + c)
+    receitaPorFuncObra.set(m.funcionario_id, mapa)
+  }
+
+  const medicoes = todas.filter((m) => idsObras.has(m.obra_id) && (!fid || m.funcionario_id === fid))
+  const pagos = pags.filter((p) => p.status === 'realizado' && !!p.data_pagamento && entre(p.data_pagamento, j.inicio, j.fim) && idsObras.has(p.obra_id) && (!fid || p.funcionario_id === fid))
+  const pendentes = pags.filter((p) => p.status === 'pendente' && entre(p.periodo_fim, j.inicio, j.fim) && idsObras.has(p.obra_id) && (!fid || p.funcionario_id === fid))
+
+  const porObra: PorObra[] = escopo.obras.map((o) => {
+    const ro = receitaObra.get(o.id) ?? 0
+    const medido = fid ? (receitaPorFuncObra.get(fid)?.get(o.id) ?? 0) : ro
+    // filtro por funcionário: custos da obra rateados pela participação dele na receita da obra
+    const parte = (c: number) => (fid ? rateio(c, medido, ro) : c)
+    const custoObra = (cat: LancamentoCusto['categoria']) =>
+      e.custos.filter((x) => x.obra_id === o.id && x.categoria === cat && entre(x.data, j.inicio, j.fim)).reduce((s, x) => s + centavos(x.valor), 0)
+    const fatObra = e.faturas.filter((f) => f.obra_id === o.id)
+    return {
+      obra: o,
+      receitaObra: ro,
+      medido,
+      mao: medicoes.filter((m) => m.obra_id === o.id).reduce((s, m) => s + centavos(m.valor_calculado), 0),
+      materiais: parte(custoObra('material')),
+      outros: parte(custoObra('outros')),
+      faturado: parte(fatObra.filter((f) => entre(f.emitida_em, j.inicio, j.fim)).reduce((s, f) => s + centavos(f.valor), 0)),
+      recebido: parte(fatObra.filter((f) => f.recebida_em && entre(f.recebida_em, j.inicio, j.fim)).reduce((s, f) => s + centavos(f.valor), 0)),
+      pago: pagos.filter((p) => p.obra_id === o.id).reduce((s, p) => s + centavos(p.valor_total), 0),
+      pendente: pendentes.filter((p) => p.obra_id === o.id).reduce((s, p) => s + centavos(p.valor_total), 0),
+    }
+  })
+
+  const soma = (k: keyof Omit<PorObra, 'obra'>) => porObra.reduce((s, x) => s + x[k], 0)
+  const medido = soma('medido')
+  const mao = soma('mao')
+  const materiais = soma('materiais')
+  const outros = soma('outros')
+  const diretos = mao + materiais + outros
+  const despesasTotal = e.despesas.filter((d) => entre(d.data, j.inicio, j.fim)).reduce((s, d) => s + centavos(d.valor), 0)
+  const recorte = fid || escopo.obras.length !== e.obras.length
+  const despesas = recorte ? rateio(despesasTotal, medido, receitaEmpresa) : despesasTotal
+  const bruto = medido - diretos
+  const liquido = bruto - despesas
+
+  return {
+    resumo: {
+      receita_contratada: fid ? null : reais(escopo.obras.reduce((s, o) => s + centavos(o.valor_contrato), 0)),
+      receita_medida: reais(medido),
+      receita_faturada: reais(soma('faturado')),
+      receita_recebida: reais(soma('recebido')),
+      custo_mao_obra: reais(mao),
+      custo_materiais: reais(materiais),
+      custo_outros_diretos: reais(outros),
+      custos_diretos: reais(diretos),
+      pagamentos_realizados: reais(soma('pago')),
+      pagamentos_pendentes: reais(soma('pendente')),
+      lucro_bruto: reais(bruto),
+      despesas_operacionais: reais(despesas),
+      lucro_liquido: reais(liquido),
+      margem_bruta: margem(bruto, medido),
+      margem_liquida: margem(liquido, medido),
+    },
+    porObra,
+    pagos,
+    pendentes,
+    medicoes,
+    receitaPorFuncObra,
+    receitaObra,
+  }
+}
+
+function mesesDa(j: Janela): Janela[] {
+  const out: Janela[] = []
+  const a = parseISODate(j.inicio)
+  let cursor = new Date(a.getFullYear(), a.getMonth(), 1)
+  while (toISODate(cursor) <= j.fim) {
+    const ini = toISODate(cursor)
+    const fimMes = toISODate(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0))
+    out.push({ inicio: ini < j.inicio ? j.inicio : ini, fim: fimMes > j.fim ? j.fim : fimMes })
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
+  }
+  return out
+}
+
+function rotuloMes(iso: string, comAno: boolean): string {
+  const d = parseISODate(iso)
+  return comAno ? `${MESES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}` : MESES[d.getMonth()]
+}
+
+export function calcularAnaliseFinanceira(e: EntradaAnalise, filtro: FiltroAnaliseFinanceira): AnaliseFinanceira {
+  if (!ISO.test(filtro.inicio) || !ISO.test(filtro.fim)) throw new FiltroInvalidoError('Período inválido: use datas AAAA-MM-DD.')
+  if (filtro.inicio > filtro.fim) throw new FiltroInvalidoError('O início do período deve ser anterior ao fim.')
+  if (diffDays(filtro.fim, filtro.inicio) > 731) throw new FiltroInvalidoError('O período máximo é de dois anos.')
+  const obras = filtro.obra_id ? e.obras.filter((o) => o.id === filtro.obra_id) : e.obras
+  if (filtro.obra_id && obras.length === 0) throw new FiltroInvalidoError('Obra não encontrada.')
+  if (filtro.funcionario_id && !e.funcionarios.some((f) => f.id === filtro.funcionario_id)) throw new FiltroInvalidoError('Funcionário não encontrado.')
+
+  const escopo: Escopo = { obras, funcionarioId: filtro.funcionario_id }
+  const { lista: pags, duplicados } = pagamentosUnicos(e.pagamentos)
+  const janela = { inicio: filtro.inicio, fim: filtro.fim }
+  const atual = calcularJanela(e, pags, escopo, janela)
+
+  const dias = diffDays(filtro.fim, filtro.inicio) + 1
+  const antFim = addDays(filtro.inicio, -1)
+  const antIni = addDays(filtro.inicio, -dias)
+  const anterior = calcularJanela(e, pags, escopo, { inicio: antIni, fim: antFim })
+
+  const meses = mesesDa(janela)
+  const comAno = parseISODate(filtro.inicio).getFullYear() !== parseISODate(filtro.fim).getFullYear()
+  const mensal: MesFinanceiro[] = meses.map((m) => {
+    const r = calcularJanela(e, pags, escopo, m).resumo
+    return {
+      mes: `${m.inicio.slice(0, 7)}-01`,
+      rotulo: rotuloMes(m.inicio, comAno),
+      receita_medida: r.receita_medida,
+      custos_diretos: r.custos_diretos,
+      despesas_operacionais: r.despesas_operacionais,
+      lucro_bruto: r.lucro_bruto,
+      lucro_liquido: r.lucro_liquido,
+      pago: r.pagamentos_realizados,
+      pendente: r.pagamentos_pendentes,
+    }
+  })
+
+  const nomeObra = new Map(e.obras.map((o) => [o.id, o.nome]))
+  const nomeFunc = new Map(e.funcionarios.map((f) => [f.id, f.nome]))
+
+  const obrasLinhas: RentabilidadeObra[] = atual.porObra
+    .filter((x) => !filtro.funcionario_id || x.medido > 0 || x.pago > 0 || x.pendente > 0)
+    .map((x) => {
+      const diretos = x.mao + x.materiais + x.outros
+      return {
+        obra_id: x.obra.id,
+        obra: x.obra.nome,
+        codigo: x.obra.codigo,
+        cliente: x.obra.cliente,
+        status: x.obra.status,
+        valor_contratado: x.obra.valor_contrato,
+        valor_medido: reais(x.medido),
+        valor_faturado: reais(x.faturado),
+        valor_recebido: reais(x.recebido),
+        custo_mao_obra: reais(x.mao),
+        custo_materiais: reais(x.materiais),
+        custo_outros: reais(x.outros),
+        lucro_bruto: reais(x.medido - diretos),
+        margem: margem(x.medido - diretos, x.medido),
+        pago: reais(x.pago),
+        pendente: reais(x.pendente),
+      }
+    })
+    .sort((a, b) => b.lucro_bruto - a.lucro_bruto)
+
+  // custos diretos não-mão-de-obra de cada obra na janela (sem rateio por funcionário)
+  const custoObraTotal = new Map<string, number>()
+  for (const c of e.custos) if (entre(c.data, filtro.inicio, filtro.fim)) custoObraTotal.set(c.obra_id, (custoObraTotal.get(c.obra_id) ?? 0) + centavos(c.valor))
+
+  const servicoPorId = new Map(e.servicos.map((s) => [s.id, s]))
+  const idsFuncs = new Set(atual.medicoes.map((m) => m.funcionario_id).concat(atual.pagos.map((p) => p.funcionario_id), atual.pendentes.map((p) => p.funcionario_id)))
+  const funcionarios: RentabilidadeFuncionario[] = e.funcionarios
+    .filter((f) => idsFuncs.has(f.id))
+    .map((f) => {
+      const meds = atual.medicoes.filter((m) => m.funcionario_id === f.id)
+      const receita = meds.reduce((s, m) => s + centavos(m.valor_cobranca_calculado), 0)
+      const mao = meds.reduce((s, m) => s + centavos(m.valor_calculado), 0)
+      const servicos = new Map<string, { q: number; r: number }>()
+      for (const m of meds) {
+        const s = servicos.get(m.servico_id) ?? { q: 0, r: 0 }
+        s.q += micro(m.quantidade)
+        s.r += centavos(m.valor_cobranca_calculado)
+        servicos.set(m.servico_id, s)
+      }
+      const obrasDele = Array.from(new Set(meds.map((m) => m.obra_id)))
+      let alocados = 0
+      for (const oid of obrasDele) {
+        const rf = atual.receitaPorFuncObra.get(f.id)?.get(oid) ?? 0
+        alocados += rateio(custoObraTotal.get(oid) ?? 0, rf, atual.receitaObra.get(oid) ?? 0)
+      }
+      const contribuicao = receita - mao - alocados
+      return {
+        funcionario_id: f.id,
+        nome: f.nome,
+        funcao: f.funcao,
+        obras: obrasDele.map((oid) => ({ obra_id: oid, obra: nomeObra.get(oid) ?? '' })),
+        servicos: Array.from(servicos.entries())
+          .map(([sid, v]) => {
+            const s = servicoPorId.get(sid)
+            return { servico_id: sid, servico: s?.nome ?? '', unidade: s ? UNIDADE_LABEL[s.unidade_medida] : '', quantidade: v.q / 1_000_000, receita: reais(v.r) }
+          })
+          .sort((a, b) => b.receita - a.receita),
+        medicoes: meds.length,
+        receita_atribuida: reais(receita),
+        custo_mao_obra: reais(mao),
+        valor_pago: reais(atual.pagos.filter((p) => p.funcionario_id === f.id).reduce((s, p) => s + centavos(p.valor_total), 0)),
+        valor_pendente: reais(atual.pendentes.filter((p) => p.funcionario_id === f.id).reduce((s, p) => s + centavos(p.valor_total), 0)),
+        custos_diretos_alocados: reais(alocados),
+        contribuicao_bruta: reais(contribuicao),
+        margem_contribuicao: margem(contribuicao, receita),
+      }
+    })
+    .sort((a, b) => b.contribuicao_bruta - a.contribuicao_bruta)
+
+  const paraAnalise = (p: Pagamento): PagamentoAnalise => ({
+    id: p.id,
+    funcionario_id: p.funcionario_id,
+    funcionario: nomeFunc.get(p.funcionario_id) ?? '',
+    obra_id: p.obra_id,
+    obra: nomeObra.get(p.obra_id) ?? '',
+    periodo_inicio: p.periodo_inicio,
+    periodo_fim: p.periodo_fim,
+    valor: p.valor_total,
+    status: p.status === 'realizado' ? 'realizado' : 'pendente',
+    data_pagamento: p.data_pagamento,
+  })
+  const historico = [...atual.pagos, ...atual.pendentes]
+    .map(paraAnalise)
+    .sort((a, b) => ((b.data_pagamento ?? b.periodo_fim) > (a.data_pagamento ?? a.periodo_fim) ? 1 : -1))
+  const agrupar = <K extends 'obra_id' | 'funcionario_id'>(k: K) => {
+    const mapa = new Map<string, { pago: number; pendente: number }>()
+    for (const p of historico) {
+      const g = mapa.get(p[k]) ?? { pago: 0, pendente: 0 }
+      if (p.status === 'realizado') g.pago += centavos(p.valor)
+      else g.pendente += centavos(p.valor)
+      mapa.set(p[k], g)
+    }
+    return Array.from(mapa.entries()).map(([id, g]) => ({ id, pago: reais(g.pago), pendente: reais(g.pendente) })).sort((a, b) => b.pago + b.pendente - (a.pago + a.pendente))
+  }
+
+  const temMedicao = new Set(e.medicoes.map((m) => m.funcionario_id))
+  return {
+    origem: e.origem,
+    empresa: e.empresa,
+    filtro: { ...filtro },
+    periodo_rotulo: rotuloPeriodo(filtro.inicio, filtro.fim),
+    valores_rateados: !!filtro.funcionario_id || !!filtro.obra_id,
+    resumo: atual.resumo,
+    comparacao: { inicio: antIni, fim: antFim, rotulo: rotuloPeriodo(antIni, antFim), resumo: anterior.resumo },
+    mensal,
+    obras: obrasLinhas,
+    funcionarios,
+    pagamentos: {
+      total_pago: atual.resumo.pagamentos_realizados,
+      total_pendente: atual.resumo.pagamentos_pendentes,
+      qtd_pago: atual.pagos.length,
+      qtd_pendente: atual.pendentes.length,
+      duplicados_ignorados: duplicados,
+      por_obra: agrupar('obra_id').map((g) => ({ obra_id: g.id, obra: nomeObra.get(g.id) ?? '', pago: g.pago, pendente: g.pendente })),
+      por_funcionario: agrupar('funcionario_id').map((g) => ({ funcionario_id: g.id, funcionario: nomeFunc.get(g.id) ?? '', pago: g.pago, pendente: g.pendente })),
+      historico,
+    },
+    lancamentos: e.custos
+      .filter((c) => entre(c.data, filtro.inicio, filtro.fim) && obras.some((o) => o.id === c.obra_id))
+      .map((c) => ({ ...c, obra: nomeObra.get(c.obra_id) ?? '' }))
+      .sort((a, b) => (a.data < b.data ? 1 : -1)),
+    despesas: e.despesas.filter((d) => entre(d.data, filtro.inicio, filtro.fim)).sort((a, b) => (a.data < b.data ? 1 : -1)),
+    opcoes: {
+      obras: e.obras.map((o) => ({ id: o.id, nome: o.nome })),
+      funcionarios: e.funcionarios.filter((f) => temMedicao.has(f.id)).map((f) => ({ id: f.id, nome: f.nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    },
+  }
+}

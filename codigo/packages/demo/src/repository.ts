@@ -7,6 +7,8 @@
 // com as mesmas assinaturas substitui este arquivo sem mudar as páginas.
 import { addDays, diffDays, entre, hojeISO, inicioDaSemana, parseISODate, toISODate } from './dates'
 import { carregarDB, restaurarDB, salvarDB } from './db'
+import { calcularAnaliseFinanceira, FiltroInvalidoError } from './analise-financeira'
+import { gerarFinanceiroFicticio } from './financeiro-ficticio'
 import {
   calcularValor,
   entraNoPagamento,
@@ -34,7 +36,7 @@ import type {
   UnidadeMedida,
   UsuarioSistema,
 } from './types'
-import type { MedicaoView, ObraResumo, RepositorioApp } from '@brain-master/contracts'
+import type { FiltroAnaliseFinanceira, MedicaoView, ObraResumo, RepositorioApp } from '@brain-master/contracts'
 
 export type { MedicaoView, ObraResumo }
 
@@ -889,6 +891,31 @@ export const demoRepository = {
       por_obra: porObra,
       proximos: pend.sort((a, b) => b.valor_total - a.valor_total).slice(0, 6).map((p) => ({ ...p, funcionario_nome: db.funcionarios.find((f) => f.id === p.funcionario_id)?.nome ?? '', obra_nome: db.obras.find((o) => o.id === p.obra_id)?.nome ?? '' })),
       ultimos_fechamentos: db.fechamentos.slice(0, 4),
+    }
+  },
+
+  /** RN-060 a RN-064 — análise financeira e rentabilidade. Dados FICTÍCIOS da demonstração. */
+  async getAnaliseFinanceira(filtro: FiltroAnaliseFinanceira) {
+    await leitura()
+    exigir('GESTOR', 'FINANCEIRO')
+    const db = carregarDB()
+    try {
+      return calcularAnaliseFinanceira(
+        {
+          origem: 'demonstracao',
+          empresa: { id: db.empresa.id, nome: db.empresa.nome },
+          obras: db.obras,
+          funcionarios: db.funcionarios,
+          servicos: db.servicos,
+          medicoes: db.medicoes,
+          pagamentos: db.pagamentos,
+          ...gerarFinanceiroFicticio(db, hojeISO()),
+        },
+        filtro,
+      )
+    } catch (e) {
+      if (e instanceof FiltroInvalidoError) throw new DemoError(400, e.message)
+      throw e
     }
   },
 

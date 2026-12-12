@@ -9,6 +9,8 @@ Ver ADR-005 e ADR-006 em `decisoes/arquitetura.md`.
 | `rules.ts` | regras puras: valor = quantidade × preço da data, correção, períodos, imutabilidade |
 | `seed.ts` | base fictícia determinística, relativa à data de hoje |
 | `db.ts` | carga e gravação da base, com armazenamento injetado pelo app |
+| `analise-financeira.ts` | cálculo puro da análise financeira (RN-060 a RN-064), testado em `test/` |
+| `financeiro-ficticio.ts` | faturas, custos e despesas **fictícios** derivados das medições (só a fonte demo usa) |
 | `repository.ts` | operações e restrições por perfil (espelham a API, **não são segurança**) |
 | `format.ts`, `dates.ts` | moeda, datas e unidades em pt-BR |
 | `perfis.ts`, `catalogo.ts` | rótulos de perfil, usuários da demo, planos, funções |

@@ -8,6 +8,7 @@
 //
 // Os controles exclusivos da demonstração (restaurar a base fictícia, simular
 // estados da assinatura) ficam em `DemoControls`, fora do contrato do produto.
+import type { AnaliseFinanceira, FiltroAnaliseFinanceira } from './financeiro'
 import type {
   Assinatura,
   AtividadeRecente,
@@ -452,6 +453,8 @@ export interface Repository {
 
   // Financeiro, pagamentos e fechamentos
   getFinanceiro(periodicidade: Periodicidade): Promise<PainelFinanceiro>
+  /** Análise financeira e rentabilidade (empresa, obras, funcionários, pagamentos). */
+  getAnaliseFinanceira(filtro: FiltroAnaliseFinanceira): Promise<AnaliseFinanceira>
   getFolha(inicio: string, fim: string): Promise<Folha>
   listPagamentos(filtro?: { funcionario_id?: string }): Promise<PagamentoListaItem[]>
   /** RN-011 — depois de realizado, não volta atrás. */
@@ -501,7 +504,7 @@ export const OPERACOES_REPOSITORIO = [
   'listServicos', 'getServico', 'criarServico', 'alterarPreco', 'alternarServicoAtivo',
   'listMedicoes', 'getMedicao', 'criarMedicao', 'corrigirMedicao', 'cancelarMedicao',
   'listAprovacoes', 'aprovarMedicao', 'rejeitarMedicao', 'contarPendencias', 'getPainelEngenheiro',
-  'getFinanceiro', 'getFolha', 'listPagamentos', 'realizarPagamento', 'cancelarPagamento',
+  'getFinanceiro', 'getAnaliseFinanceira', 'getFolha', 'listPagamentos', 'realizarPagamento', 'cancelarPagamento',
   'previewFechamento', 'confirmarFechamento', 'listFechamentos', 'getFechamento',
   'getRelatorio',
   'getAssinatura', 'trocarPlano',
