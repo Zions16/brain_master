@@ -352,6 +352,44 @@ openpyxl em Python (também descarta formas e exigiria outro runtime); gerar do 
 **Consequências:** inserir linhas exigirá deslocar mesclas, fórmulas, desenhos e validações (etapa futura,
 testada por modelo); só `.xlsx` serve como modelo (`.xls` e `.numbers` apenas para leitura de valores).
 
+### ADR-013 — Escrita só pela API e identidade do pagamento pelas medições
+**Data:** 2026-12-10 · **Status:** Implementado local (aguarda aprovação para commit)
+
+**Contexto:** a auditoria das 14 falhas provou (banco local) que um GESTOR autenticado no Supabase
+gravava medição com valor livre e alterava valores sem histórico, por políticas de escrita herdadas do
+desenho em que o cliente falava direto com o banco. Também era possível pagar o mesmo trabalho duas
+vezes (períodos sobrepostos) e criar pagamentos equivalentes em requisições simultâneas.
+
+**Decisão:**
+1. Web e mobile não escrevem no Supabase (verificado: nenhum cliente Supabase em `apps/web/src` e
+   `apps/mobile`). Toda escrita de `anon`/`authenticated` é revogada, inclusive nas tabelas futuras
+   (default privileges); políticas de escrita apagadas; leitura sob RLS mantida.
+2. A identidade de um pagamento é o conjunto de medições que ele quita (`pagamento_medicao`, índice
+   único parcial). Proteção no banco, não só na API: índice único + funções transacionais com
+   `pg_advisory_xact_lock` por (obra, funcionário) + `FOR UPDATE` na realização.
+
+**Alternativas:** `EXCLUDE USING gist` sobre `daterange` por funcionário/obra — bloquearia pagamento
+legítimo por etapas (medição aprovada depois, dentro de um período já pago) e não impediria relançar
+uma medição paga; chave de idempotência por requisição — exigiria repassar cabeçalho pelo BFF e não
+cobre períodos diferentes que levam a mesma medição.
+
+**Consequências:** service_role continua sem barreira de negócio no banco além dos gatilhos: a API
+segue responsável pela autorização. Pagamentos antigos são vinculados na migration (realizados
+primeiro); um pendente antigo que só tinha medições já pagas não pode mais ser realizado — por isso a
+auditoria somente leitura `supabase/auditoria/` deve rodar em produção antes (D4).
+
+**Complemento 2026-12-11 (decisões D1–D4 aprovadas):**
+- D1: correção de medição = nova versão (`substitui_id`) que exige aprovação; a original fica
+  `corrigida` e imutável. Garantia de que as duas versões nunca são pagas juntas está no banco
+  (estados finais + uma versão seguinte + vínculo só com medição ativa), não só na API.
+- D2: políticas de `obra`/`obra_usuario` via funções `SECURITY DEFINER` mínimas (booleano, identidade
+  de `auth.uid()`, search_path fixo). Alternativa descartada: liberar SELECT amplo.
+- D3: recusa por medição já vinculada sempre 409 `MEDICOES_JA_PAGAS`; a checagem separada de
+  "pendente com o mesmo período" (409 `CONFLITO`) saiu — o banco é a única regra. Novo código
+  `MEDICAO_SUBSTITUIDA` (409) para corrigir/cancelar versão antiga.
+- D4: auditoria somente leitura dos pendentes, sem alteração; execução em produção só com
+  autorização.
+
 ---
 
 ## Decisões de produto registradas na Sprint 1 (2026-12-07)

@@ -11,6 +11,17 @@ O web continua como produto comercial principal. O mobile foi retomado em 2026-1
 ## Finalização do produto (Entrega 2)
 Plano: `PLANO_FINALIZACAO_BRAIN_MASTER.md`. Sprint 1: `docs/SPRINT1_API.md`.
 
+### Hotfix de segurança P0 + P1 [✅ LOCAL em 2026-12-10/11; sem commit]
+- [x] P0 escrita direta revogada (pgTAP + REST real)
+- [x] P1 identidade do pagamento = medições; concorrência provada no PostgreSQL
+- [x] D1 versão de medição corrigida · D2 recursão RLS · D3 409 MEDICOES_JA_PAGAS · D4 auditoria READ ONLY
+- [x] 429 da suíte repetida corrigido (espera do PostgREST após o reset)
+- [ ] **Usuária:** autorizar a auditoria D4 em produção (somente leitura) antes de aplicar as migrations
+- [ ] **Usuária:** decidir se o modo DEMO passa a exigir aprovação também na correção feita pelo GESTOR
+- [ ] **Usuária:** aprovar o diff e os commits
+- [ ] Produção: rodar a consulta de privilégios antes de aplicar; checar se a imagem tem o segfault
+- [ ] Remover `@supabase/supabase-js` e `NEXT_PUBLIC_SUPABASE_*` do web (sem uso)
+
 ### Sprint 1 — Infra e segurança [✅ CONCLUÍDA LOCALMENTE em 2026-12-07; sem push]
 Branch `feat/sprint1-infra-seguranca`.
 - [x] Git organizado (3 commits da demo/mobile + 6 da sprint), backups criados

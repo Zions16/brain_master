@@ -19,10 +19,14 @@ valor_calculado = quantidade × servico.valor_pagamento
 - DELETE é proibido na tabela `medicao`
 - RLS não deve ter política DELETE para nenhum perfil
 
-### RN-003 — Correção de medição exige motivo
+### RN-003 — Correção de medição exige motivo e gera nova versão
 - Campo `motivo` em `medicao_historico` é NOT NULL e mínimo 10 caracteres
-- Fluxo: medição original → status `corrigida` + nova medição com valor correto
-- Todo registro em `medicao_historico` é imutável (append-only)
+- Fluxo: medição original → status `corrigida` (preservada, nada apagado) + NOVA versão ligada a ela
+  (`substitui_id`) com status `pendente_aprovacao`
+- A nova versão só entra em pagamento depois de aprovada (vira `ativa`); a original nunca mais é paga
+- Preço da nova versão: o da medição original (RN-001), não um reajuste posterior
+- Medição em pagamento realizado não é corrigida (RN-043): ajuste no próximo período
+- Todo registro em `medicao_historico` é imutável (append-only); a correção registra nas duas versões
 
 ### RN-004 — Somente medições `ativa` entram no pagamento
 - Medições com status `corrigida`, `cancelada` ou `pendente` são ignoradas no cálculo
@@ -98,6 +102,20 @@ total_período = SUM(valor_calculado) WHERE
 - Sem PATCH/PUT no valor ou status após `realizado`
 - Correções no próximo período
 
+### RN-042 — Identidade do pagamento são as medições que ele quita
+- Uma medição está em no máximo um pagamento vigente (índice único no banco)
+- Pagamento cancelado libera as medições para um único novo pagamento
+- Recusa por medição já vinculada: 409 `MEDICOES_JA_PAGAS`
+
+### RN-043 — Medição paga é congelada
+- Medição em pagamento `realizado` não muda quantidade, valor, status, data nem dono (409 `MEDICAO_JA_PAGA`)
+
+### RN-044 — Versões de medição encerradas
+- `corrigida` e `cancelada` são estados finais: a linha não muda mais (409 `MEDICAO_SUBSTITUIDA` ao
+  tentar corrigir/cancelar a versão antiga)
+- Uma medição tem no máximo uma versão seguinte; só a última versão da cadeia pode estar `ativa`
+- Só medição `ativa` entra em pagamento — garantido no banco, para qualquer caminho de escrita
+
 ---
 
-*Última atualização: 2026-04-10*
+*Última atualização: 2026-12-11*

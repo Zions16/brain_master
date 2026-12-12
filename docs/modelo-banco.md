@@ -254,3 +254,30 @@ CREATE POLICY "obra_usuario_acesso" ON obra
    documento_fiscal, arquivo, importacao, auditoria_contratual): RN-050 a RN-056 — ver
    `docs/NUCLEO_CONTRATUAL.md` (FKs compostas por empresa, nada apagado, boletim aprovado imutável,
    histórico append-only, preço 10 casas / quantidade 6 / dinheiro 2)
+7. Hotfix 2026-12-10 (`20261210000001_hotfix_escrita_direta_e_pagamento.sql`):
+   - **Nenhuma escrita direta**: `anon` e `authenticated` não têm INSERT/UPDATE/DELETE/TRUNCATE em
+     nenhuma tabela pública (nem nas criadas depois: default privileges). Toda escrita passa pela
+     API (service_role), que aplica as regras. A leitura continua sob RLS; `anon` não lê nada.
+   - **RN-042 — identidade do pagamento**: `pagamento_medicao` liga cada medição ao pagamento que a
+     quita. Índice único parcial `(medicao_id) WHERE vigente`: uma medição está em no máximo um
+     pagamento vigente. FKs compostas garantem mesma obra e mesmo funcionário. O vínculo não é
+     apagado; só deixa de ser vigente (pagamento cancelado ou medição que sai de `ativa` antes da
+     realização).
+   - **RN-043 — medição paga é congelada**: medição em pagamento `realizado` não muda quantidade,
+     valor, status, data nem dono.
+   - Criar e realizar pagamento são funções transacionais (`bm_criar_pagamento`,
+     `bm_realizar_pagamento`) com trava por (obra, funcionário); só a service_role executa.
+8. Finalização do hotfix 2026-12-11 (`20261210000002_hotfix_versao_medicao_e_rls_obra.sql`):
+   - **RN-003 — correção gera nova versão**: `bm_corrigir_medicao` marca a original `corrigida`
+     (preservada) e cria a nova versão `pendente_aprovacao` com `medicao.substitui_id` → original
+     (FK composta: mesma obra e mesmo funcionário). Índice único `medicao_uma_versao_seguinte`: uma
+     versão seguinte por medição. Histórico gravado nas duas versões; `bm_versoes_medicao` devolve a
+     cadeia. Preço: o da medição original (RN-001), não o reajustado.
+   - **RN-044 — versões encerradas**: `corrigida` e `cancelada` são estados finais (nenhuma
+     alteração); `substitui_id` não muda; nova versão só substitui medição `corrigida` do mesmo
+     serviço. Numa cadeia, só a última versão pode estar `ativa`.
+   - **RN-004 no banco**: `pagamento_medicao` só aceita medição `ativa` (gatilho), por qualquer
+     caminho de escrita.
+   - **Leitura de `obra`/`obra_usuario`** via funções `SECURITY DEFINER` (`bm_obra_da_minha_empresa`,
+     `bm_vinculado_a_obra`), sem recursão; `obra_vinculada` passou a conferir a empresa também no
+     caminho do vínculo.

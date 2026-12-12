@@ -3,6 +3,38 @@
 ## Data
 2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação) · 2026-12-10 (Central de Importação + Propostas: análise)
 
+## Sessão 2026-12-11: FINALIZAÇÃO DO HOTFIX P0 + P1 (decisões D1–D4 aprovadas)
+- **D1:** `20261210000002_hotfix_versao_medicao_e_rls_obra.sql` — correção gera nova versão (`substitui_id`,
+  `pendente_aprovacao`), original `corrigida` imutável (RN-044), uma versão seguinte por medição, vínculo de
+  pagamento só com medição ativa; `bm_corrigir_medicao` / `bm_versoes_medicao`; preço da original (RN-001).
+- **D2:** recursão 42P17 de `obra`/`obra_usuario` resolvida com funções SECURITY DEFINER mínimas;
+  `obra_vinculada` confere empresa também no vínculo. Matriz RLS: 54/54 combinações executáveis, 0 vazamento.
+- **D3:** recusa por medição já vinculada sempre 409 `MEDICOES_JA_PAGAS` (pré-checagem `CONFLITO` removida);
+  novo `MEDICAO_SUBSTITUIDA`. Web/mobile ainda não chamam essas rotas (api-client: NAO_IMPLEMENTADO).
+- **D4:** `supabase/auditoria/` — auditoria READ ONLY dos pendentes (7 situações), previsão = migration em 9/9.
+- **429:** causa real = PostgREST 503 logo após `db reset` + bloqueio fail closed; global-setup espera o
+  banco. 3 execuções seguidas 167/167. (Diagnóstico de 12-10 sobre o GoTrue estava errado.)
+- **Testes:** pgTAP 203/203 · integração 168/168 (2× seguidas; inclui correções sucessivas) · unit API 18/18 · turbo lint+type-check+test
+  21/21 · mobile tsc 0 · 3 mutações detectadas.
+- Diff do hotfix inteiro: `~/Brain Master/revisao/hotfix-p0-p1-diff-20261211/`.
+- 2026-12-12: tela demonstrativa `/medicoes/correcao-demonstracao` (web, dados fictícios): cadeia
+  original → v2 → v3 aprovada, histórico e cálculo do pagamento. Commits locais organizados.
+
+## Sessão 2026-12-10 (3ª continuação): HOTFIX DE SEGURANÇA P0 + P1
+Pedido: corrigir os achados da auditoria das 14 falhas. Backup antes: `~/Brain Master/revisao/backup-antes-hotfix-20261210-182430/`.
+- **P0:** `20261210000001_hotfix_escrita_direta_e_pagamento.sql` revoga toda escrita de anon/authenticated (9 tabelas
+  antigas + default privileges), apaga 13 políticas de escrita, tira leitura de anon. Web/mobile não escrevem no
+  Supabase (dependência `@supabase/supabase-js` do web e `NEXT_PUBLIC_SUPABASE_*` sem uso).
+- **P1:** `pagamento_medicao` (medição em no máximo 1 pagamento vigente, índice único parcial, FKs compostas);
+  `bm_criar_pagamento`/`bm_realizar_pagamento` transacionais com trava; medição paga congelada (RN-043).
+  API usa as funções; 409 `MEDICOES_JA_PAGAS` / `MEDICAO_JA_PAGA`.
+- **Testes:** pgTAP 139/139 (48 novos) · integração 159/159 com janela de login limpa · unit API 17/17 ·
+  turbo lint+type-check 17/17 · mobile tsc 0. Concorrência real: 6 POST simultâneos → 1 criado; 8 RPC
+  simultâneas sobrepostas → cada medição 1 vez; 4 realizações simultâneas → 1.
+- **Achados de ambiente:** segfault do Postgres local (imagem 17.6.1.106) com SET ROLE + função negada;
+  limite de login do GoTrue local faz a suíte falhar se rodada 2× em 5 min.
+- Sem commit, sem push.
+
 ## Sessão 2026-12-10 (2ª continuação): PRECISÃO + NÚCLEO CONTRATUAL + SEGURANÇA + INTEGRAÇÃO
 Pedido: precisão 10/6/2, revisão do B1 antes do commit, núcleo contratual, segurança, integração com o B1.
 - **Precisão:** `Preco10` (10 casas) no pacote; tolerância zero por linha; alerta `DIFERENCA_DE_ARREDONDAMENTO`.

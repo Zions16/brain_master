@@ -4,6 +4,52 @@ Registro cronológico de erros encontrados durante o desenvolvimento, com causa 
 
 ---
 
+## [2026-12-10] pgTAP derrubava o Postgres local ao testar função negada
+**Sintoma:** `supabase test db` falhou com "database system is in recovery mode"; log: `signal 11: Segmentation fault`.
+**Causa raiz:** na imagem local `supabase/postgres:17.6.1.106`, uma sessão `postgres` que faz `SET ROLE` para
+`anon`, `authenticated` ou `service_role` e chama uma função sem EXECUTE derruba o servidor (reproduzido num
+banco vazio, sem migrations; um papel comum recebe o erro normal). Pela REST real (PostgREST, papel
+`authenticator`) o mesmo pedido volta 403 sem queda.
+**Solução:** no pgTAP, conferir privilégio de função com `has_function_privilege`; a chamada negada é provada
+no teste de integração pela REST. Verificar com o Supabase se a imagem de produção tem o mesmo defeito.
+
+## [2026-12-11] Recursão infinita (42P17) nas políticas de `obra` e `obra_usuario`
+**Sintoma:** SELECT direto em `obra` ou `obra_usuario` como `authenticated` → 42P17 para todos os perfis.
+**Causa raiz:** a política de `obra` (engenheiro/compras) consultava `obra_usuario`, e a de
+`obra_usuario` consultava `obra`; cada leitura reaplicava a política da outra tabela.
+**Solução:** as duas políticas chamam funções `SECURITY DEFINER` (`bm_obra_da_minha_empresa`,
+`bm_vinculado_a_obra`): search_path fixo, identidade só de `auth.uid()`, retorno booleano, empresa
+conferida, EXECUTE só para authenticated/service_role. Matriz 54/54 sem vazamento.
+**Lição:** política que consulta outra tabela com RLS precisa de função definer; nunca duas políticas
+consultando uma à outra.
+
+## [2026-12-11] Transação READ ONLY não aceita view temporária
+**Sintoma:** a auditoria D4 com `CREATE TEMP VIEW` falharia na transação somente leitura.
+**Causa raiz:** em transação READ ONLY o PostgreSQL proíbe qualquer CREATE (inclusive temporário).
+**Solução:** o mesmo bloco `WITH` repetido em cada consulta.
+
+## [2026-12-10] Embed do PostgREST não encontrou FK composta
+**Sintoma:** `select('pagamento:pagamento_id!inner(status)')` em `pagamento_medicao` → 500.
+**Causa raiz:** a FK para `pagamento` é composta `(pagamento_id, obra_id, funcionario_id)`; o atalho pela
+coluna não a identifica.
+**Solução:** duas consultas simples (vínculos vigentes → pagamentos realizados).
+
+## [2026-12-10 → corrigido 2026-12-11] Testes de login com 429 quando a suíte roda logo após outra
+**Sintoma:** 19 a 26 falhas `MUITAS_TENTATIVAS` (autenticacao / sprint2-autenticacao) na 2ª execução
+seguida da suíte de integração; a 1ª sempre passava.
+**Diagnóstico errado (2026-12-10):** atribuído ao limite do GoTrue local (30 logins/5 min). Não era: o
+login da API não passa pelo GoTrue (usa `bm_verificar_senha`), e a mensagem era a do bloqueio no banco.
+**Causa raiz (provada 2026-12-11):** log temporário em `falhasRecentes` mostrou `503 Service Unavailable`
+do PostgREST logo após o `supabase db reset` do global-setup (reconexão + recarga do cache do
+esquema). A proteção contra força bruta é *fail closed*: sem conseguir contar as tentativas, bloqueia
+→ 429. Comportamento correto em produção; problema só de ordem no teste.
+**Solução:** o global-setup espera o PostgREST responder 200 cinco vezes seguidas (tabelas da 1ª e da
+última migration) antes do primeiro teste. Nenhum limite foi alterado; os testes de bloqueio continuam
+batendo nos limites reais. Prova: 3 execuções seguidas, 167/167 em cada (antes: 3 de 3 segundas
+execuções falhavam).
+**Lição:** 429 de uma proteção *fail closed* pode ser erro de infraestrutura; ler o erro de origem antes
+de culpar o limite.
+
 ## [2026-12-10] CHECK aceitava motivo NULL (cancelamento/descarte sem motivo)
 
 **Contexto:** núcleo contratual — `boletim_medicao` cancelado exige motivo; `importacao` descartada também.
