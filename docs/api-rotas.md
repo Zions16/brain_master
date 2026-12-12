@@ -92,6 +92,19 @@ Authorization: Bearer <accessToken>
 
 ---
 
+## IMPORTAÇÕES (Central de Importação, 2026-12-10)
+
+| Método | Rota | Descrição | Perfil |
+|--------|------|-----------|--------|
+| POST | `/importacoes` | Analisa o arquivo e guarda em revisão (não grava no núcleo contratual) | GESTOR |
+| GET | `/importacoes` | Lista as importações da empresa | GESTOR |
+| GET | `/importacoes/:id` | Detalhe com a análise para revisão | GESTOR |
+| POST | `/importacoes/:id/descartar` | Descarta com motivo (definitivo) | GESTOR |
+
+Detalhes: `docs/NUCLEO_CONTRATUAL.md`.
+
+---
+
 ## Regras de segurança nas rotas
 
 1. **Isolamento por empresa:** toda query filtra por `empresaId` do usuário autenticado

@@ -87,6 +87,22 @@ export const MATRIZ = {
   'fechamentos.gerenciar': so('GESTOR', 'FINANCEIRO'),
   'relatorios.ver': so('GESTOR', 'FINANCEIRO'),
 
+  // ── Núcleo contratual e Central de Importação (2026-12-10) ─────────────────
+  // Valores de venda ao cliente: só GESTOR e FINANCEIRO. ENGENHEIRO fica de fora
+  // até a decisão D3 (o banco aplica a mesma regra no acesso direto).
+  'clientes.ver': so('GESTOR', 'FINANCEIRO'),
+  'clientes.gerenciar': so('GESTOR'),
+  'contratos.ver': so('GESTOR', 'FINANCEIRO'),
+  'contratos.gerenciar': so('GESTOR'),
+  'boletins.ver': so('GESTOR', 'FINANCEIRO'),
+  'boletins.gerenciar': so('GESTOR'),
+  'boletins.aprovar': so('GESTOR'),
+  'fiscal.ver': so('GESTOR', 'FINANCEIRO'),
+  'fiscal.gerenciar': so('GESTOR', 'FINANCEIRO'),
+  'importacao.enviar': so('GESTOR'),
+  'importacao.ver': so('GESTOR'),
+  'importacao.decidir': so('GESTOR'),
+
   // ── Assinatura ────────────────────────────────────────────────────────────
   'assinatura.ver': so('GESTOR', 'FINANCEIRO'),
   'assinatura.gerenciar': so('GESTOR'),

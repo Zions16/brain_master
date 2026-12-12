@@ -54,6 +54,15 @@ describe('matriz de permissões', () => {
     expect(perfisCom('servicos.gerenciar')).toEqual(['GESTOR'])
   })
 
+  it('núcleo contratual e importação: valores de venda só para GESTOR e FINANCEIRO', () => {
+    const leitura: Acao[] = ['clientes.ver', 'contratos.ver', 'boletins.ver', 'fiscal.ver']
+    for (const a of leitura) expect(perfisCom(a), a).toEqual(['GESTOR', 'FINANCEIRO'])
+    for (const a of ['clientes.gerenciar', 'contratos.gerenciar', 'boletins.gerenciar', 'boletins.aprovar', 'importacao.enviar', 'importacao.ver', 'importacao.decidir'] as Acao[]) {
+      expect(perfisCom(a), a).toEqual(['GESTOR'])
+    }
+    expect(perfisCom('fiscal.gerenciar')).toEqual(['GESTOR', 'FINANCEIRO'])
+  })
+
   it('perfil desconhecido ou ausente não tem permissão alguma', () => {
     for (const acao of ACOES) {
       expect(pode('ADMIN', acao)).toBe(false)

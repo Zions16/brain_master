@@ -36,6 +36,10 @@ export const CODIGOS_ERRO = [
   'REGISTRO_DE_OUTRO_FUNCIONARIO',
   // regras de negócio
   'REGRA_IMUTABILIDADE',
+  // central de importação
+  'ARQUIVO_RECUSADO',
+  'ARQUIVO_JA_ENVIADO',
+  'IMPORTACAO_JA_DECIDIDA',
   // clientes (api-client)
   'TEMPO_ESGOTADO',
   'API_INDISPONIVEL',

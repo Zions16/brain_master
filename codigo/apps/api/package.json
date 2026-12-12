@@ -13,6 +13,7 @@
     "test:integracao": "vitest run -c vitest.integracao.config.ts"
   },
   "dependencies": {
+    "@brain-master/importacao": "*",
     "@brain-master/shared": "*",
     "@brain-master/validators": "*",
     "@fastify/cors": "^11.4.3",
