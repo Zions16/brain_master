@@ -4,7 +4,7 @@
 // fictícia (nada é guardado: corrigir ou aprovar uma medição na demo muda os
 // números na hora). Nunca são misturados a dados reais: só a fonte do modo demo
 // importa este arquivo.
-import type { DespesaOperacional, EntradaAnalise, FaturaCliente } from './analise-financeira'
+import type { DespesaEntrada, EntradaAnalise, FaturaCliente } from './analise-financeira'
 import { centavos, medicaoVigente } from './analise-financeira'
 import { addDays, parseISODate, toISODate } from './dates'
 import type { LancamentoCusto } from '@brain-master/contracts'
@@ -27,12 +27,27 @@ const VARIACAO = [1.06, 0.93, 1.02, 0.97, 1.09, 0.95]
 /** Obra com fatura em atraso (cliente pausou a obra). */
 const INADIMPLENTES = new Set(['obra-serena'])
 
-const DESPESAS_MENSAIS: Array<{ dia: number; descricao: string; valor: number }> = [
-  { dia: 5, descricao: 'Escritório, aluguel e administrativo', valor: 9800 },
-  { dia: 10, descricao: 'Contabilidade e assessoria jurídica', valor: 3200 },
-  { dia: 15, descricao: 'Veículos de apoio e combustível', valor: 4300 },
-  { dia: 20, descricao: 'Sistemas, telefonia e internet', valor: 1150 },
+// Despesas indiretas FICTÍCIAS. Valores e dias de competência são os mesmos desde a primeira
+// versão da demo (o resultado não muda); fornecedor, vencimento, status e responsável foram
+// acrescentados em 2026-12-14. Fornecedores são nomes inventados, marcados "(fictício)".
+const DESPESAS_MENSAIS: Array<{
+  dia: number
+  descricao: string
+  valor: number
+  categoria: DespesaEntrada['categoria']
+  subcategoria: string
+  fornecedor: string
+  /** dias entre a competência e o vencimento */
+  prazo: number
+}> = [
+  { dia: 5, descricao: 'Escritório, aluguel e administrativo', valor: 9800, categoria: 'administrativa', subcategoria: 'Aluguel e escritório', fornecedor: 'Imobiliária Capibaribe (fictício)', prazo: 0 },
+  { dia: 10, descricao: 'Contabilidade e assessoria jurídica', valor: 3200, categoria: 'administrativa', subcategoria: 'Contabilidade e jurídico', fornecedor: 'Contábil Recife Assessoria (fictício)', prazo: 10 },
+  { dia: 15, descricao: 'Veículos de apoio e combustível', valor: 4300, categoria: 'operacional', subcategoria: 'Veículos e combustível', fornecedor: 'Posto e Locadora Boa Vista (fictício)', prazo: 15 },
+  { dia: 20, descricao: 'Sistemas, telefonia e internet', valor: 1150, categoria: 'operacional', subcategoria: 'Sistemas e telecom', fornecedor: 'NetCom Telecom (fictício)', prazo: 5 },
 ]
+const RESPONSAVEL_DESPESAS = 'Patrícia Moura (Financeiro, fictícia)'
+/** Despesa do mês anterior paga com atraso proposital: mostra o status "atrasada" na demo. */
+const ATRASADA = 'Contabilidade e assessoria jurídica'
 
 const mesDe = (iso: string) => `${iso.slice(0, 7)}-01`
 const diaDoMes = (mes: string, dia: number) => {
@@ -45,7 +60,7 @@ const proximoMes = (mes: string) => {
   return toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 1))
 }
 
-export function gerarFinanceiroFicticio(db: DemoDB, hoje: string): Pick<EntradaAnalise, 'custos' | 'despesas' | 'faturas'> {
+export function gerarFinanceiroFicticio(db: DemoDB, hoje: string): Pick<EntradaAnalise, 'custos' | 'despesas' | 'faturas' | 'hoje'> {
   const vigentes = db.medicoes.filter(medicaoVigente)
 
   // receita medida por obra e mês (centavos)
@@ -84,13 +99,32 @@ export function gerarFinanceiroFicticio(db: DemoDB, hoje: string): Pick<EntradaA
 
   // despesas operacionais desde o primeiro mês da base fictícia
   const primeiro = vigentes.reduce((min, m) => (m.data < min ? m.data : min), hoje)
-  const despesas: DespesaOperacional[] = []
+  const despesas: DespesaEntrada[] = []
+  const mesAnterior = mesDe(addDays(mesAtual, -1))
   for (let mes = mesDe(primeiro); mes <= mesAtual; mes = proximoMes(mes)) {
     for (const d of DESPESAS_MENSAIS) {
-      const data = diaDoMes(mes, d.dia)
-      if (data <= hoje) despesas.push({ id: `desp-${mes}-${d.dia}`, data, descricao: d.descricao, valor: d.valor })
+      const competencia = diaDoMes(mes, d.dia)
+      if (competencia > hoje) continue
+      const vencimento = addDays(competencia, d.prazo)
+      // pagas no vencimento, exceto uma do mês anterior ainda em aberto (atrasada)
+      const emAtraso = mes === mesAnterior && d.descricao === ATRASADA
+      const data_pagamento = !emAtraso && vencimento <= hoje ? vencimento : undefined
+      despesas.push({
+        id: `desp-${mes}-${d.dia}`,
+        empresa_id: db.empresa.id,
+        categoria: d.categoria,
+        subcategoria: d.subcategoria,
+        descricao: d.descricao,
+        valor: d.valor,
+        competencia,
+        vencimento,
+        data_pagamento,
+        fornecedor: d.fornecedor,
+        responsavel: RESPONSAVEL_DESPESAS,
+        comprovante: null,
+      })
     }
   }
 
-  return { custos, despesas, faturas }
+  return { custos, despesas, faturas, hoje }
 }

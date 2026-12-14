@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularAnaliseFinanceira, FiltroInvalidoError, pagamentosUnicos, type EntradaAnalise } from '../src/analise-financeira'
+import { calcularAnaliseFinanceira, distribuir, FiltroInvalidoError, menosUmAno, pagamentosUnicos, statusDespesa, type DespesaEntrada, type EntradaAnalise } from '../src/analise-financeira'
 import { gerarFinanceiroFicticio } from '../src/financeiro-ficticio'
 import { gerarBaseDemo } from '../src/seed'
 import type { Medicao, Pagamento } from '../src/types'
@@ -19,7 +19,10 @@ function pag(id: string, extra: Partial<Pagamento>): Pagamento {
   return { id, obra_id: 'o1', funcionario_id: 'f1', periodo_inicio: '2026-11-01', periodo_fim: '2026-11-15', valor_total: 100, total_medicoes: 1, status: 'realizado', data_pagamento: '2026-11-20', created_at: '2026-11-16T10:00:00', ...extra }
 }
 function entrada(e: Partial<EntradaAnalise>): EntradaAnalise {
-  return { origem: 'demonstracao', empresa: { id: 'e', nome: 'Empresa' }, obras: [obra, obra2], funcionarios: [f1, f2], servicos: [serv], medicoes: [], pagamentos: [], custos: [], despesas: [], faturas: [], ...e }
+  return { origem: 'demonstracao', empresa: { id: base.empresa.id, nome: 'Empresa' }, obras: [obra, obra2], funcionarios: [f1, f2], servicos: [serv], medicoes: [], pagamentos: [], custos: [], despesas: [], faturas: [], hoje: HOJE, ...e }
+}
+function desp(id: string, extra: Partial<DespesaEntrada>): DespesaEntrada {
+  return { id, empresa_id: base.empresa.id, categoria: 'administrativa', subcategoria: 'Escritório', descricao: 'escritório', valor: 300, competencia: '2026-11-05', vencimento: '2026-11-05', data_pagamento: '2026-11-05', fornecedor: 'Fornecedor X', responsavel: 'Ana', comprovante: null, ...extra }
 }
 const NOV = { inicio: '2026-11-01', fim: '2026-11-30' }
 
@@ -84,7 +87,7 @@ describe('resultado', () => {
       { id: 'c2', data: '2026-11-15', obra_id: 'o1', categoria: 'outros', descricao: 'y', valor: 50 },
       { id: 'c3', data: '2026-10-15', obra_id: 'o1', categoria: 'material', descricao: 'fora', valor: 999 },
     ],
-    despesas: [{ id: 'd1', data: '2026-11-05', descricao: 'escritório', valor: 300 }],
+    despesas: [desp('d1', {})],
     faturas: [{ id: 'f', obra_id: 'o1', competencia: '2026-10-01', emitida_em: '2026-11-05', valor: 800, recebida_em: '2026-12-03' }],
   })
 
@@ -94,10 +97,10 @@ describe('resultado', () => {
     expect(r.receita_medida).toBe(2000)
     expect(r.custos_diretos).toBe(900)
     expect(r.lucro_bruto).toBe(1100)
-    expect(r.despesas_operacionais).toBe(300)
-    expect(r.lucro_liquido).toBe(800)
+    expect(r.despesas_indiretas).toBe(300)
+    expect(r.resultado_antes_impostos).toBe(800)
     expect(r.margem_bruta).toBe(55)
-    expect(r.margem_liquida).toBe(40)
+    expect(r.margem_antes_impostos).toBe(40)
     expect(r.receita_faturada).toBe(800)
     expect(r.receita_recebida).toBe(0)
   })
@@ -106,8 +109,8 @@ describe('resultado', () => {
     const r = calcularAnaliseFinanceira(e, { ...NOV, obra_id: 'o1' })
     expect(r.valores_rateados).toBe(true)
     expect(r.resumo.receita_contratada).toBe(100_000)
-    expect(r.resumo.despesas_operacionais).toBe(150)
-    expect(r.resumo.lucro_liquido).toBe(1000 - 600 - 150)
+    expect(r.resumo.despesas_indiretas).toBe(150)
+    expect(r.resumo.resultado_antes_impostos).toBe(1000 - 600 - 150)
   })
 
   it('funcionário: contribuição bruta estimada, sem contrato e sem chamar de lucro líquido', () => {
@@ -125,7 +128,7 @@ describe('resultado', () => {
     const repetida = { ...e, custos: [...e.custos, e.custos[0]!], despesas: [...e.despesas, e.despesas[0]!], faturas: [...e.faturas, e.faturas[0]!] }
     const r = calcularAnaliseFinanceira(repetida, NOV)
     expect(r.resumo.custo_materiais).toBe(150)
-    expect(r.resumo.despesas_operacionais).toBe(300)
+    expect(r.resumo.despesas_indiretas).toBe(300)
     expect(r.resumo.receita_faturada).toBe(800)
     expect(r.lancamentos.filter((l) => l.id === 'c1')).toHaveLength(1)
   })
@@ -150,11 +153,78 @@ describe('resultado', () => {
     expect(r.mensal[1]!.receita_medida).toBe(soNov.receita_medida)
   })
 
+  it('comparação com o mesmo período do ano anterior', () => {
+    const r = calcularAnaliseFinanceira(e, { ...NOV, comparar: 'ano_anterior' })
+    expect(r.comparacao.tipo).toBe('ano_anterior')
+    expect([r.comparacao.inicio, r.comparacao.fim]).toEqual(['2025-11-01', '2025-11-30'])
+    expect(r.comparacao.resumo.receita_medida).toBe(0)
+    expect(menosUmAno('2028-02-29')).toBe('2027-02-28')
+  })
+
+  it('despesa entra pela competência; o pagamento posterior não soma de novo', () => {
+    const pagaEmDez = { ...e, despesas: [desp('d1', { vencimento: '2026-12-10', data_pagamento: '2026-12-10' })] }
+    expect(calcularAnaliseFinanceira(pagaEmDez, NOV).resumo.despesas_indiretas).toBe(300)
+    expect(calcularAnaliseFinanceira(pagaEmDez, { inicio: '2026-12-01', fim: '2026-12-31' }).resumo.despesas_indiretas).toBe(0)
+  })
+
+  it('administrativas + operacionais = indiretas; impostos nunca são estimados', () => {
+    const duas = { ...e, despesas: [desp('d1', {}), desp('d2', { categoria: 'operacional', valor: 100 })] }
+    const r = calcularAnaliseFinanceira(duas, NOV).resumo
+    expect([r.despesas_administrativas, r.despesas_operacionais, r.despesas_indiretas]).toEqual([300, 100, 400])
+    expect(r.impostos).toBeNull()
+    expect(r.resultado_antes_impostos).toBe(r.lucro_bruto - 400)
+  })
+
+  it('despesa ligada a uma obra vai inteira para ela; a da empresa é rateada', () => {
+    const ligadas = { ...e, despesas: [desp('d1', {}), desp('d2', { obra_id: 'o2', valor: 100 })] }
+    const r = calcularAnaliseFinanceira(ligadas, NOV)
+    expect(r.obras.find((o) => o.obra_id === 'o1')!.despesas_atribuidas).toBe(150)
+    expect(r.obras.find((o) => o.obra_id === 'o2')!.despesas_atribuidas).toBe(250)
+    expect(calcularAnaliseFinanceira(ligadas, { ...NOV, obra_id: 'o2' }).resumo.despesas_indiretas).toBe(250)
+  })
+
   it('comparação usa o período anterior de mesmo tamanho', () => {
     const r = calcularAnaliseFinanceira(e, NOV)
     expect(r.comparacao.fim).toBe('2026-10-31')
     expect(r.comparacao.inicio).toBe('2026-10-02')
     expect(r.comparacao.resumo.custo_materiais).toBe(999)
+  })
+})
+
+describe('isolamento entre empresas (RN-067)', () => {
+  it('descarta obra, funcionário, medição, pagamento, custo e despesa de outra empresa', () => {
+    const outraObra = { ...obra, id: 'x1', empresa_id: 'outra', valor_contrato: 999_999 }
+    const outroFunc = { ...f1, id: 'fx', empresa_id: 'outra' }
+    const limpa = entrada({ medicoes: [med('m1', { valor_calculado: 400, valor_cobranca_calculado: 1000 })] })
+    const suja = entrada({
+      obras: [obra, obra2, outraObra],
+      funcionarios: [f1, f2, outroFunc],
+      medicoes: [...limpa.medicoes, med('mx', { obra_id: 'x1', funcionario_id: 'fx', valor_calculado: 5000, valor_cobranca_calculado: 9000 }), med('my', { funcionario_id: 'fx', valor_cobranca_calculado: 7000 })],
+      pagamentos: [pag('px', { obra_id: 'x1', funcionario_id: 'fx', valor_total: 5000 })],
+      custos: [{ id: 'cx', data: '2026-11-15', obra_id: 'x1', categoria: 'material', descricao: 'x', valor: 800 }],
+      despesas: [desp('dx', { empresa_id: 'outra', valor: 700 })],
+    })
+    const a = calcularAnaliseFinanceira(limpa, NOV)
+    const b = calcularAnaliseFinanceira(suja, NOV)
+    expect(b.resumo).toEqual(a.resumo)
+    expect(b.opcoes.obras.map((o) => o.id)).not.toContain('x1')
+    expect(b.funcionarios.map((f) => f.funcionario_id)).not.toContain('fx')
+    expect(b.despesas).toHaveLength(0)
+    expect(() => calcularAnaliseFinanceira(suja, { ...NOV, obra_id: 'x1' })).toThrow(FiltroInvalidoError)
+  })
+})
+
+describe('despesas e rateio', () => {
+  it('distribuir não perde nem cria centavo', () => {
+    const r = distribuir(1000, new Map([['a', 1], ['b', 1], ['c', 1]]))
+    expect(Array.from(r.values()).reduce((s, v) => s + v, 0)).toBe(1000)
+    expect(distribuir(500, new Map([['a', 0]])).size).toBe(0)
+  })
+
+  it('status: paga, a pagar e atrasada pela data de hoje', () => {
+    expect(statusDespesa({ vencimento: '2026-12-01', data_pagamento: '2026-12-01' }, HOJE)).toBe('paga')
+    expect(statusDespesa({ vencimento: '2026-12-20' }, HOJE)).toBe('a_pagar')
+    expect(statusDespesa({ vencimento: '2026-12-01' }, HOJE)).toBe('atrasada')
   })
 })
 
@@ -189,7 +259,7 @@ describe('base fictícia completa', () => {
   it('obras, meses e funcionários fecham com o resumo', () => {
     expect(r.obras.reduce((s, o) => s + c(o.valor_medido), 0)).toBe(c(r.resumo.receita_medida))
     expect(r.mensal.reduce((s, m) => s + c(m.receita_medida), 0)).toBe(c(r.resumo.receita_medida))
-    expect(r.mensal.reduce((s, m) => s + c(m.lucro_liquido), 0)).toBe(c(r.resumo.lucro_liquido))
+    expect(r.mensal.reduce((s, m) => s + c(m.resultado_antes_impostos), 0)).toBe(c(r.resumo.resultado_antes_impostos))
     expect(r.funcionarios.reduce((s, f) => s + c(f.receita_atribuida), 0)).toBe(c(r.resumo.receita_medida))
     expect(r.pagamentos.historico.filter((p) => p.status === 'realizado').reduce((s, p) => s + c(p.valor), 0)).toBe(c(r.resumo.pagamentos_realizados))
   })
@@ -198,7 +268,29 @@ describe('base fictícia completa', () => {
     expect(r.resumo.receita_recebida).toBeLessThanOrEqual(r.resumo.receita_faturada)
     expect(r.resumo.receita_faturada).toBeLessThanOrEqual(r.resumo.receita_medida)
     expect(r.resumo.margem_bruta!).toBeGreaterThan(0)
-    expect(r.resumo.lucro_liquido).toBeLessThan(r.resumo.lucro_bruto)
+    expect(r.resumo.resultado_antes_impostos).toBeLessThan(r.resumo.lucro_bruto)
+  })
+
+  it('valores históricos não mudaram com o detalhamento das despesas', () => {
+    expect(r.resumo.lucro_bruto).toBe(121_061.67)
+    expect(r.resumo.despesas_indiretas).toBe(86_800)
+    expect(r.resumo.resultado_antes_impostos).toBe(34_261.67)
+    expect(r.resumo.margem_antes_impostos).toBe(6)
+  })
+
+  it('reconciliação: categorias, obras, painel de despesas e mão de obra fecham com o resumo', () => {
+    const s = r.resumo
+    expect(c(s.despesas_administrativas) + c(s.despesas_operacionais)).toBe(c(s.despesas_indiretas))
+    expect(c(s.lucro_bruto) - c(s.despesas_indiretas)).toBe(c(s.resultado_antes_impostos))
+    expect(r.obras.reduce((t, o) => t + c(o.despesas_atribuidas), 0)).toBe(c(s.despesas_indiretas))
+    expect(r.obras.reduce((t, o) => t + c(o.resultado_apos_despesas), 0)).toBe(c(s.resultado_antes_impostos))
+    expect(c(r.painel_despesas.total)).toBe(c(s.despesas_indiretas))
+    expect(r.painel_despesas.por_categoria.reduce((t, g) => t + c(g.valor), 0)).toBe(c(s.despesas_indiretas))
+    expect(c(r.painel_despesas.pago) + c(r.painel_despesas.pendente)).toBe(c(r.painel_despesas.total))
+    expect(r.mao_obra.reduce((t, l) => t + c(l.valor_produzido), 0)).toBe(c(s.custo_mao_obra))
+    for (const l of r.mao_obra) expect(c(l.valor_pago) + c(l.valor_pendente) + c(l.valor_em_aberto)).toBe(c(l.valor_produzido))
+    expect(r.despesas.some((d) => d.status === 'atrasada')).toBe(true)
+    expect(r.despesas.every((d) => d.fornecedor.includes('(fictício)') && d.comprovante === null)).toBe(true)
   })
 
   it('a correção de medições da base não infla a receita', () => {

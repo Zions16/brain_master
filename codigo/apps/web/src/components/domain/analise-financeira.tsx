@@ -181,7 +181,7 @@ export function AvisoRateio({ dados }: { dados?: AnaliseFinanceira }) {
     <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-[13px] leading-snug text-sky-950">
       <Scale size={16} className="mt-0.5 shrink-0 text-sky-700" aria-hidden />
       <p>
-        Com filtro por {dados.filtro.funcionario_id ? 'funcionário' : 'obra'}, materiais, outros custos{dados.filtro.funcionario_id ? ', faturas' : ''} e despesas operacionais são <strong>rateados</strong> pela participação na receita medida. São estimativas para análise, não lançamentos contábeis.
+        Com filtro por {dados.filtro.funcionario_id ? 'funcionário' : 'obra'}, materiais, outros custos{dados.filtro.funcionario_id ? ', faturas' : ''} e despesas indiretas são <strong>rateados</strong> pela participação na receita medida. São estimativas para análise, não lançamentos contábeis.
       </p>
     </div>
   )
@@ -251,8 +251,8 @@ export const METRICAS_COMPARACAO: Array<{ chave: keyof ResumoFinanceiro; rotulo:
   { chave: 'receita_faturada', rotulo: 'Receita faturada' },
   { chave: 'receita_recebida', rotulo: 'Receita recebida' },
   { chave: 'custos_diretos', rotulo: 'Custos diretos', custo: true },
-  { chave: 'despesas_operacionais', rotulo: 'Despesas operacionais', custo: true },
+  { chave: 'despesas_indiretas', rotulo: 'Despesas indiretas', custo: true },
   { chave: 'lucro_bruto', rotulo: 'Lucro bruto' },
-  { chave: 'lucro_liquido', rotulo: 'Lucro líquido' },
+  { chave: 'resultado_antes_impostos', rotulo: 'Resultado antes dos impostos' },
   { chave: 'pagamentos_realizados', rotulo: 'Pagamentos realizados', custo: true },
 ]

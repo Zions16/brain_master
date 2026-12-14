@@ -82,7 +82,7 @@ export default function RentabilidadeObrasPage() {
           </dl>
         )}
       </Card>
-      <Nota className="mt-4">Contratado é o valor total do contrato de cada obra. As demais colunas são do período filtrado. Despesas operacionais da empresa não entram no lucro bruto por obra.</Nota>
+      <Nota className="mt-4">Contratado é o valor total do contrato de cada obra. As demais colunas são do período filtrado. Despesas indiretas da empresa não entram no lucro bruto por obra.</Nota>
     </>
   )
 }

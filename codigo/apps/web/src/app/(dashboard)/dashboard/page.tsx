@@ -136,7 +136,7 @@ export default function DashboardPage() {
                     </div>
                   </dl>
                   <p className="px-5 pb-4 text-xs leading-relaxed text-zinc-500">
-                    Receita medida menos só a mão de obra, desde o início das obras em andamento. Não desconta materiais, outros custos nem despesas da empresa, por isso não é o lucro líquido mostrado em Resultado da empresa.
+                    Receita medida menos só a mão de obra, desde o início das obras em andamento. Não desconta materiais, outros custos nem despesas da empresa, por isso não é o resultado antes dos impostos mostrado em Resultado da empresa.
                   </p>
                 </Card>
                 <Card>

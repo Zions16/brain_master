@@ -69,11 +69,11 @@ export default function ObraRentabilidadePage({ params }: { params: { id: string
           </Card>
         )}
         <Card>
-          <CardHeader title="Composição financeira" description="Despesas operacionais rateadas pela receita." />
+          <CardHeader title="Composição financeira" description="Despesas indiretas rateadas pela receita." />
           {r && (
             <>
               <div className="px-5 pb-2 pt-4">
-                <StackedShare data={[{ label: 'Mão de obra', valor: r.custo_mao_obra }, { label: 'Materiais', valor: r.custo_materiais }, { label: 'Outros diretos', valor: r.custo_outros_diretos }, { label: 'Despesas rateadas', valor: r.despesas_operacionais }]} />
+                <StackedShare data={[{ label: 'Mão de obra', valor: r.custo_mao_obra }, { label: 'Materiais', valor: r.custo_materiais }, { label: 'Outros diretos', valor: r.custo_outros_diretos }, { label: 'Despesas rateadas', valor: r.despesas_indiretas }]} />
               </div>
               <div className="mt-2 border-t border-zinc-100"><DemonstrativoResultado r={r} /></div>
             </>

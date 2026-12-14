@@ -6,7 +6,7 @@ import { brl } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { METRICAS_COMPARACAO, pctOuTraco, variacao } from './analise-financeira'
 
-/** Demonstrativo do resultado em degraus: receita, custos diretos, lucro bruto, despesas, lucro líquido. */
+/** Demonstrativo do resultado em degraus: receita, custos diretos, lucro bruto, despesas, resultado antes dos impostos. */
 export function DemonstrativoResultado({ r }: { r: ResumoFinanceiro }) {
   const linhas: Array<{ rotulo: string; valor: number; tipo: 'receita' | 'saida' | 'total' }> = [
     { rotulo: 'Receita medida', valor: r.receita_medida, tipo: 'receita' },
@@ -14,8 +14,8 @@ export function DemonstrativoResultado({ r }: { r: ResumoFinanceiro }) {
     { rotulo: 'Materiais', valor: -r.custo_materiais, tipo: 'saida' },
     { rotulo: 'Outros custos diretos', valor: -r.custo_outros_diretos, tipo: 'saida' },
     { rotulo: 'Lucro bruto', valor: r.lucro_bruto, tipo: 'total' },
-    { rotulo: 'Despesas operacionais (indiretas)', valor: -r.despesas_operacionais, tipo: 'saida' },
-    { rotulo: 'Lucro líquido', valor: r.lucro_liquido, tipo: 'total' },
+    { rotulo: 'Despesas indiretas', valor: -r.despesas_indiretas, tipo: 'saida' },
+    { rotulo: 'Resultado antes dos impostos', valor: r.resultado_antes_impostos, tipo: 'total' },
   ]
   return (
     <dl className="divide-y divide-zinc-100 text-[13px]">
@@ -25,7 +25,7 @@ export function DemonstrativoResultado({ r }: { r: ResumoFinanceiro }) {
           <dd className={cn('num shrink-0 whitespace-nowrap text-right', l.tipo === 'total' ? 'font-semibold' : '', l.valor < 0 && l.tipo !== 'saida' ? 'text-red-700' : 'text-zinc-900')}>
             {l.tipo === 'saida' ? `- ${brl(Math.abs(l.valor))}` : brl(l.valor)}
             {l.rotulo === 'Lucro bruto' && <span className="ml-2 text-xs font-normal text-zinc-500">{pctOuTraco(r.margem_bruta)}</span>}
-            {l.rotulo === 'Lucro líquido' && <span className="ml-2 text-xs font-normal text-zinc-500">{pctOuTraco(r.margem_liquida)}</span>}
+            {l.rotulo === 'Resultado antes dos impostos' && <span className="ml-2 text-xs font-normal text-zinc-500">{pctOuTraco(r.margem_antes_impostos)}</span>}
           </dd>
         </div>
       ))}

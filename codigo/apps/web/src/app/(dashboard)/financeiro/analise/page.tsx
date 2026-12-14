@@ -16,7 +16,7 @@ const COMPARACAO_GRAFICO = [
   { chave: 'receita_recebida', rotulo: 'Recebida' },
   { chave: 'custos_diretos', rotulo: 'Custos diretos' },
   { chave: 'lucro_bruto', rotulo: 'Lucro bruto' },
-  { chave: 'lucro_liquido', rotulo: 'Lucro líquido' },
+  { chave: 'resultado_antes_impostos', rotulo: 'Resultado antes dos impostos' },
 ] as const
 
 export default function AnaliseVisaoGeralPage() {
@@ -63,16 +63,16 @@ export default function AnaliseVisaoGeralPage() {
           )}
         />
         <Stat label="Lucro bruto" icon={TrendingUp} loading={carregando} value={r ? brl(r.lucro_bruto) : ''} delta={r && a ? deltaStat(r.lucro_bruto, a.lucro_bruto) : undefined} hint={r ? `margem bruta ${pctOuTraco(r.margem_bruta)}` : undefined} />
-        <Stat label="Despesas operacionais" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_operacionais) : ''} delta={r && a ? deltaStat(r.despesas_operacionais, a.despesas_operacionais, true) : undefined} hint="custos indiretos da empresa" />
+        <Stat label="Despesas indiretas" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_indiretas) : ''} delta={r && a ? deltaStat(r.despesas_indiretas, a.despesas_indiretas, true) : undefined} hint="custos indiretos da empresa" />
         <Stat
           emphasis
-          label="Lucro líquido"
+          label="Resultado antes dos impostos"
           loading={carregando}
-          value={r ? brl(r.lucro_liquido) : ''}
-          delta={r && a ? deltaStat(r.lucro_liquido, a.lucro_liquido) : undefined}
+          value={r ? brl(r.resultado_antes_impostos) : ''}
+          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos) : undefined}
           footer={r && (
             <dl className="space-y-1 text-xs">
-              <div className="flex justify-between"><dt className="text-zinc-400">Margem de lucro líquida</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_liquida)}</dd></div>
+              <div className="flex justify-between"><dt className="text-zinc-400">Margem antes dos impostos</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_antes_impostos)}</dd></div>
               <div className="flex justify-between"><dt className="text-zinc-400">Margem bruta</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_bruta)}</dd></div>
             </dl>
           )}
@@ -98,7 +98,7 @@ export default function AnaliseVisaoGeralPage() {
                 series={[
                   { key: 'receita_medida', nome: 'Receita medida' },
                   { key: 'custos_diretos', nome: 'Custos diretos' },
-                  { key: 'despesas_operacionais', nome: 'Despesas operacionais' },
+                  { key: 'despesas_indiretas', nome: 'Despesas indiretas' },
                 ]}
               />
             <NotaMesParcial mensal={d.mensal} />
@@ -116,9 +116,9 @@ export default function AnaliseVisaoGeralPage() {
           <div className="xl:col-span-2"><CardLoading /></div>
         ) : (
           <Card className="xl:col-span-2">
-            <CardHeader title="Lucro bruto × lucro líquido" description="A diferença entre as barras são as despesas operacionais do mês." />
+            <CardHeader title="Lucro bruto × resultado antes dos impostos" description="A diferença entre as barras são as despesas indiretas do mês." />
             <div className="px-3 pb-4 pt-2 sm:px-5">
-              <GroupedColumns data={rotularMeses(d.mensal)} x="rotulo" series={[{ key: 'lucro_bruto', nome: 'Lucro bruto', cor: '#0d9488' }, { key: 'lucro_liquido', nome: 'Lucro líquido', cor: '#2563eb' }]} />
+              <GroupedColumns data={rotularMeses(d.mensal)} x="rotulo" series={[{ key: 'lucro_bruto', nome: 'Lucro bruto', cor: '#0d9488' }, { key: 'resultado_antes_impostos', nome: 'Antes dos impostos', cor: '#2563eb' }]} />
               <NotaMesParcial mensal={d.mensal} />
             </div>
           </Card>
@@ -132,7 +132,7 @@ export default function AnaliseVisaoGeralPage() {
                   { label: 'Mão de obra', valor: r.custo_mao_obra },
                   { label: 'Materiais', valor: r.custo_materiais },
                   { label: 'Outros diretos', valor: r.custo_outros_diretos },
-                  { label: 'Despesas operacionais', valor: r.despesas_operacionais },
+                  { label: 'Despesas indiretas', valor: r.despesas_indiretas },
                 ]}
               />
             )}

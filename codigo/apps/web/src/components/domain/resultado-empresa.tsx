@@ -39,16 +39,16 @@ export function ResultadoEmpresa() {
       <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           emphasis
-          label="Lucro líquido"
+          label="Resultado antes dos impostos"
           loading={carregando}
-          value={r ? brl(r.lucro_liquido) : ''}
-          delta={r && a ? deltaStat(r.lucro_liquido, a.lucro_liquido) : undefined}
+          value={r ? brl(r.resultado_antes_impostos) : ''}
+          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos) : undefined}
           footer={
             r && (
               <dl className="space-y-1 text-xs">
                 <div className="flex justify-between gap-2">
                   <dt className="text-zinc-400">Margem de lucro</dt>
-                  <dd className="num font-semibold text-white">{pctOuTraco(r.margem_liquida)}</dd>
+                  <dd className="num font-semibold text-white">{pctOuTraco(r.margem_antes_impostos)}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-zinc-400">Lucro bruto ({pctOuTraco(r.margem_bruta)})</dt>
@@ -70,13 +70,13 @@ export function ResultadoEmpresa() {
           label="Custos totais"
           icon={HandCoins}
           loading={carregando}
-          value={r ? brl(somaReais(r.custos_diretos, r.despesas_operacionais)) : ''}
-          delta={r && a ? deltaStat(somaReais(r.custos_diretos, r.despesas_operacionais), somaReais(a.custos_diretos, a.despesas_operacionais), true) : undefined}
+          value={r ? brl(somaReais(r.custos_diretos, r.despesas_indiretas)) : ''}
+          delta={r && a ? deltaStat(somaReais(r.custos_diretos, r.despesas_indiretas), somaReais(a.custos_diretos, a.despesas_indiretas), true) : undefined}
           footer={
             r && (
               <dl className="space-y-1 text-xs">
                 <div className="flex justify-between gap-2"><dt className="text-zinc-500">Custos diretos</dt><dd className="num font-medium text-zinc-800">{brl(r.custos_diretos)}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-zinc-500">Despesas operacionais</dt><dd className="num font-medium text-zinc-800">{brl(r.despesas_operacionais)}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-zinc-500">Despesas indiretas</dt><dd className="num font-medium text-zinc-800">{brl(r.despesas_indiretas)}</dd></div>
               </dl>
             )
           }
@@ -102,7 +102,7 @@ export function ResultadoEmpresa() {
         <div className="mt-4"><CardLoading altura="h-64" /></div>
       ) : (
         <Card className="mt-4">
-          <CardHeader title="Evolução do lucro" description="Lucro bruto e lucro líquido por mês. A distância entre as linhas são as despesas operacionais." />
+          <CardHeader title="Evolução do lucro" description="Lucro bruto e resultado antes dos impostos por mês. A distância entre as linhas são as despesas indiretas." />
           <div className="px-3 pb-4 pt-2 sm:px-5">
             <MultiLineChart
               data={rotularMeses(d.mensal)}
@@ -110,7 +110,7 @@ export function ResultadoEmpresa() {
               altura={240}
               series={[
                 { key: 'lucro_bruto', nome: 'Lucro bruto' },
-                { key: 'lucro_liquido', nome: 'Lucro líquido' },
+                { key: 'resultado_antes_impostos', nome: 'Antes dos impostos' },
               ]}
             />
           <NotaMesParcial mensal={d.mensal} />
