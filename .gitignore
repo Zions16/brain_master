@@ -48,3 +48,7 @@ coverage/
 
 # Vercel (link local do CLI)
 .vercel
+
+# Playwright (relatórios locais)
+test-results/
+playwright-report/
