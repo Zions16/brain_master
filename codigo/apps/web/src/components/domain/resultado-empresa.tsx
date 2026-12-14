@@ -9,14 +9,22 @@ import { Button } from '@/components/ui/button'
 import { Stat } from '@/components/ui/stat'
 import { MultiLineChart } from '@/components/charts/Charts'
 import { CardLoading } from '@/components/domain/shared'
-import { deltaStat, pctOuTraco, periodoDoPreset, SeloDemo, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
+import { AnaliseFiltroProvider, deltaStat, FiltrosAnalise, pctOuTraco, SeloDemo, NotaMesParcial, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl } from '@/lib/format'
 
 const somaReais = (a: number, b: number) => Math.round(a * 100 + b * 100) / 100
 
 export function ResultadoEmpresa() {
-  const filtro = React.useMemo(() => periodoDoPreset('semestre'), [])
+  return (
+    <AnaliseFiltroProvider>
+      <Resultado />
+    </AnaliseFiltroProvider>
+  )
+}
+
+function Resultado() {
+  const { filtro, link } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return null
   const r = d?.resumo
@@ -28,21 +36,22 @@ export function ResultadoEmpresa() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="resultado-titulo" className="text-sm font-semibold text-zinc-900">Resultado da empresa</h2>
-          <span className="text-xs text-zinc-500">{d ? d.periodo_rotulo : 'últimos 6 meses'}</span>
           <SeloDemo origem={d?.origem} />
         </div>
         <Button asChild variant="ghost" size="sm">
-          <Link href="/financeiro/analise">Análise financeira</Link>
+          <Link href={link('/financeiro/analise')}>Análise financeira</Link>
         </Button>
       </div>
+      <FiltrosAnalise dados={d} compacto />
 
       <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           emphasis
+          href={link('/financeiro/analise/resultado')}
           label="Resultado antes dos impostos"
           loading={carregando}
           value={r ? brl(r.resultado_antes_impostos) : ''}
-          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos) : undefined}
+          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
           footer={
             r && (
               <dl className="space-y-1 text-xs">
@@ -59,19 +68,21 @@ export function ResultadoEmpresa() {
           }
         />
         <Stat
+          href={link('/financeiro/analise/receita')}
           label="Receita medida"
           icon={Ruler}
           loading={carregando}
           value={r ? brl(r.receita_medida) : ''}
-          delta={r && a ? deltaStat(r.receita_medida, a.receita_medida) : undefined}
+          delta={r && a ? deltaStat(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined}
           hint={r ? `recebido no período: ${brl(r.receita_recebida)}` : undefined}
         />
         <Stat
+          href={link('/financeiro/analise/custos')}
           label="Custos totais"
           icon={HandCoins}
           loading={carregando}
           value={r ? brl(somaReais(r.custos_diretos, r.despesas_indiretas)) : ''}
-          delta={r && a ? deltaStat(somaReais(r.custos_diretos, r.despesas_indiretas), somaReais(a.custos_diretos, a.despesas_indiretas), true) : undefined}
+          delta={r && a ? deltaStat(somaReais(r.custos_diretos, r.despesas_indiretas), somaReais(a.custos_diretos, a.despesas_indiretas), true, d?.comparacao.tipo) : undefined}
           footer={
             r && (
               <dl className="space-y-1 text-xs">
@@ -82,6 +93,7 @@ export function ResultadoEmpresa() {
           }
         />
         <Stat
+          href={link('/financeiro/analise/custos/mao-de-obra')}
           label="Gastos com funcionários"
           icon={HardHat}
           loading={carregando}

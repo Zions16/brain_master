@@ -2,145 +2,163 @@
 // Peças compartilhadas da Análise financeira: filtros (mantidos entre as abas),
 // navegação, avisos e formatos. Os números vêm de getAnaliseFinanceira.
 import * as React from 'react'
-import { AlertTriangle, FlaskConical, Info, Scale } from 'lucide-react'
-import type { AnaliseFinanceira, FiltroAnaliseFinanceira, MesFinanceiro, ResumoFinanceiro } from '@brain-master/contracts'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import { AlertTriangle, ArrowLeft, FlaskConical, Info, Scale } from 'lucide-react'
+import type { AnaliseFinanceira, FiltroAnaliseFinanceira, MesFinanceiro, ResumoFinanceiro, TipoComparacao } from '@brain-master/contracts'
+import { anosDoSeletor, CHAVES_FILTRO, escreverFiltro, filtroDaAnalise, intervaloDoPeriodo, lerFiltro, MESES_NOME, rotuloDoTipo, TIPOS_PERIODO, type EstadoPeriodo, type TipoPeriodo } from '@brain-master/demo'
 import { NavTabs } from '@/components/ui/tabs'
 import { Input, Select } from '@/components/ui/form'
 import { Badge } from '@/components/ui/badge'
-import { addDays, hojeISO, parseISODate, toISODate } from '@/lib/dates'
+import { Button } from '@/components/ui/button'
+import { hojeISO } from '@/lib/dates'
 import { dataCurta } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-// ── Filtros ──────────────────────────────────────────────────────────────────
+// ── Filtros (na URL: trocar de página e voltar mantém o período) ─────────────
 
-export type PresetPeriodo = 'mes' | 'mes_anterior' | 'trimestre' | 'semestre' | 'ano' | 'personalizado'
-
-const PRESETS: Array<{ value: PresetPeriodo; label: string }> = [
-  { value: 'mes', label: 'Mês atual' },
-  { value: 'mes_anterior', label: 'Mês anterior' },
-  { value: 'trimestre', label: 'Últimos 3 meses' },
-  { value: 'semestre', label: 'Últimos 6 meses' },
-  { value: 'ano', label: 'Ano atual' },
-  { value: 'personalizado', label: 'Personalizado' },
-]
-
-function inicioDoMes(iso: string, deslocamento = 0): string {
-  const d = parseISODate(iso)
-  return toISODate(new Date(d.getFullYear(), d.getMonth() + deslocamento, 1))
-}
-
-export function periodoDoPreset(p: Exclude<PresetPeriodo, 'personalizado'>, hoje = hojeISO()): { inicio: string; fim: string } {
-  switch (p) {
-    case 'mes':
-      return { inicio: inicioDoMes(hoje), fim: hoje }
-    case 'mes_anterior':
-      return { inicio: inicioDoMes(hoje, -1), fim: addDays(inicioDoMes(hoje), -1) }
-    case 'trimestre':
-      return { inicio: inicioDoMes(hoje, -2), fim: hoje }
-    case 'semestre':
-      return { inicio: inicioDoMes(hoje, -5), fim: hoje }
-    case 'ano':
-      return { inicio: `${hoje.slice(0, 4)}-01-01`, fim: hoje }
-  }
-}
-
-interface EstadoFiltro {
-  preset: PresetPeriodo
-  inicio: string
-  fim: string
-  obra_id: string
-  funcionario_id: string
-}
-
-interface ContextoAnalise {
-  estado: EstadoFiltro
-  definir: (parcial: Partial<EstadoFiltro>) => void
-  /** filtro pronto para a consulta, com obra/funcionário opcionais */
+export interface ContextoAnalise {
+  estado: EstadoPeriodo
+  definir: (parcial: Partial<EstadoPeriodo>) => void
+  /** filtro pronto para a consulta */
   filtro: FiltroAnaliseFinanceira
-}
-
-const Contexto = React.createContext<ContextoAnalise | null>(null)
-
-export function AnaliseFiltroProvider({ children }: { children: React.ReactNode }) {
-  const [estado, setEstado] = React.useState<EstadoFiltro>(() => ({ preset: 'trimestre', ...periodoDoPreset('trimestre'), obra_id: '', funcionario_id: '' }))
-  const definir = React.useCallback((parcial: Partial<EstadoFiltro>) => {
-    setEstado((atual) => {
-      const novo = { ...atual, ...parcial }
-      if (parcial.preset && parcial.preset !== 'personalizado') Object.assign(novo, periodoDoPreset(parcial.preset))
-      return novo
-    })
-  }, [])
-  const filtro = React.useMemo<FiltroAnaliseFinanceira>(
-    () => ({ inicio: estado.inicio, fim: estado.fim, ...(estado.obra_id ? { obra_id: estado.obra_id } : {}), ...(estado.funcionario_id ? { funcionario_id: estado.funcionario_id } : {}) }),
-    [estado],
-  )
-  const valor = React.useMemo(() => ({ estado, definir, filtro }), [estado, definir, filtro])
-  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
+  /** query string do filtro atual, para levar adiante nos links */
+  qs: string
+  /** href com o filtro atual (e parâmetros extras, que prevalecem) */
+  link: (href: string, extra?: Record<string, string | undefined>) => string
+  rotulo: string
+  emAndamento: boolean
 }
 
 export function useFiltroAnalise(): ContextoAnalise {
-  const c = React.useContext(Contexto)
-  if (!c) throw new Error('useFiltroAnalise fora de AnaliseFiltroProvider')
-  return c
+  const params = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
+  const hoje = hojeISO()
+  const estado = React.useMemo(() => lerFiltro(params, hoje), [params, hoje])
+  const filtro = React.useMemo(() => filtroDaAnalise(estado, hoje), [estado, hoje])
+  const qs = React.useMemo(() => escreverFiltro(estado), [estado])
+  const definir = React.useCallback(
+    (parcial: Partial<EstadoPeriodo>) => {
+      // mantém os parâmetros próprios da página (categoria, fornecedor, status)
+      const q = new URLSearchParams(params.toString())
+      CHAVES_FILTRO.forEach((k) => q.delete(k))
+      new URLSearchParams(escreverFiltro({ ...estado, ...parcial })).forEach((v, k) => q.set(k, v))
+      router.replace(`${pathname}?${q.toString()}`, { scroll: false })
+    },
+    [estado, params, pathname, router],
+  )
+  const link = React.useCallback((href: string, extra?: Record<string, string | undefined>) => linkComFiltro(qs, href, extra), [qs])
+  return { estado, definir, filtro, qs, link, rotulo: rotuloDoTipo(estado), emAndamento: intervaloDoPeriodo(estado, hoje).em_andamento }
 }
 
-/** Barra de filtros. `fixo` esconde a dimensão já definida pela página (detalhe de obra/funcionário). */
-export function FiltrosAnalise({ dados, fixo }: { dados?: AnaliseFinanceira; fixo?: 'obra' | 'funcionario' }) {
-  const { estado, definir } = useFiltroAnalise()
-  const periodoInvalido = estado.inicio > estado.fim
+/** Junta o filtro atual ao href; parâmetros do href e extras prevalecem; extra vazio remove. */
+export function linkComFiltro(qs: string, href: string, extra?: Record<string, string | undefined>): string {
+  const [caminho, query] = href.split('?') as [string, string | undefined]
+  const q = new URLSearchParams(qs)
+  if (query) new URLSearchParams(query).forEach((v, k) => q.set(k, v))
+  if (extra) for (const [k, v] of Object.entries(extra)) (v ? q.set(k, v) : q.delete(k))
+  const final = q.toString()
+  return final ? `${caminho}?${final}` : caminho
+}
+
+/** useSearchParams exige um limite de Suspense nas páginas estáticas do Next. */
+export function AnaliseFiltroProvider({ children }: { children: React.ReactNode }) {
+  return <React.Suspense fallback={null}>{children}</React.Suspense>
+}
+
+const ROTULO_COMPARAR: Record<TipoComparacao, string> = { anterior: 'Período anterior', ano_anterior: 'Mesmo período do ano anterior' }
+
+/** Barra de filtros. `compacto` (painel) mostra só o período; `fixo` esconde a dimensão definida pela página. */
+export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinanceira; fixo?: 'obra' | 'funcionario'; compacto?: boolean }) {
+  const { estado, definir, rotulo, emAndamento } = useFiltroAnalise()
+  const hoje = hojeISO()
+  const tipoSel = (
+    <Campo rotulo="Período">
+      <Select value={estado.tipo} onChange={(e) => definir({ tipo: e.target.value as TipoPeriodo })} className="h-9">
+        {TIPOS_PERIODO.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+      </Select>
+    </Campo>
+  )
+  const anoSel = estado.tipo !== 'personalizado' && (
+    <Campo rotulo="Ano">
+      <Select value={estado.ano} onChange={(e) => definir({ ano: Number(e.target.value) })} className="h-9">
+        {anosDoSeletor(hoje).map((a) => <option key={a} value={a}>{a}</option>)}
+      </Select>
+    </Campo>
+  )
+  const parteSel =
+    estado.tipo === 'mensal' ? (
+      <Campo rotulo="Mês">
+        <Select value={estado.mes} onChange={(e) => definir({ mes: Number(e.target.value) })} className="h-9">
+          {MESES_NOME.map((m, i) => <option key={m} value={i + 1}>{m[0]!.toUpperCase() + m.slice(1)}</option>)}
+        </Select>
+      </Campo>
+    ) : estado.tipo === 'trimestral' ? (
+      <Campo rotulo="Trimestre">
+        <Select value={estado.trimestre} onChange={(e) => definir({ trimestre: Number(e.target.value) })} className="h-9">
+          {[1, 2, 3, 4].map((t) => <option key={t} value={t}>{t}º trimestre</option>)}
+        </Select>
+      </Campo>
+    ) : estado.tipo === 'semestral' ? (
+      <Campo rotulo="Semestre">
+        <Select value={estado.semestre} onChange={(e) => definir({ semestre: Number(e.target.value) })} className="h-9">
+          <option value={1}>1º semestre</option>
+          <option value={2}>2º semestre</option>
+        </Select>
+      </Campo>
+    ) : null
+  const datas = estado.tipo === 'personalizado' && (
+    <>
+      <Campo rotulo="De">
+        <Input type="date" value={estado.de} max={estado.ate} onChange={(e) => e.target.value && e.target.value <= estado.ate && definir({ de: e.target.value })} className="h-9" />
+      </Campo>
+      <Campo rotulo="Até">
+        <Input type="date" value={estado.ate} min={estado.de} onChange={(e) => e.target.value && e.target.value >= estado.de && definir({ ate: e.target.value })} className="h-9" />
+      </Campo>
+    </>
+  )
+  const compararSel = (
+    <Campo rotulo="Comparar com">
+      <Select value={estado.comparar} onChange={(e) => definir({ comparar: e.target.value as TipoComparacao })} className="h-9">
+        {(Object.keys(ROTULO_COMPARAR) as TipoComparacao[]).map((k) => <option key={k} value={k}>{ROTULO_COMPARAR[k]}</option>)}
+      </Select>
+    </Campo>
+  )
   return (
-    <div className="mb-5 rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-zinc-600">Período</span>
-          <Select value={estado.preset} onChange={(e) => definir({ preset: e.target.value as PresetPeriodo })} className="h-9">
-            {PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </Select>
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-zinc-600">Empresa</span>
-          <Select value={dados?.empresa.id ?? ''} disabled className="h-9" aria-describedby="empresa-dica">
-            <option value={dados?.empresa.id ?? ''}>{dados?.empresa.nome ?? 'Carregando…'}</option>
-          </Select>
-          <span id="empresa-dica" className="mt-1 block text-[11px] text-zinc-500">Cada acesso vê só a própria empresa.</span>
-        </label>
-        {fixo !== 'obra' && (
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-zinc-600">Obra</span>
+    <div className={cn('mb-5 rounded-xl border border-zinc-200 bg-white p-4 shadow-card', compacto && 'mb-4 p-3')}>
+      <div className={cn('grid grid-cols-2 gap-3', compacto ? 'lg:grid-cols-4' : 'lg:grid-cols-3 xl:grid-cols-6')}>
+        {tipoSel}
+        {anoSel}
+        {parteSel}
+        {datas}
+        {compararSel}
+        {!compacto && fixo !== 'obra' && (
+          <Campo rotulo="Obra">
             <Select value={estado.obra_id} onChange={(e) => definir({ obra_id: e.target.value })} className="h-9">
               <option value="">Todas as obras</option>
               {dados?.opcoes.obras.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
             </Select>
-          </label>
+          </Campo>
         )}
-        {fixo !== 'funcionario' && (
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-zinc-600">Funcionário</span>
+        {!compacto && fixo !== 'funcionario' && (
+          <Campo rotulo="Funcionário">
             <Select value={estado.funcionario_id} onChange={(e) => definir({ funcionario_id: e.target.value })} className="h-9">
               <option value="">Todos os funcionários</option>
               {dados?.opcoes.funcionarios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
             </Select>
-          </label>
+          </Campo>
         )}
       </div>
-      {estado.preset === 'personalizado' && (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-zinc-600">De</span>
-            <Input type="date" value={estado.inicio} max={estado.fim} onChange={(e) => e.target.value && definir({ inicio: e.target.value })} className="h-9" aria-invalid={periodoInvalido} />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-zinc-600">Até</span>
-            <Input type="date" value={estado.fim} min={estado.inicio} onChange={(e) => e.target.value && definir({ fim: e.target.value })} className="h-9" aria-invalid={periodoInvalido} />
-          </label>
-        </div>
-      )}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-600">
         <span>
-          Período: <strong className="text-zinc-900">{dataCurta(estado.inicio)} a {dataCurta(estado.fim)}</strong>
+          <strong className="text-zinc-900">{rotulo[0]!.toUpperCase() + rotulo.slice(1)}</strong>
+          {dados && <> · {dataCurta(dados.filtro.inicio)} a {dataCurta(dados.filtro.fim)}</>}
+          {emAndamento && <span className="text-zinc-500"> (em andamento: dados até hoje)</span>}
         </span>
         {dados && <span>Comparado com {dataCurta(dados.comparacao.inicio)} a {dataCurta(dados.comparacao.fim)}</span>}
-        {(estado.obra_id || estado.funcionario_id) && (
+        {dados && <span>Empresa: {dados.empresa.nome}</span>}
+        {!compacto && (estado.obra_id || estado.funcionario_id) && (
           <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => definir({ obra_id: '', funcionario_id: '' })}>
             Limpar obra e funcionário
           </button>
@@ -150,17 +168,56 @@ export function FiltrosAnalise({ dados, fixo }: { dados?: AnaliseFinanceira; fix
   )
 }
 
+function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-xs font-medium text-zinc-600">{rotulo}</span>
+      {children}
+    </label>
+  )
+}
+
 // ── Navegação e avisos ───────────────────────────────────────────────────────
 
+/** Topo das páginas de detalhamento: volta ao relatório de origem mantendo o filtro. */
+export function CabecalhoDetalhe({ titulo, descricao, voltar = '/financeiro/analise', rotuloVoltar = 'Visão geral' }: { titulo: string; descricao?: string; voltar?: string; rotuloVoltar?: string }) {
+  const { link } = useFiltroAnalise()
+  return (
+    <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+      <Button asChild variant="ghost" size="sm" className="self-start">
+        <Link href={link(voltar)} aria-label={`Voltar para ${rotuloVoltar}`}>
+          <ArrowLeft size={16} aria-hidden /> {rotuloVoltar}
+        </Link>
+      </Button>
+      <div className="min-w-0">
+        <h2 className="text-lg font-semibold text-zinc-900">{titulo}</h2>
+        {descricao && <p className="mt-0.5 text-sm text-zinc-600">{descricao}</p>}
+      </div>
+    </div>
+  )
+}
+
+export function StatusDespesa({ status }: { status: 'paga' | 'a_pagar' | 'atrasada' }) {
+  return status === 'paga' ? <Badge tone="success">Paga</Badge> : status === 'atrasada' ? <Badge tone="danger">Atrasada</Badge> : <Badge tone="warning">A pagar</Badge>
+}
+
+/** Parâmetro próprio da página (fora do filtro), ex.: ?cat=administrativa. */
+export function useParametro(chave: string): string {
+  return useSearchParams().get(chave) ?? ''
+}
+
 export function AbasAnalise() {
+  const { qs } = useFiltroAnalise()
   return (
     <NavTabs
+      query={qs}
       className="mb-5"
       itens={[
         { href: '/financeiro/analise', label: 'Visão geral', exact: true },
         { href: '/financeiro/analise/obras', label: 'Rentabilidade por obra' },
         { href: '/financeiro/analise/funcionarios', label: 'Rentabilidade por funcionário' },
         { href: '/financeiro/analise/pagamentos', label: 'Pagamentos' },
+        { href: '/financeiro/analise/despesas', label: 'Despesas' },
       ]}
     />
   )
@@ -241,9 +298,9 @@ export function variacao(atual: number, anterior: number): number | undefined {
   return Math.round(((atual - anterior) / Math.abs(anterior)) * 1000) / 10
 }
 
-export function deltaStat(atual: number, anterior: number, inverter = false) {
+export function deltaStat(atual: number, anterior: number, inverter = false, comparar: TipoComparacao = 'anterior') {
   const v = variacao(atual, anterior)
-  return v === undefined ? undefined : { valor: v, rotulo: 'vs. período anterior', inverter }
+  return v === undefined ? undefined : { valor: v, rotulo: comparar === 'ano_anterior' ? 'vs. mesmo período do ano anterior' : 'vs. período anterior', inverter }
 }
 
 export const METRICAS_COMPARACAO: Array<{ chave: keyof ResumoFinanceiro; rotulo: string; custo?: boolean }> = [

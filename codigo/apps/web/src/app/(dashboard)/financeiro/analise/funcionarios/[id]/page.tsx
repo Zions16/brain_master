@@ -12,7 +12,7 @@ import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, dataCurta, rotuloCurtoPeriodo } from '@/lib/format'
 
 export default function FuncionarioRentabilidadePage({ params }: { params: { id: string } }) {
-  const { filtro } = useFiltroAnalise()
+  const { filtro, link } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira({ ...filtro, funcionario_id: params.id })
   if (error) return <ErroCarregar erro={error} />
   const f = d?.funcionarios.find((x) => x.funcionario_id === params.id)
@@ -22,7 +22,7 @@ export default function FuncionarioRentabilidadePage({ params }: { params: { id:
     <>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <Button asChild variant="ghost" size="sm"><Link href="/financeiro/analise/funcionarios" aria-label="Voltar para rentabilidade por funcionário"><ArrowLeft size={16} aria-hidden /></Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link href={link('/financeiro/analise/funcionarios')} aria-label="Voltar para rentabilidade por funcionário"><ArrowLeft size={16} aria-hidden /></Link></Button>
           <div>
             <h2 className="text-lg font-semibold text-zinc-900">{nome ?? 'Carregando…'}</h2>
             {f && <p className="mt-0.5 text-[13px] text-zinc-600">{f.funcao} · {f.medicoes} medições vigentes no período</p>}
@@ -68,7 +68,7 @@ export default function FuncionarioRentabilidadePage({ params }: { params: { id:
           <ul className="divide-y divide-zinc-100 px-5 pb-2 pt-2">
             {(f?.obras ?? []).map((o) => (
               <li key={o.obra_id}>
-                <Link href={`/financeiro/analise/obras/${o.obra_id}`} className="block py-3 text-[13px] font-medium text-zinc-900 hover:underline">{o.obra}</Link>
+                <Link href={link(`/financeiro/analise/obras/${o.obra_id}`)} className="block py-3 text-[13px] font-medium text-zinc-900 hover:underline">{o.obra}</Link>
               </li>
             ))}
             {d && !f && <li className="py-6 text-center text-sm text-zinc-500">Sem produção no período.</li>}

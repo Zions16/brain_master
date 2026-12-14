@@ -3,6 +3,9 @@
 // Parâmetros: periodo, ano, mes, tri, sem, de, ate, cmp, obra, func.
 import type { FiltroAnaliseFinanceira, TipoComparacao } from '@brain-master/contracts'
 
+/** Parâmetros de URL que pertencem ao filtro; os demais (ex.: categoria) são da página. */
+export const CHAVES_FILTRO = ['periodo', 'ano', 'mes', 'tri', 'sem', 'de', 'ate', 'cmp', 'obra', 'func'] as const
+
 export type TipoPeriodo = 'mensal' | 'trimestral' | 'semestral' | 'anual' | 'personalizado'
 
 export interface EstadoPeriodo {

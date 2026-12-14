@@ -16,7 +16,7 @@ import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, dataCurta } from '@/lib/format'
 
 export default function ObraRentabilidadePage({ params }: { params: { id: string } }) {
-  const { filtro } = useFiltroAnalise()
+  const { filtro, link } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira({ ...filtro, obra_id: params.id })
   if (error) return <ErroCarregar erro={error} />
   const o = d?.obras.find((x) => x.obra_id === params.id) ?? d?.obras[0]
@@ -27,7 +27,7 @@ export default function ObraRentabilidadePage({ params }: { params: { id: string
     <>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <Button asChild variant="ghost" size="sm"><Link href="/financeiro/analise/obras" aria-label="Voltar para rentabilidade por obra"><ArrowLeft size={16} aria-hidden /></Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link href={link('/financeiro/analise/obras')} aria-label="Voltar para rentabilidade por obra"><ArrowLeft size={16} aria-hidden /></Link></Button>
           <div>
             <h2 className="text-lg font-semibold text-zinc-900">{o?.obra ?? 'Carregando…'}</h2>
             {o && <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-zinc-600">{o.codigo} · {o.cliente} <ObraStatus status={o.status} /></p>}
@@ -88,7 +88,7 @@ export default function ObraRentabilidadePage({ params }: { params: { id: string
             rows={d?.funcionarios}
             loading={isLoading}
             rowKey={(f) => f.funcionario_id}
-            href={(f) => `/financeiro/analise/funcionarios/${f.funcionario_id}`}
+            href={(f) => link(`/financeiro/analise/funcionarios/${f.funcionario_id}`)}
             rotulo="funcionários"
             dense
             empty={{ title: 'Sem produção no período', description: 'Nenhuma medição vigente desta obra no período filtrado.' }}

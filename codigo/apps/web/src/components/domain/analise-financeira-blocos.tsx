@@ -14,7 +14,8 @@ export function DemonstrativoResultado({ r }: { r: ResumoFinanceiro }) {
     { rotulo: 'Materiais', valor: -r.custo_materiais, tipo: 'saida' },
     { rotulo: 'Outros custos diretos', valor: -r.custo_outros_diretos, tipo: 'saida' },
     { rotulo: 'Lucro bruto', valor: r.lucro_bruto, tipo: 'total' },
-    { rotulo: 'Despesas indiretas', valor: -r.despesas_indiretas, tipo: 'saida' },
+    { rotulo: 'Despesas administrativas', valor: -r.despesas_administrativas, tipo: 'saida' },
+    { rotulo: 'Despesas operacionais', valor: -r.despesas_operacionais, tipo: 'saida' },
     { rotulo: 'Resultado antes dos impostos', valor: r.resultado_antes_impostos, tipo: 'total' },
   ]
   return (
@@ -29,6 +30,10 @@ export function DemonstrativoResultado({ r }: { r: ResumoFinanceiro }) {
           </dd>
         </div>
       ))}
+      <div className="flex items-center justify-between gap-3 px-5 py-2.5">
+        <dt className="pl-3 text-zinc-600">Impostos</dt>
+        <dd className="text-right text-xs text-zinc-500">não lançados · nenhuma alíquota é estimada</dd>
+      </div>
     </dl>
   )
 }

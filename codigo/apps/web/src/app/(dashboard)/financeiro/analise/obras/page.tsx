@@ -10,7 +10,7 @@ import { brl, brlCompact } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export default function RentabilidadeObrasPage() {
-  const { filtro } = useFiltroAnalise()
+  const { filtro, link } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return <ErroCarregar erro={error} />
   const total = d?.obras.reduce(
@@ -50,7 +50,7 @@ export default function RentabilidadeObrasPage() {
             rows={d?.obras}
             loading={isLoading}
             rowKey={(o) => o.obra_id}
-            href={(o) => `/financeiro/analise/obras/${o.obra_id}`}
+            href={(o) => link(`/financeiro/analise/obras/${o.obra_id}`)}
             rotulo="obras"
             dense
             columns={[

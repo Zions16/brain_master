@@ -26,14 +26,14 @@ export function TabsContent({ className, ...props }: React.ComponentPropsWithout
 }
 
 /** Abas de navegação entre rotas (ex.: seções de uma obra). */
-export function NavTabs({ itens, className }: { itens: Array<{ href: string; label: string; count?: number; exact?: boolean }>; className?: string }) {
+export function NavTabs({ itens, className, query }: { itens: Array<{ href: string; label: string; count?: number; exact?: boolean }>; className?: string; /** query string mantida nos links (ex.: filtros) */ query?: string }) {
   const pathname = usePathname()
   return (
     <nav className={cn(listaBase, className)} aria-label="Seções">
       {itens.map((it) => {
         const ativo = it.exact ? pathname === it.href : pathname === it.href || pathname.startsWith(it.href + '/')
         return (
-          <Link key={it.href} href={it.href} className={cn(itemBase, ativo && itemAtivo)} aria-current={ativo ? 'page' : undefined}>
+          <Link key={it.href} href={query ? `${it.href}?${query}` : it.href} className={cn(itemBase, ativo && itemAtivo)} aria-current={ativo ? 'page' : undefined}>
             {it.label}
             {it.count !== undefined && (
               <span className={cn('rounded-full px-1.5 text-[11px] font-semibold', ativo ? 'bg-brand-100 text-brand-800' : 'bg-zinc-100 text-zinc-600')}>{it.count}</span>

@@ -3,6 +3,7 @@
 // #ea580c, #2563eb, #0d9488, #c026d3, #65a30d — todas ≥ 3:1 contra branco.
 // Marcas finas, grade recessiva, um eixo, tooltip em todo gráfico, legenda para ≥ 2 séries.
 import * as React from 'react'
+import Link from 'next/link'
 import {
   Bar,
   BarChart,
@@ -96,7 +97,11 @@ export function RankingBars({ data, formato = brl }: { data: Array<{ label: stri
       {data.map((d) => (
         <li key={d.label}>
           <div className="mb-1 flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="truncate text-zinc-700">{d.label}</span>
+            {d.href ? (
+              <Link href={d.href} className="truncate font-medium text-zinc-800 underline-offset-2 hover:text-brand-700 hover:underline">{d.label}</Link>
+            ) : (
+              <span className="truncate text-zinc-700">{d.label}</span>
+            )}
             <span className="num shrink-0 font-semibold text-zinc-900">{formato(d.valor)}</span>
           </div>
           <div className="h-2 w-full rounded-full bg-zinc-100">

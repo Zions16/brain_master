@@ -20,7 +20,7 @@ const COMPARACAO_GRAFICO = [
 ] as const
 
 export default function AnaliseVisaoGeralPage() {
-  const { filtro } = useFiltroAnalise()
+  const { filtro, link } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return <ErroCarregar erro={error} />
   const r = d?.resumo
@@ -35,25 +35,25 @@ export default function AnaliseVisaoGeralPage() {
       <h2 className="mb-3 text-sm font-semibold text-zinc-900">Receita</h2>
       <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          label="Receita contratada"
+          href={link('/financeiro/analise/receita')} label="Receita contratada"
           icon={FileText}
           loading={carregando}
           value={r ? (r.receita_contratada === null ? 'Não se aplica' : brlCompact(r.receita_contratada)) : ''}
           hint={r?.receita_contratada === null ? 'contrato não se divide por funcionário' : 'soma dos contratos; não é receita do período'}
         />
-        <Stat label="Receita medida" icon={Ruler} loading={carregando} value={r ? brl(r.receita_medida) : ''} delta={r && a ? deltaStat(r.receita_medida, a.receita_medida) : undefined} hint="medições vigentes aprovadas" />
-        <Stat label="Receita faturada" icon={Receipt} loading={carregando} value={r ? brl(r.receita_faturada) : ''} delta={r && a ? deltaStat(r.receita_faturada, a.receita_faturada) : undefined} hint="faturas emitidas no período" />
-        <Stat label="Receita recebida" icon={Landmark} loading={carregando} value={r ? brl(r.receita_recebida) : ''} delta={r && a ? deltaStat(r.receita_recebida, a.receita_recebida) : undefined} hint="dinheiro que entrou no período" />
+        <Stat href={link('/financeiro/analise/receita')} label="Receita medida" icon={Ruler} loading={carregando} value={r ? brl(r.receita_medida) : ''} delta={r && a ? deltaStat(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined} hint="medições vigentes aprovadas" />
+        <Stat href={link('/financeiro/analise/receita')} label="Receita faturada" icon={Receipt} loading={carregando} value={r ? brl(r.receita_faturada) : ''} delta={r && a ? deltaStat(r.receita_faturada, a.receita_faturada, false, d?.comparacao.tipo) : undefined} hint="faturas emitidas no período" />
+        <Stat href={link('/financeiro/analise/receita')} label="Receita recebida" icon={Landmark} loading={carregando} value={r ? brl(r.receita_recebida) : ''} delta={r && a ? deltaStat(r.receita_recebida, a.receita_recebida, false, d?.comparacao.tipo) : undefined} hint="dinheiro que entrou no período" />
       </section>
 
       <h2 className="mb-3 mt-6 text-sm font-semibold text-zinc-900">Custos e resultado</h2>
       <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          label="Custos diretos"
+          href={link('/financeiro/analise/custos')} label="Custos diretos"
           icon={HandCoins}
           loading={carregando}
           value={r ? brl(r.custos_diretos) : ''}
-          delta={r && a ? deltaStat(r.custos_diretos, a.custos_diretos, true) : undefined}
+          delta={r && a ? deltaStat(r.custos_diretos, a.custos_diretos, true, d?.comparacao.tipo) : undefined}
           footer={r && (
             <dl className="space-y-1 text-xs">
               <div className="flex justify-between"><dt className="text-zinc-500">Mão de obra</dt><dd className="num font-medium text-zinc-800">{brl(r.custo_mao_obra)}</dd></div>
@@ -62,14 +62,14 @@ export default function AnaliseVisaoGeralPage() {
             </dl>
           )}
         />
-        <Stat label="Lucro bruto" icon={TrendingUp} loading={carregando} value={r ? brl(r.lucro_bruto) : ''} delta={r && a ? deltaStat(r.lucro_bruto, a.lucro_bruto) : undefined} hint={r ? `margem bruta ${pctOuTraco(r.margem_bruta)}` : undefined} />
-        <Stat label="Despesas indiretas" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_indiretas) : ''} delta={r && a ? deltaStat(r.despesas_indiretas, a.despesas_indiretas, true) : undefined} hint="custos indiretos da empresa" />
+        <Stat href={link('/financeiro/analise/lucro-bruto')} label="Lucro bruto" icon={TrendingUp} loading={carregando} value={r ? brl(r.lucro_bruto) : ''} delta={r && a ? deltaStat(r.lucro_bruto, a.lucro_bruto, false, d?.comparacao.tipo) : undefined} hint={r ? `margem bruta ${pctOuTraco(r.margem_bruta)}` : undefined} />
+        <Stat href={link('/financeiro/analise/despesas')} label="Despesas indiretas" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_indiretas) : ''} delta={r && a ? deltaStat(r.despesas_indiretas, a.despesas_indiretas, true, d?.comparacao.tipo) : undefined} hint="custos indiretos da empresa" />
         <Stat
           emphasis
-          label="Resultado antes dos impostos"
+          href={link('/financeiro/analise/resultado')} label="Resultado antes dos impostos"
           loading={carregando}
           value={r ? brl(r.resultado_antes_impostos) : ''}
-          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos) : undefined}
+          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
           footer={r && (
             <dl className="space-y-1 text-xs">
               <div className="flex justify-between"><dt className="text-zinc-400">Margem antes dos impostos</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_antes_impostos)}</dd></div>
@@ -81,8 +81,8 @@ export default function AnaliseVisaoGeralPage() {
 
       <h2 className="mb-3 mt-6 text-sm font-semibold text-zinc-900">Pagamentos aos funcionários</h2>
       <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Stat label="Pagamentos realizados" icon={Banknote} loading={carregando} value={r ? brl(r.pagamentos_realizados) : ''} hint={d ? `${d.pagamentos.qtd_pago} pagamentos marcados como realizados no período` : undefined} />
-        <Stat label="Pagamentos pendentes" icon={Clock3} loading={carregando} value={r ? brl(r.pagamentos_pendentes) : ''} hint="fechados e ainda não pagos; não contam como pagos" />
+        <Stat href={link('/financeiro/analise/pagamentos')} label="Pagamentos realizados" icon={Banknote} loading={carregando} value={r ? brl(r.pagamentos_realizados) : ''} hint={d ? `${d.pagamentos.qtd_pago} pagamentos marcados como realizados no período` : undefined} />
+        <Stat href={link('/financeiro/analise/pagamentos?status=pendente')} label="Pagamentos pendentes" icon={Clock3} loading={carregando} value={r ? brl(r.pagamentos_pendentes) : ''} hint="fechados e ainda não pagos; não contam como pagos" />
       </section>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -142,13 +142,13 @@ export default function AnaliseVisaoGeralPage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Rentabilidade por obra" description="Lucro bruto no período." action={<Button asChild variant="ghost" size="sm"><Link href="/financeiro/analise/obras">Detalhar</Link></Button>} />
+          <CardHeader title="Rentabilidade por obra" description="Lucro bruto no período." action={<Button asChild variant="ghost" size="sm"><Link href={link('/financeiro/analise/obras')}>Detalhar</Link></Button>} />
           <div className="px-5 pb-5 pt-4">
             {d && <RankingBars data={d.obras.slice(0, 6).map((o) => ({ label: `${o.obra} · ${pctOuTraco(o.margem)}`, valor: o.lucro_bruto }))} />}
           </div>
         </Card>
         <Card>
-          <CardHeader title="Rentabilidade por funcionário" description="Contribuição bruta estimada (não é lucro líquido)." action={<Button asChild variant="ghost" size="sm"><Link href="/financeiro/analise/funcionarios">Detalhar</Link></Button>} />
+          <CardHeader title="Rentabilidade por funcionário" description="Contribuição bruta estimada (não é lucro líquido)." action={<Button asChild variant="ghost" size="sm"><Link href={link('/financeiro/analise/funcionarios')}>Detalhar</Link></Button>} />
           <div className="px-5 pb-5 pt-4">
             {d && <RankingBars data={d.funcionarios.slice(0, 6).map((f) => ({ label: f.nome, valor: f.contribuicao_bruta }))} />}
           </div>

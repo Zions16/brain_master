@@ -9,7 +9,7 @@ import { brl } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export default function RentabilidadeFuncionariosPage() {
-  const { filtro } = useFiltroAnalise()
+  const { filtro, link } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return <ErroCarregar erro={error} />
 
@@ -46,7 +46,7 @@ export default function RentabilidadeFuncionariosPage() {
             rows={d?.funcionarios}
             loading={isLoading}
             rowKey={(f) => f.funcionario_id}
-            href={(f) => `/financeiro/analise/funcionarios/${f.funcionario_id}`}
+            href={(f) => link(`/financeiro/analise/funcionarios/${f.funcionario_id}`)}
             rotulo="funcionários"
             dense
             empty={{ title: 'Sem produção no período' }}
