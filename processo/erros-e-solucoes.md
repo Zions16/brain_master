@@ -281,3 +281,30 @@ Error: Node.js 20 detected without native WebSocket support.
 **Solução:** Trocar `FROM node:20-alpine` por `FROM node:22-alpine` no Dockerfile. Node 22 é o LTS atual e tem WebSocket nativo.
 
 **Alternativa descartada:** Instalar `ws` e passar via `transport` no `createClient` — mais verboso e não resolve o EOL do Node 20.
+
+---
+
+### [2026-12-14] Teste de integração instável — correções simultâneas
+
+**Erro:** `correções SUCESSIVAS` falhou 1 vez em 168 com 400 "a quantidade corrigida é igual à original".
+
+**Causa:** o teste anterior dispara 5 correções simultâneas com quantidades 3 a 7; o vencedor é
+aleatório. Quando vencia a quantidade 4, o teste seguinte corrigia a versão vencedora para 4 e o
+banco recusava, corretamente. Chance de 1 em 5 por execução; o produto estava certo.
+
+**Solução:** quantidades 5 a 9 no teste concorrente (nunca colidem com a correção seguinte).
+Duas execuções seguidas 168/168.
+
+**Lição:** teste que depende do vencedor de uma corrida não pode deixar esse valor influenciar o
+próximo teste. Antes de mexer no produto, conferir se o "erro" é uma regra funcionando.
+
+---
+
+### [2026-12-14] Clique em fatia de rosca não acontece no E2E
+
+**Erro:** `locator.click` em `.recharts-pie-sector` esgota o tempo: o SVG intercepta o clique.
+
+**Causa:** o Playwright clica no centro da caixa do setor; numa fatia grande, esse ponto cai no
+buraco da rosca.
+
+**Solução:** clicar num ponto calculado do anel (`clicarAnel` em `e2e/graficos-financeiros.spec.ts`).

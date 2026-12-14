@@ -1,7 +1,26 @@
 # Última Sessão
 
 ## Data
-2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação) · 2026-12-10 (Central de Importação + Propostas: análise)
+2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação) · 2026-12-10 (Central de Importação + Propostas: análise) · 2026-12-14 (financeiro gerencial, Entregas A–D)
+
+## Sessão 2026-12-14 (fim): Entregas A–D da rentabilidade e do financeiro (sem push)
+- Branch `feat/central-importacao-propostas`, commits locais.
+- **Entrega A/B — rentabilidade por funcionário:** custo incorrido × pagamento realizado (RN-069 a
+  RN-071), 4 visualizações (barras, dispersão, rosca, tabela), relatório individual, filtro por função.
+- **Entrega C — gráficos financeiros:** cascata do resultado, mapa de despesas, roscas de custos e
+  pagamentos, comparações e evolução por obra, orçado × realizado em estado vazio; filtros mantidos em
+  todo clique. Variações ocultas no acumulado (não há período de comparação).
+- **Entrega D — auditoria:** `docs/AUDITORIA_HOMOLOGACAO.md` (funcional, segurança P0–P3, financeira,
+  integração, matriz, roadmap em 8 fases, recomendação). ADR-014, RN-072 a RN-074,
+  `docs/ARQUITETURA_GRAFICOS.md`, atualização do plano e de `docs/api-rotas.md`.
+- Teste novo `packages/demo/test/reconciliacao.test.ts`: painel, painel financeiro, relatório, análise
+  e rentabilidade fecham ao centavo.
+- Teste instável corrigido na integração (correções simultâneas: quantidades 5–9).
+- Testes: unitários 189 · pgTAP 203 · integração 168 (2×) · E2E 28 (+4 que exigem modo api) ·
+  turbo 22/22 · build · mobile tsc · 34 rotas × 1440/412 sem rolagem lateral.
+- Achados: dependências de produção com 2 críticas e 10 altas; tela em branco com cookie sem sessão
+  (demo) continua; nenhuma operação de dados ligada à API.
+- Capturas: `~/Brain Master/revisao/prints-entrega-d-2026-12-14/` e `prints-financeiro-2026-12-14/`.
 
 ## Sessão 2026-12-14: Expansão do módulo financeiro, Entrega 1 (web, modo demo; sem push)
 - Branch `feat/central-importacao-propostas`, commits locais (não enviados).

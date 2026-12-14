@@ -8,6 +8,27 @@ O web continua como produto comercial principal. O mobile foi retomado em 2026-1
 
 ---
 
+## Homologação — próximos passos (auditoria de 2026-12-14)
+Relatório: `docs/AUDITORIA_HOMOLOGACAO.md` (matriz: 1 concluído · 14 parciais · 15 pendentes).
+### Fase 1 — Correções críticas [A FAZER]
+- [ ] **Usuária:** autorizar push + PR (CI nunca rodou no GitHub)
+- [ ] Next 16.5 + `@sentry/nextjs` ≥ 10.75.2 + dependências altas, com E2E completo como regressão (P0-1)
+- [ ] Tela em branco com cookie sem sessão no modo demo (P2-1)
+- [ ] Trial 14 dias na API · rate limit global compartilhado (P1-2, P1-3)
+- [ ] Remover `@supabase/supabase-js` e `NEXT_PUBLIC_SUPABASE_*` do web (P2-3)
+### Fase 2 — Integração da API [A FAZER]
+- [ ] Provar o caminho tela → API → banco com o módulo Obras
+- [ ] Ligar as 46 operações por módulo; rotas faltantes (seção 5.2 do relatório)
+- [ ] Módulo único de cálculo financeiro usado pela API (ADR-014); rotas da análise e da produção
+### Fase 3 em diante
+- [ ] Tabelas financeiras (custos diretos, despesas, faturamento/recebimento) · telas da Central de Importação
+- [ ] Staging · homologação web e Android · segurança e testes · produção · piloto
+
+## Módulo financeiro gerencial — Entregas A, B, C e D [✅ LOCAL em 2026-12-14; sem push]
+- [x] A/B: rentabilidade por funcionário (RN-069 a RN-071), 4 visualizações, relatório individual
+- [x] C: cascata, mapa de despesas, roscas, comparações e evolução por obra
+- [x] D: auditoria, ADR-014, RN-072 a RN-074, arquitetura dos gráficos, reconciliação entre telas
+
 ## Módulo financeiro gerencial (2026-12-14)
 ### Entrega 1 [✅ LOCAL; commits sem push]
 - [x] Resultado antes dos impostos (RN-066) · despesas adm/operacionais detalhadas (RN-065)
