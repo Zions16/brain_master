@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/store/auth'
 import { repo } from './index'
-import type { FiltroAnaliseFinanceira } from '@brain-master/contracts'
+import type { FiltroAnaliseFinanceira, FiltroRentabilidadeProducao } from '@brain-master/contracts'
 import type { Periodicidade } from './types'
 
 type Repo = typeof repo
@@ -63,6 +63,7 @@ export const useMedicao = (id: string) => useRepoQuery('getMedicao', [id])
 export const useAprovacoes = () => useRepoQuery('listAprovacoes', [])
 export const useFinanceiro = (p: Periodicidade) => useRepoQuery('getFinanceiro', [p])
 export const useAnaliseFinanceira = (f: FiltroAnaliseFinanceira) => useRepoQuery('getAnaliseFinanceira', [f])
+export const useRentabilidadeProducao = (f: FiltroRentabilidadeProducao) => useRepoQuery('getRentabilidadeProducao', [f])
 export const useFolha = (inicio: string, fim: string) => useRepoQuery('getFolha', [inicio, fim])
 export const usePagamentos = (filtro: { funcionario_id?: string } = {}, enabled = true) => useRepoQuery('listPagamentos', [filtro], { enabled })
 export const usePreviewFechamento = (inicio: string, fim: string, obras: string[], enabled = true) => useRepoQuery('previewFechamento', [inicio, fim, obras], { enabled })

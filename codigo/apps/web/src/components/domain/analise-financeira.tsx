@@ -5,8 +5,8 @@ import * as React from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { AlertTriangle, ArrowLeft, FlaskConical, Info, Scale } from 'lucide-react'
-import type { AnaliseFinanceira, FiltroAnaliseFinanceira, MesFinanceiro, ResumoFinanceiro, TipoComparacao } from '@brain-master/contracts'
-import { anosDoSeletor, CHAVES_FILTRO, escreverFiltro, filtroDaAnalise, intervaloDoPeriodo, lerFiltro, MESES_NOME, rotuloDoTipo, TIPOS_PERIODO, type EstadoPeriodo, type TipoPeriodo } from '@brain-master/demo'
+import type { AnaliseFinanceira, FiltroAnaliseFinanceira, FiltroRentabilidadeProducao, MesFinanceiro, ResumoFinanceiro, TipoComparacao } from '@brain-master/contracts'
+import { anosDoSeletor, CHAVES_FILTRO, escreverFiltro, filtroDaAnalise, filtroDaProducao, intervaloDoPeriodo, lerFiltro, MESES_NOME, rotuloDoTipo, TIPOS_PERIODO, type EstadoPeriodo, type TipoPeriodo } from '@brain-master/demo'
 import { NavTabs } from '@/components/ui/tabs'
 import { Input, Select } from '@/components/ui/form'
 import { Badge } from '@/components/ui/badge'
@@ -22,6 +22,8 @@ export interface ContextoAnalise {
   definir: (parcial: Partial<EstadoPeriodo>) => void
   /** filtro pronto para a consulta */
   filtro: FiltroAnaliseFinanceira
+  /** o mesmo filtro para a rentabilidade da produção (inclui a função) */
+  filtroProducao: FiltroRentabilidadeProducao
   /** query string do filtro atual, para levar adiante nos links */
   qs: string
   /** href com o filtro atual (e parâmetros extras, que prevalecem) */
@@ -37,6 +39,7 @@ export function useFiltroAnalise(): ContextoAnalise {
   const hoje = hojeISO()
   const estado = React.useMemo(() => lerFiltro(params, hoje), [params, hoje])
   const filtro = React.useMemo(() => filtroDaAnalise(estado, hoje), [estado, hoje])
+  const filtroProducao = React.useMemo(() => filtroDaProducao(estado, hoje), [estado, hoje])
   const qs = React.useMemo(() => escreverFiltro(estado), [estado])
   const definir = React.useCallback(
     (parcial: Partial<EstadoPeriodo>) => {
@@ -49,7 +52,7 @@ export function useFiltroAnalise(): ContextoAnalise {
     [estado, params, pathname, router],
   )
   const link = React.useCallback((href: string, extra?: Record<string, string | undefined>) => linkComFiltro(qs, href, extra), [qs])
-  return { estado, definir, filtro, qs, link, rotulo: rotuloDoTipo(estado), emAndamento: intervaloDoPeriodo(estado, hoje).em_andamento }
+  return { estado, definir, filtro, filtroProducao, qs, link, rotulo: rotuloDoTipo(estado), emAndamento: intervaloDoPeriodo(estado, hoje).em_andamento }
 }
 
 /** Junta o filtro atual ao href; parâmetros do href e extras prevalecem; extra vazio remove. */
@@ -69,8 +72,11 @@ export function AnaliseFiltroProvider({ children }: { children: React.ReactNode 
 
 const ROTULO_COMPARAR: Record<TipoComparacao, string> = { anterior: 'Período anterior', ano_anterior: 'Mesmo período do ano anterior' }
 
+/** Dados mínimos para o resumo da barra de filtros (análise financeira ou produção). */
+type DadosFiltro = Pick<AnaliseFinanceira, 'filtro' | 'empresa'> & { comparacao: { inicio: string; fim: string }; opcoes?: AnaliseFinanceira['opcoes'] }
+
 /** Barra de filtros. `compacto` (painel) mostra só o período; `fixo` esconde a dimensão definida pela página. */
-export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinanceira; fixo?: 'obra' | 'funcionario'; compacto?: boolean }) {
+export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: DadosFiltro; fixo?: 'obra' | 'funcionario'; compacto?: boolean }) {
   const { estado, definir, rotulo, emAndamento } = useFiltroAnalise()
   const hoje = hojeISO()
   const tipoSel = (
@@ -80,7 +86,9 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinan
       </Select>
     </Campo>
   )
-  const anoSel = estado.tipo !== 'personalizado' && (
+  const comAno = estado.tipo === 'mensal' || estado.tipo === 'trimestral' || estado.tipo === 'semestral' || estado.tipo === 'anual'
+  const acumulado = estado.tipo === 'acumulado'
+  const anoSel = comAno && (
     <Campo rotulo="Ano">
       <Select value={estado.ano} onChange={(e) => definir({ ano: Number(e.target.value) })} className="h-9">
         {anosDoSeletor(hoje).map((a) => <option key={a} value={a}>{a}</option>)}
@@ -88,7 +96,11 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinan
     </Campo>
   )
   const parteSel =
-    estado.tipo === 'mensal' ? (
+    estado.tipo === 'diario' || estado.tipo === 'semanal' ? (
+      <Campo rotulo={estado.tipo === 'diario' ? 'Dia' : 'Semana que contém o dia'}>
+        <Input type="date" value={estado.dia} max={hoje} onChange={(e) => e.target.value && e.target.value <= hoje && definir({ dia: e.target.value })} className="h-9" />
+      </Campo>
+    ) : estado.tipo === 'mensal' ? (
       <Campo rotulo="Mês">
         <Select value={estado.mes} onChange={(e) => definir({ mes: Number(e.target.value) })} className="h-9">
           {MESES_NOME.map((m, i) => <option key={m} value={i + 1}>{m[0]!.toUpperCase() + m.slice(1)}</option>)}
@@ -118,7 +130,7 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinan
       </Campo>
     </>
   )
-  const compararSel = (
+  const compararSel = !acumulado && (
     <Campo rotulo="Comparar com">
       <Select value={estado.comparar} onChange={(e) => definir({ comparar: e.target.value as TipoComparacao })} className="h-9">
         {(Object.keys(ROTULO_COMPARAR) as TipoComparacao[]).map((k) => <option key={k} value={k}>{ROTULO_COMPARAR[k]}</option>)}
@@ -137,7 +149,7 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinan
           <Campo rotulo="Obra">
             <Select value={estado.obra_id} onChange={(e) => definir({ obra_id: e.target.value })} className="h-9">
               <option value="">Todas as obras</option>
-              {dados?.opcoes.obras.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+              {dados?.opcoes?.obras.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
             </Select>
           </Campo>
         )}
@@ -145,7 +157,7 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinan
           <Campo rotulo="Funcionário">
             <Select value={estado.funcionario_id} onChange={(e) => definir({ funcionario_id: e.target.value })} className="h-9">
               <option value="">Todos os funcionários</option>
-              {dados?.opcoes.funcionarios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+              {dados?.opcoes?.funcionarios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
             </Select>
           </Campo>
         )}
@@ -156,7 +168,8 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: AnaliseFinan
           {dados && <> · {dataCurta(dados.filtro.inicio)} a {dataCurta(dados.filtro.fim)}</>}
           {emAndamento && <span className="text-zinc-500"> (em andamento: dados até hoje)</span>}
         </span>
-        {dados && <span>Comparado com {dataCurta(dados.comparacao.inicio)} a {dataCurta(dados.comparacao.fim)}</span>}
+        {dados && !acumulado && <span>Comparado com {dataCurta(dados.comparacao.inicio)} a {dataCurta(dados.comparacao.fim)}</span>}
+        {acumulado && <span>Desde a primeira produção do recorte; sem período de comparação.</span>}
         {dados && <span>Empresa: {dados.empresa.nome}</span>}
         {!compacto && (estado.obra_id || estado.funcionario_id) && (
           <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => definir({ obra_id: '', funcionario_id: '' })}>
