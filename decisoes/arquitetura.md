@@ -390,6 +390,42 @@ auditoria somente leitura `supabase/auditoria/` deve rodar em produção antes (
 - D4: auditoria somente leitura dos pendentes, sem alteração; execução em produção só com
   autorização.
 
+### ADR-014 — Decisões financeiras: uma fonte de cálculo, competência e nada estimado
+**Data:** 2026-12-14 · **Status:** Implementado no modo demo; vale para a rota da API
+
+**Contexto:** o módulo financeiro gerencial (Entregas 1, A, B e C) mostra o mesmo dinheiro em várias
+telas: painel do gestor, painel financeiro, relatório, análise (resultado, receitas, custos, despesas,
+pagamentos, obras) e rentabilidade por funcionário. Com cálculos espalhados, dois números diferentes
+para a mesma coisa destroem a confiança no produto. Faltam também dados que o cliente espera ver
+(impostos, orçamento, vencimento de pagamento de produção).
+
+**Decisão:**
+1. **Uma fonte de cálculo.** Os números vêm de funções puras (`calcularAnaliseFinanceira`,
+   `calcularRentabilidadeProducao`) que recebem só os dados da empresa da sessão. Gráficos e tabelas
+   leem a mesma resposta; as visões só reorganizam e conferem (`confere`). Na integração, essas
+   funções saem de `packages/demo` para um pacote de cálculo usado **pela API**; painel, folha e
+   relatório passam a usar o mesmo módulo.
+2. **Centavos inteiros** para dinheiro, 6 casas para quantidade, 10 para preço; rateios distribuem o
+   resto centavo a centavo para a soma fechar.
+3. **Competência para custo e despesa, caixa para pagamento.** Custo incorrido nasce na data da
+   produção; despesa na competência; pagamento realizado na data do pagamento. Pagamento nunca é
+   somado ao custo (RN-065, RN-070).
+4. **Resultado antes dos impostos.** Nenhuma alíquota é estimada; `impostos = null` até existir
+   lançamento (RN-066).
+5. **Sem dado, sem número.** Orçamento ausente → estado vazio; vencimento ausente → "não informado";
+   encargos ausentes → "não informado". Nunca preencher com estimativa.
+6. **Permissão no servidor.** Só GESTOR e FINANCEIRO veem valores financeiros e custo por pessoa; na
+   demo a regra está no repositório, na API ficará na rota (P1-1 da auditoria).
+
+**Alternativas:** calcular no banco (views/funções SQL) — descartada por ora: as regras de rateio e
+comparação de períodos ficam mais testáveis em TypeScript puro, e o banco continua protegendo
+integridade (imutabilidade, pagamentos sem duplicidade). Estimar impostos por regime tributário —
+descartada: número errado com aparência de certo.
+
+**Consequências:** a rota da API depende de tabelas novas (custos diretos, despesas, faturamento e
+recebimento). Enquanto não existirem, a análise só roda na demonstração. A reconciliação entre telas
+é verificada por teste (`packages/demo/test/reconciliacao.test.ts`).
+
 ---
 
 ## Decisões de produto registradas na Sprint 1 (2026-12-07)

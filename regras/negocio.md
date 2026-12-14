@@ -146,6 +146,36 @@ Implementado em `packages/demo/src/rentabilidade-producao.ts` (função pura) e 
 - Na demonstração as margens ficam entre 44% e 51% porque a relação entre preço de cobrança e de
   pagamento é fixa por serviço (decisão D3: dados preservados, sem variação artificial).
 
+## Fórmulas consolidadas e reconciliação (2026-12-14, Entrega D)
+
+### RN-072 — Fórmulas de referência
+Todas no período filtrado, só com medições vigentes (RN-061) e só da empresa da sessão (RN-067).
+
+| Indicador | Fórmula | Reconhecido em |
+|---|---|---|
+| Produção atribuída (por pessoa) | Σ `valor_cobranca_calculado` das medições que a pessoa executou | data de execução |
+| Receita medida | Σ `valor_cobranca_calculado` | data de execução |
+| Custo incorrido = mão de obra | Σ `valor_calculado` (preço de pagamento × quantidade) | data de execução |
+| Custos diretos | mão de obra + materiais + outros custos diretos | data do lançamento |
+| Lucro bruto | receita medida − custos diretos | — |
+| Despesas indiretas | administrativas + operacionais | competência |
+| Resultado antes dos impostos | lucro bruto − despesas indiretas | — |
+| Contribuição (por pessoa) | produção atribuída − custo incorrido | — |
+| Margem | lucro (ou contribuição) ÷ receita (ou produção) × 100, 1 casa; sem receita positiva, não há margem | — |
+| Retorno sobre custo | produção ÷ custo incorrido, 2 casas; sem custo, não há retorno | — |
+| Pagamento realizado | Σ pagamentos `realizado`, sem repetidos | data do pagamento |
+| Pagamento pendente | Σ pagamentos `pendente`, nunca somado ao pago | fim do período fechado |
+
+### RN-073 — Telas diferentes, mesmo número
+Painel do gestor, painel financeiro, relatório, análise financeira e rentabilidade por funcionário
+mostram o mesmo valor para o mesmo período, ao centavo. Verificado por teste
+(`packages/demo/test/reconciliacao.test.ts`). Na API, todas usam o mesmo módulo de cálculo (ADR-014).
+
+### RN-074 — Gráfico não cria número
+Um gráfico só desenha valores da resposta do cálculo. Se uma visão refaz uma soma e ela não fecha
+com o total, a tela avisa. Sem dado na base, o gráfico mostra estado vazio ou "não informado"
+(orçamento, atraso de pagamento de produção, impostos, encargos).
+
 ### Precisão
 Valores somados em centavos inteiros; quantidades em milionésimos (6 casas). Os preços unitários
 (10 casas) já vêm gravados em cada medição.

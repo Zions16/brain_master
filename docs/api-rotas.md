@@ -111,6 +111,15 @@ Resposta (2026-12-14): `resumo` traz `resultado_antes_impostos`, `margem_antes_i
 `painel_despesas` (por categoria, subcategoria, fornecedor, obra, mês e situação) e `mao_obra`
 (produção por funcionário, obra e serviço com pago / pendente / em aberto).
 
+Campos acrescentados na Entrega C (2026-12-14, só aditivos): cada mês de `mensal` traz
+`custo_mao_obra`, `custo_materiais`, `custo_outros_diretos`, `despesas_administrativas` e
+`despesas_operacionais`; `mensal_obras` traz uma linha por mês e obra (`receita_medida`,
+`custos_diretos`, `lucro_bruto`). Os gráficos usam só esses campos (ver `docs/ARQUITETURA_GRAFICOS.md`).
+
+**Regras da rota real (ADR-014):** autorização no servidor (GESTOR e FINANCEIRO; 403 para os demais,
+sem nenhum valor na resposta); empresa sempre a da sessão; o mesmo módulo de cálculo usado pelo
+painel, pela folha e pelo relatório; dinheiro em centavos; `impostos: null` enquanto não houver lançamento.
+
 ### Rentabilidade da produção (proposta, 2026-12-14)
 
 | Método | Rota | Descrição | Perfis |
@@ -119,6 +128,15 @@ Resposta (2026-12-14): `resumo` traz `resultado_antes_impostos`, `margem_antes_i
 
 Para a rota real faltam: vínculo da medição com o item de contrato e, se a empresa quiser, os
 custos de encargos, benefícios e horas extras por pessoa. Regra: RN-069 a RN-071.
+
+---
+
+## SITUAÇÃO DA INTEGRAÇÃO (auditoria de 2026-12-14)
+
+- 67 rotas em 14 módulos, testadas localmente (integração 168/168).
+- Web e mobile usam a API só para autenticação; as 46 operações de dados do `api-client`
+  respondem `NAO_IMPLEMENTADO` (modo DEMO preservado e padrão).
+- Operações sem rota e rotas sem tela: `docs/AUDITORIA_HOMOLOGACAO.md`, seção 5.
 
 ---
 

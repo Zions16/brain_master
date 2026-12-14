@@ -10,6 +10,42 @@ conectado a dados reais durante a auditoria.
 
 ---
 
+## Atualização 2026-12-14 — Entrega D (auditoria para homologação)
+
+O relatório completo (auditoria funcional, segurança P0–P3, auditoria financeira, integração, matriz
+de funcionalidades e roadmap em 8 fases) está em **`docs/AUDITORIA_HOMOLOGACAO.md`**. As seções 0 a 7
+abaixo são de 2026-12-07 e ficam como histórico; onde divergirem, vale o relatório novo.
+
+| Camada | 2026-12-07 | 2026-12-14 |
+|---|---|---|
+| Web | Demonstrativo | Demonstrativo completo (63 telas; módulo financeiro gerencial com gráficos e drill-down). Em modo api só a autenticação funciona |
+| Mobile | Demonstrativo | Igual; `tsc` sem erros; modo api só com autenticação; nunca aberto no aparelho em modo api |
+| API | Parcial, fora do ar | Fastify 5, 67 rotas em 14 módulos, testada localmente (168/168). Produção não verificada |
+| Supabase | 9 tabelas, sem triggers | 25 tabelas com RLS, imutabilidade por gatilho, pagamentos sem duplicidade; pgTAP 203/203 (local). Produção sem essas migrations |
+| Testes | Mínimos | 592 automatizados (189 unitários, 203 pgTAP, 168 integração, 32 E2E); CI configurado mas nunca executado no GitHub |
+
+**Itens de segurança da seção 4:**
+
+| Item | Situação em 2026-12-14 |
+|---|---|
+| S1 vazamento na fila de aprovação | Corrigido e testado (Sprint 1) |
+| S2 `fast-jwt` / Fastify 5 | Corrigido (Fastify 5 + `@fastify/jwt` 10) |
+| S3 segredo JWT padrão | Corrigido: sem segredo forte a API não sobe |
+| S4 RN-032 / S5 RN-031 | Corrigidos e testados |
+| S6 códigos FUN/ENG | Corrigido: hash, bloqueio por tentativas, sessões revogáveis |
+| S7 imutabilidade | Corrigido: gatilhos valem também para a service_role |
+| **S8 `next` e `@sentry/nextjs` críticos** | **Aberto** — `npm audit` de hoje: 2 críticas e 10 altas em produção (P0-1) |
+| S9 cookie legível por JS | Corrigido no modo api (BFF com cookies httpOnly) |
+| S10 dependências altas | **Parcial** — Fastify resolvido; `axios`, `zod`, `follow-redirects`, `form-data` ainda altas |
+| S11 validação por rota | Não reavaliado nesta auditoria (revisão rota a rota segue pendente) |
+| **S12 rate limit** | **Aberto** — global desligado, em memória (P1-2) |
+| S13 pgTAP no CI | Configurado; nunca executado no GitHub (depende de push) |
+
+**Novo roadmap:** fases 1 (correções críticas) a 8 (lançamento) na seção 7 do relatório. Os módulos
+1 a 12 da seção 5 abaixo continuam valendo como **ordem de integração** dentro da fase 2.
+
+---
+
 ## 0. Resumo executivo
 
 | Camada | Estado | Comentário curto |
