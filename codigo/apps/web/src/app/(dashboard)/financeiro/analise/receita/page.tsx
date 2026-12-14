@@ -5,7 +5,7 @@ import { Stat } from '@/components/ui/stat'
 import { DataTable } from '@/components/ui/data-table'
 import { GroupedColumns } from '@/components/charts/Charts'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
-import { AvisoRateio, CabecalhoDetalhe, deltaStat, FiltrosAnalise, NotaMesParcial, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { AvisoRateio, CabecalhoDetalhe, FiltrosAnalise, NotaMesParcial, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, brlCompact } from '@/lib/format'
 
@@ -17,13 +17,13 @@ const CONCEITOS = [
 ]
 
 export default function ReceitaPage() {
-  const { filtro, link } = useFiltroAnalise()
+  const { filtro, link, delta } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return <ErroCarregar erro={error} />
   const r = d?.resumo
   const a = d?.comparacao.resumo
   const carregando = isLoading || !d || !r || !a
-  const dl = (x: number, y: number) => deltaStat(x, y, false, d?.comparacao.tipo)
+  const dl = (x: number, y: number) => delta(x, y, false, d?.comparacao.tipo)
 
   return (
     <>

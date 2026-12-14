@@ -5,13 +5,13 @@ import { Stat } from '@/components/ui/stat'
 import { DataTable } from '@/components/ui/data-table'
 import { GroupedColumns } from '@/components/charts/Charts'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
-import { AvisoRateio, CabecalhoDetalhe, deltaStat, FiltrosAnalise, NotaMesParcial, pctOuTraco, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { AvisoRateio, CabecalhoDetalhe, FiltrosAnalise, NotaMesParcial, pctOuTraco, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export default function LucroBrutoPage() {
-  const { filtro, link } = useFiltroAnalise()
+  const { filtro, link, delta } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return <ErroCarregar erro={error} />
   const r = d?.resumo
@@ -34,7 +34,7 @@ export default function LucroBrutoPage() {
           label="Lucro bruto"
           loading={carregando}
           value={r ? brl(r.lucro_bruto) : ''}
-          delta={r && a ? deltaStat(r.lucro_bruto, a.lucro_bruto, false, d?.comparacao.tipo) : undefined}
+          delta={r && a ? delta(r.lucro_bruto, a.lucro_bruto, false, d?.comparacao.tipo) : undefined}
           footer={r && <p className="text-xs text-zinc-400">Margem bruta <span className="num font-semibold text-white">{pctOuTraco(r.margem_bruta)}</span></p>}
         />
       </section>

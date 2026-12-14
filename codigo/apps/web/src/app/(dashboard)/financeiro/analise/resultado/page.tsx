@@ -3,21 +3,37 @@ import { HandCoins, Receipt, Ruler } from 'lucide-react'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Stat } from '@/components/ui/stat'
 import { DataTable } from '@/components/ui/data-table'
-import { GroupedColumns, StackedShare } from '@/components/charts/Charts'
+import { useRouter } from 'next/navigation'
+import { GroupedColumns } from '@/components/charts/Charts'
+import { Cascata } from '@/components/charts/financeiro'
+import { degrausCascata, type ChaveCascata } from '@brain-master/demo'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
-import { AvisoRateio, CabecalhoDetalhe, deltaStat, FiltrosAnalise, Nota, NotaMesParcial, pctOuTraco, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { AvisoRateio, CabecalhoDetalhe, FiltrosAnalise, Nota, NotaMesParcial, pctOuTraco, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
 import { DemonstrativoResultado } from '@/components/domain/analise-financeira-blocos'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+const DESTINO: Record<ChaveCascata, { href: string; extra?: Record<string, string> }> = {
+  receita: { href: '/financeiro/analise/receita' },
+  mao_obra: { href: '/financeiro/analise/custos/mao-de-obra' },
+  materiais: { href: '/financeiro/analise/custos/materiais' },
+  outros: { href: '/financeiro/analise/custos/outros' },
+  lucro_bruto: { href: '/financeiro/analise/lucro-bruto' },
+  administrativas: { href: '/financeiro/analise/despesas', extra: { cat: 'administrativa' } },
+  operacionais: { href: '/financeiro/analise/despesas', extra: { cat: 'operacional' } },
+  resultado: { href: '/financeiro/analise/obras' },
+}
+
 export default function ResultadoAntesImpostosPage() {
-  const { filtro, link } = useFiltroAnalise()
+  const { filtro, link, delta } = useFiltroAnalise()
+  const router = useRouter()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return <ErroCarregar erro={error} />
   const r = d?.resumo
   const a = d?.comparacao.resumo
   const carregando = isLoading || !d || !r || !a
+  const cascata = r ? degrausCascata(r) : undefined
 
   return (
     <>
@@ -26,15 +42,15 @@ export default function ResultadoAntesImpostosPage() {
       <AvisoRateio dados={d} />
 
       <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat href={link('/financeiro/analise/receita')} label="Receita medida" icon={Ruler} loading={carregando} value={r ? brl(r.receita_medida) : ''} delta={r && a ? deltaStat(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined} />
-        <Stat href={link('/financeiro/analise/custos')} label="Custos diretos" icon={HandCoins} loading={carregando} value={r ? brl(r.custos_diretos) : ''} delta={r && a ? deltaStat(r.custos_diretos, a.custos_diretos, true, d?.comparacao.tipo) : undefined} />
-        <Stat href={link('/financeiro/analise/despesas')} label="Despesas indiretas" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_indiretas) : ''} delta={r && a ? deltaStat(r.despesas_indiretas, a.despesas_indiretas, true, d?.comparacao.tipo) : undefined} />
+        <Stat href={link('/financeiro/analise/receita')} label="Receita medida" icon={Ruler} loading={carregando} value={r ? brl(r.receita_medida) : ''} delta={r && a ? delta(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined} />
+        <Stat href={link('/financeiro/analise/custos')} label="Custos diretos" icon={HandCoins} loading={carregando} value={r ? brl(r.custos_diretos) : ''} delta={r && a ? delta(r.custos_diretos, a.custos_diretos, true, d?.comparacao.tipo) : undefined} />
+        <Stat href={link('/financeiro/analise/despesas')} label="Despesas indiretas" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_indiretas) : ''} delta={r && a ? delta(r.despesas_indiretas, a.despesas_indiretas, true, d?.comparacao.tipo) : undefined} />
         <Stat
           emphasis
           label="Resultado antes dos impostos"
           loading={carregando}
           value={r ? brl(r.resultado_antes_impostos) : ''}
-          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
+          delta={r && a ? delta(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
           footer={r && (
             <dl className="space-y-1 text-xs">
               <div className="flex justify-between gap-2"><dt className="text-zinc-400">Margem antes dos impostos</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_antes_impostos)}</dd></div>
@@ -50,21 +66,17 @@ export default function ResultadoAntesImpostosPage() {
           <div className="mt-3">{r ? <DemonstrativoResultado r={r} /> : <CardLoading altura="h-48" />}</div>
         </Card>
         <Card className="xl:col-span-2">
-          <CardHeader title="Para onde vai cada real medido" description="Participação de cada custo e despesa na receita medida do período." />
-          <div className="px-5 pb-5 pt-4">
-            {r && (
-              <StackedShare
-                data={[
-                  { label: 'Mão de obra', valor: r.custo_mao_obra },
-                  { label: 'Materiais', valor: r.custo_materiais },
-                  { label: 'Outros custos diretos', valor: r.custo_outros_diretos },
-                  { label: 'Despesas administrativas', valor: r.despesas_administrativas },
-                  { label: 'Despesas operacionais', valor: r.despesas_operacionais },
-                  ...(r.resultado_antes_impostos > 0 ? [{ label: 'Resultado antes dos impostos', valor: r.resultado_antes_impostos }] : []),
-                ]}
-              />
+          <CardHeader title="Da receita ao resultado" description="Cada barra laranja desconta do saldo anterior. Clique em uma barra para abrir o detalhamento." />
+          <div className="px-3 pb-4 pt-3 sm:px-5" data-testid="cascata">
+            {cascata ? (
+              <>
+                <Cascata degraus={cascata.degraus} onSelecionar={(g) => router.push(link(DESTINO[g.chave].href, DESTINO[g.chave].extra))} />
+                {!cascata.confere && <Nota className="mt-2">Atenção: os saldos não fecham com o resumo. Informe o suporte.</Nota>}
+                <p className="mt-2 text-xs text-zinc-500">Impostos não aparecem porque não são lançados nem estimados. O resultado final abre a rentabilidade por obra.</p>
+              </>
+            ) : (
+              <CardLoading altura="h-72" />
             )}
-            {r && r.resultado_antes_impostos <= 0 && <Nota className="mt-3">Resultado negativo no período: custos e despesas superam a receita medida.</Nota>}
           </div>
         </Card>
       </div>

@@ -561,7 +561,7 @@ function painelDespesas(lista: DespesaDetalhada[], meses: Janela[], comAno: bool
     por_categoria: agruparDespesas(lista, (d) => d.categoria, (d) => ROTULO_CATEGORIA[d.categoria]),
     por_subcategoria: agruparDespesas(lista, (d) => `${d.categoria}|${d.subcategoria}`, (d) => d.subcategoria).map((g) => ({ ...g, categoria: g.chave.split('|')[0] as CategoriaDespesa })),
     por_fornecedor: agruparDespesas(lista, (d) => d.fornecedor, (d) => d.fornecedor),
-    por_obra: agruparDespesas(lista, (d) => d.obra_id ?? 'empresa', (d) => d.obra ?? 'Empresa (sem obra)'),
+    por_obra: agruparDespesas(lista, (d) => d.obra_id ?? 'empresa', (d) => d.obra ?? 'Despesa geral da empresa (sem obra)'),
     mensal: meses.map((m) => ({
       mes: `${m.inicio.slice(0, 7)}-01`,
       rotulo: rotuloMes(m.inicio, comAno),

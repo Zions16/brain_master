@@ -5,17 +5,24 @@ import type { DespesaDetalhada } from '@brain-master/contracts'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Stat } from '@/components/ui/stat'
 import { DataTable } from '@/components/ui/data-table'
-import { GroupedColumns, RankingBars } from '@/components/charts/Charts'
+import { useRouter } from 'next/navigation'
+import { RankingBars } from '@/components/charts/Charts'
+import { ColunasComparadas, ColunasEmpilhadasMes, COR_CATEGORIA_DESPESA, MapaBlocos } from '@/components/charts/financeiro'
+import { SeletorVisao } from '@/components/charts/producao'
+import { blocosDespesas } from '@brain-master/demo'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
 import { CabecalhoDetalhe, FiltrosAnalise, Nota, NotaMesParcial, StatusDespesa, useFiltroAnalise, useParametro } from '@/components/domain/analise-financeira'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, dataCurta } from '@/lib/format'
 
 const CATEGORIA_LABEL = { administrativa: 'Administrativa', operacional: 'Operacional' } as const
+const SERIES_DESPESA = '#2563eb'
 
 export default function DespesasPage() {
-  const { filtro, link } = useFiltroAnalise()
+  const { filtro, link, definir, estado } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
+  const router = useRouter()
+  const vdesp = useParametro('vdesp') === 'tabela' ? 'tabela' : 'mapa'
   const cat = useParametro('cat')
   const sub = useParametro('sub')
   const forn = useParametro('forn')
@@ -23,7 +30,10 @@ export default function DespesasPage() {
   if (error) return <ErroCarregar erro={error} />
   const p = d?.painel_despesas
   const aqui = '/financeiro/analise/despesas'
-  const atuais = { cat, sub, forn, status }
+  const atuais = { cat, sub, forn, status, vdesp: vdesp === 'tabela' ? 'tabela' : '' }
+  const mapa = p ? blocosDespesas(p) : undefined
+  const r = d?.resumo
+  const ant = d?.comparacao.resumo
   // link para esta página com um recorte trocado (vazio remove)
   const recorte = (troca: Partial<typeof atuais>) => link(aqui, { ...atuais, ...troca })
   const lista = d?.despesas.filter(
@@ -52,38 +62,85 @@ export default function DespesasPage() {
       </section>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
-        {isLoading || !d || !p ? (
-          <div className="xl:col-span-2"><CardLoading /></div>
-        ) : (
-          <Card className="xl:col-span-2">
-            <CardHeader title="Evolução mensal" description="Pela competência." />
-            <div className="px-3 pb-4 pt-2 sm:px-5">
-              <GroupedColumns
-                data={p.mensal.map((m, i) => ({ ...m, rotulo: d.mensal[i]?.parcial ? `${m.rotulo}*` : m.rotulo }))}
-                x="rotulo"
-                series={[{ key: 'administrativa', nome: 'Administrativas' }, { key: 'operacional', nome: 'Operacionais', cor: '#0d9488' }]}
-              />
-              <NotaMesParcial mensal={d.mensal} />
-            </div>
-          </Card>
-        )}
+        <Card className="xl:col-span-2">
+          <CardHeader title="Onde estão as despesas" description="Área proporcional ao valor, por categoria e subcategoria. Clique para ver os lançamentos." />
+          <div className="px-5 pt-3">
+            <SeletorVisao rotulo="Forma das despesas" opcoes={[{ value: 'mapa', label: 'Mapa' }, { value: 'tabela', label: 'Tabela' }]} atual={vdesp} href={(v) => recorte({ vdesp: v === 'tabela' ? 'tabela' : '' })} />
+          </div>
+          <div className="px-3 pb-5 pt-3 sm:px-5" data-testid={`despesas-${vdesp}`}>
+            {!p || !mapa ? (
+              <CardLoading altura="h-72" />
+            ) : !mapa.blocos.length ? (
+              <p className="py-10 text-center text-sm text-zinc-500">Nenhuma despesa no período.</p>
+            ) : vdesp === 'mapa' ? (
+              <MapaBlocos blocos={mapa.blocos} onSelecionar={(c, s) => router.push(recorte({ cat: c, sub: s }))} />
+            ) : (
+              <ul className="divide-y divide-zinc-100">
+                {p.por_subcategoria.map((g) => (
+                  <li key={g.chave}>
+                    <Link href={recorte({ cat: g.categoria, sub: g.rotulo })} className="flex items-center justify-between gap-3 py-2.5 text-[13px] hover:text-brand-700">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-zinc-900">{g.rotulo}</span>
+                        <span className="text-xs text-zinc-500">{CATEGORIA_LABEL[g.categoria]} · {g.qtd} lançamentos</span>
+                      </span>
+                      <span className="num shrink-0 font-semibold text-zinc-900">{brl(g.valor)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {mapa && mapa.blocos.length > 0 && (
+              <p className="mt-3 text-xs text-zinc-600" data-testid="total-despesas-visao">
+                Total da visualização: <strong className="num text-zinc-900">{brl(mapa.total)}</strong>
+              </p>
+            )}
+          </div>
+        </Card>
         <Card>
-          <CardHeader title="Por categoria" description="Clique para ver os lançamentos." />
-          <ul className="divide-y divide-zinc-100 px-5 pb-3 pt-2">
-            {p?.por_subcategoria.map((g) => (
-              <li key={g.chave}>
-                <Link href={recorte({ cat: g.categoria, sub: g.rotulo })} className="flex items-center justify-between gap-3 py-2.5 text-[13px] hover:text-brand-700">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-zinc-900">{g.rotulo}</span>
-                    <span className="text-xs text-zinc-500">{CATEGORIA_LABEL[g.categoria]} · {g.qtd} lançamentos</span>
-                  </span>
-                  <span className="num shrink-0 font-semibold text-zinc-900">{brl(g.valor)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <CardHeader title="Comparação entre períodos" description={d && estado.tipo !== 'acumulado' ? `Contra ${d.comparacao.rotulo}. Pela competência; com filtro de obra, a parte atribuída.` : undefined} />
+          <div className="px-3 pb-4 pt-3 sm:px-5">
+            {estado.tipo === 'acumulado' ? (
+              <p className="py-10 text-center text-sm text-zinc-500">O acumulado desde o início não tem período de comparação. Escolha um mês, trimestre ou outro período.</p>
+            ) : r && ant ? (
+              <ColunasComparadas
+                dados={[
+                  { rotulo: 'Administrativas', atual: r.despesas_administrativas, anterior: ant.despesas_administrativas, cat: 'administrativa' },
+                  { rotulo: 'Operacionais', atual: r.despesas_operacionais, anterior: ant.despesas_operacionais, cat: 'operacional' },
+                ]}
+                series={[
+                  { key: 'anterior', nome: 'Comparação', cor: '#a1a1aa' },
+                  { key: 'atual', nome: 'Período', cor: SERIES_DESPESA },
+                ]}
+                onSelecionar={(i) => router.push(recorte({ cat: i === 0 ? 'administrativa' : 'operacional', sub: '' }))}
+              />
+            ) : (
+              <CardLoading altura="h-56" />
+            )}
+          </div>
         </Card>
       </div>
+
+      {isLoading || !d || !p ? (
+        <div className="mt-6"><CardLoading /></div>
+      ) : (
+        <Card className="mt-6">
+          <CardHeader title="Evolução mensal: administrativas × operacionais" description="Pela competência. Clique em um mês para ver só aquele mês." />
+          <div className="px-3 pb-4 pt-2 sm:px-5">
+            <ColunasEmpilhadasMes
+              dados={p.mensal.map((m, i) => ({ ...m, rotulo: d.mensal[i]?.parcial ? `${m.rotulo}*` : m.rotulo }))}
+              series={[
+                { key: 'administrativa', nome: 'Administrativas', cor: COR_CATEGORIA_DESPESA.administrativa },
+                { key: 'operacional', nome: 'Operacionais', cor: COR_CATEGORIA_DESPESA.operacional },
+              ]}
+              onSelecionar={(i) => {
+                const m = p.mensal[i]
+                if (m) definir({ tipo: 'mensal', ano: Number(m.mes.slice(0, 4)), mes: Number(m.mes.slice(5, 7)) })
+              }}
+            />
+            <NotaMesParcial mensal={d.mensal} />
+          </div>
+        </Card>
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
@@ -91,8 +148,8 @@ export default function DespesasPage() {
           <div className="px-5 pb-5 pt-4">{p && <RankingBars data={p.por_fornecedor.map((g) => ({ label: g.rotulo, valor: g.valor, href: recorte({ forn: g.rotulo }) }))} />}</div>
         </Card>
         <Card>
-          <CardHeader title="Por obra" description="Despesas sem obra são da empresa e entram no resultado das obras por rateio." />
-          <div className="px-5 pb-5 pt-4">{p && <RankingBars data={p.por_obra.map((g) => ({ label: g.rotulo, valor: g.valor }))} />}</div>
+          <CardHeader title="Por obra" description="Despesas sem obra são despesas gerais da empresa e entram no resultado das obras por rateio. Clique numa obra para abrir o relatório." />
+          <div className="px-5 pb-5 pt-4">{p && <RankingBars data={p.por_obra.map((g) => ({ label: g.rotulo, valor: g.valor, href: g.chave === 'empresa' ? undefined : link(`/financeiro/analise/obras/${g.chave}`) }))} />}</div>
         </Card>
       </div>
 
@@ -124,7 +181,7 @@ export default function DespesasPage() {
               { key: 'c', header: 'Competência', cell: (x) => <span className="num">{dataCurta(x.competencia)}</span> },
               { key: 'ds', header: 'Descrição', cell: (x) => <div className="min-w-[180px]"><p className="font-medium text-zinc-900">{x.subcategoria}</p><p className="text-xs text-zinc-500">{CATEGORIA_LABEL[x.categoria]}</p></div> },
               { key: 'f', header: 'Fornecedor', cell: (x) => <span className="text-[13px] text-zinc-700">{x.fornecedor}</span> },
-              { key: 'o', header: 'Obra', hideOnMobile: true, cell: (x) => <span className="text-[13px] text-zinc-600">{x.obra ?? 'Empresa'}</span> },
+              { key: 'o', header: 'Obra', hideOnMobile: true, cell: (x) => <span className="text-[13px] text-zinc-600">{x.obra ?? 'Despesa geral da empresa'}</span> },
               { key: 'st', header: 'Status', cell: (x) => <StatusDespesa status={x.status} /> },
               { key: 'v', header: 'Valor', align: 'right', cell: (x) => <span className="num font-semibold">{brl(x.valor)}</span> },
             ]}

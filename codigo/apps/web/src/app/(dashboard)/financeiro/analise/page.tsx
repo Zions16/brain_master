@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Stat } from '@/components/ui/stat'
 import { GroupedColumns, RankingBars, StackedShare } from '@/components/charts/Charts'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
-import { AvisoRateio, deltaStat, FiltrosAnalise, Nota, pctOuTraco, useFiltroAnalise, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
+import { AvisoRateio, FiltrosAnalise, Nota, pctOuTraco, useFiltroAnalise, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
 import { DemonstrativoResultado, TabelaComparacao } from '@/components/domain/analise-financeira-blocos'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, brlCompact } from '@/lib/format'
@@ -20,7 +20,7 @@ const COMPARACAO_GRAFICO = [
 ] as const
 
 export default function AnaliseVisaoGeralPage() {
-  const { filtro, link } = useFiltroAnalise()
+  const { filtro, link, delta } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return <ErroCarregar erro={error} />
   const r = d?.resumo
@@ -41,9 +41,9 @@ export default function AnaliseVisaoGeralPage() {
           value={r ? (r.receita_contratada === null ? 'Não se aplica' : brlCompact(r.receita_contratada)) : ''}
           hint={r?.receita_contratada === null ? 'contrato não se divide por funcionário' : 'soma dos contratos; não é receita do período'}
         />
-        <Stat href={link('/financeiro/analise/receita')} label="Receita medida" icon={Ruler} loading={carregando} value={r ? brl(r.receita_medida) : ''} delta={r && a ? deltaStat(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined} hint="medições vigentes aprovadas" />
-        <Stat href={link('/financeiro/analise/receita')} label="Receita faturada" icon={Receipt} loading={carregando} value={r ? brl(r.receita_faturada) : ''} delta={r && a ? deltaStat(r.receita_faturada, a.receita_faturada, false, d?.comparacao.tipo) : undefined} hint="faturas emitidas no período" />
-        <Stat href={link('/financeiro/analise/receita')} label="Receita recebida" icon={Landmark} loading={carregando} value={r ? brl(r.receita_recebida) : ''} delta={r && a ? deltaStat(r.receita_recebida, a.receita_recebida, false, d?.comparacao.tipo) : undefined} hint="dinheiro que entrou no período" />
+        <Stat href={link('/financeiro/analise/receita')} label="Receita medida" icon={Ruler} loading={carregando} value={r ? brl(r.receita_medida) : ''} delta={r && a ? delta(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined} hint="medições vigentes aprovadas" />
+        <Stat href={link('/financeiro/analise/receita')} label="Receita faturada" icon={Receipt} loading={carregando} value={r ? brl(r.receita_faturada) : ''} delta={r && a ? delta(r.receita_faturada, a.receita_faturada, false, d?.comparacao.tipo) : undefined} hint="faturas emitidas no período" />
+        <Stat href={link('/financeiro/analise/receita')} label="Receita recebida" icon={Landmark} loading={carregando} value={r ? brl(r.receita_recebida) : ''} delta={r && a ? delta(r.receita_recebida, a.receita_recebida, false, d?.comparacao.tipo) : undefined} hint="dinheiro que entrou no período" />
       </section>
 
       <h2 className="mb-3 mt-6 text-sm font-semibold text-zinc-900">Custos e resultado</h2>
@@ -53,7 +53,7 @@ export default function AnaliseVisaoGeralPage() {
           icon={HandCoins}
           loading={carregando}
           value={r ? brl(r.custos_diretos) : ''}
-          delta={r && a ? deltaStat(r.custos_diretos, a.custos_diretos, true, d?.comparacao.tipo) : undefined}
+          delta={r && a ? delta(r.custos_diretos, a.custos_diretos, true, d?.comparacao.tipo) : undefined}
           footer={r && (
             <dl className="space-y-1 text-xs">
               <div className="flex justify-between"><dt className="text-zinc-500">Mão de obra</dt><dd className="num font-medium text-zinc-800">{brl(r.custo_mao_obra)}</dd></div>
@@ -62,14 +62,14 @@ export default function AnaliseVisaoGeralPage() {
             </dl>
           )}
         />
-        <Stat href={link('/financeiro/analise/lucro-bruto')} label="Lucro bruto" icon={TrendingUp} loading={carregando} value={r ? brl(r.lucro_bruto) : ''} delta={r && a ? deltaStat(r.lucro_bruto, a.lucro_bruto, false, d?.comparacao.tipo) : undefined} hint={r ? `margem bruta ${pctOuTraco(r.margem_bruta)}` : undefined} />
-        <Stat href={link('/financeiro/analise/despesas')} label="Despesas indiretas" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_indiretas) : ''} delta={r && a ? deltaStat(r.despesas_indiretas, a.despesas_indiretas, true, d?.comparacao.tipo) : undefined} hint="custos indiretos da empresa" />
+        <Stat href={link('/financeiro/analise/lucro-bruto')} label="Lucro bruto" icon={TrendingUp} loading={carregando} value={r ? brl(r.lucro_bruto) : ''} delta={r && a ? delta(r.lucro_bruto, a.lucro_bruto, false, d?.comparacao.tipo) : undefined} hint={r ? `margem bruta ${pctOuTraco(r.margem_bruta)}` : undefined} />
+        <Stat href={link('/financeiro/analise/despesas')} label="Despesas indiretas" icon={Receipt} loading={carregando} value={r ? brl(r.despesas_indiretas) : ''} delta={r && a ? delta(r.despesas_indiretas, a.despesas_indiretas, true, d?.comparacao.tipo) : undefined} hint="custos indiretos da empresa" />
         <Stat
           emphasis
           href={link('/financeiro/analise/resultado')} label="Resultado antes dos impostos"
           loading={carregando}
           value={r ? brl(r.resultado_antes_impostos) : ''}
-          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
+          delta={r && a ? delta(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
           footer={r && (
             <dl className="space-y-1 text-xs">
               <div className="flex justify-between"><dt className="text-zinc-400">Margem antes dos impostos</dt><dd className="num font-semibold text-white">{pctOuTraco(r.margem_antes_impostos)}</dd></div>

@@ -8,16 +8,23 @@ import { DataTable } from '@/components/ui/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/misc'
 import { ObraStatus } from '@/components/domain/status'
-import { GroupedColumns, StackedShare } from '@/components/charts/Charts'
+import { useRouter } from 'next/navigation'
+import { GroupedColumns, SERIES } from '@/components/charts/Charts'
+import { Rosca } from '@/components/charts/producao'
+import { composicaoCustos, type CategoriaCusto } from '@brain-master/demo'
 import { CardLoading, ErroCarregar } from '@/components/domain/shared'
 import { AvisoRateio, FiltrosAnalise, pctOuTraco, useFiltroAnalise, NotaMesParcial, rotularMeses } from '@/components/domain/analise-financeira'
 import { DemonstrativoResultado } from '@/components/domain/analise-financeira-blocos'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl, dataCurta } from '@/lib/format'
 
+const COR_CUSTO: Record<CategoriaCusto, string> = { 'mao-de-obra': SERIES[0]!, materiais: SERIES[1]!, outros: SERIES[2]! }
+
 export default function ObraRentabilidadePage({ params }: { params: { id: string } }) {
   const { filtro, link } = useFiltroAnalise()
+  const router = useRouter()
   const { data: d, isLoading, error } = useAnaliseFinanceira({ ...filtro, obra_id: params.id })
+  const custoDa = (c: CategoriaCusto) => link(`/financeiro/analise/custos/${c}`, { obra: params.id })
   if (error) return <ErroCarregar erro={error} />
   const o = d?.obras.find((x) => x.obra_id === params.id) ?? d?.obras[0]
   const r = d?.resumo
@@ -69,11 +76,19 @@ export default function ObraRentabilidadePage({ params }: { params: { id: string
           </Card>
         )}
         <Card>
-          <CardHeader title="Composição financeira" description="Despesas indiretas rateadas pela receita." />
+          <CardHeader title="Composição financeira" description="Custos diretos da obra; clique numa parte para ver os lançamentos. Despesas da empresa entram rateadas no demonstrativo." />
           {r && (
             <>
-              <div className="px-5 pb-2 pt-4">
-                <StackedShare data={[{ label: 'Mão de obra', valor: r.custo_mao_obra }, { label: 'Materiais', valor: r.custo_materiais }, { label: 'Outros diretos', valor: r.custo_outros_diretos }, { label: 'Despesas rateadas', valor: r.despesas_indiretas }]} />
+              <div className="px-5 pb-2 pt-4" data-testid="rosca-custos-obra">
+                {r.custos_diretos > 0 ? (
+                  <Rosca
+                    centro={{ rotulo: 'Custos diretos', valor: brl(r.custos_diretos) }}
+                    fatias={composicaoCustos(r).partes.filter((x) => x.valor > 0).map((x) => ({ chave: x.chave, rotulo: x.rotulo, valor: x.valor, cor: COR_CUSTO[x.chave], href: custoDa(x.chave) }))}
+                    onSelecionar={(f) => router.push(custoDa(f.chave as CategoriaCusto))}
+                  />
+                ) : (
+                  <p className="py-6 text-center text-sm text-zinc-500">Nenhum custo direto no período.</p>
+                )}
               </div>
               <div className="mt-2 border-t border-zinc-100"><DemonstrativoResultado r={r} /></div>
             </>

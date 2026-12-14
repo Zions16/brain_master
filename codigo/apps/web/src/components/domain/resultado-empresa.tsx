@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Stat } from '@/components/ui/stat'
 import { MultiLineChart } from '@/components/charts/Charts'
 import { CardLoading } from '@/components/domain/shared'
-import { AnaliseFiltroProvider, deltaStat, FiltrosAnalise, pctOuTraco, SeloDemo, NotaMesParcial, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
+import { AnaliseFiltroProvider, FiltrosAnalise, pctOuTraco, SeloDemo, NotaMesParcial, rotularMeses, useFiltroAnalise } from '@/components/domain/analise-financeira'
 import { useAnaliseFinanceira } from '@/data/hooks'
 import { brl } from '@/lib/format'
 
@@ -24,7 +24,7 @@ export function ResultadoEmpresa() {
 }
 
 function Resultado() {
-  const { filtro, link } = useFiltroAnalise()
+  const { filtro, link, delta } = useFiltroAnalise()
   const { data: d, isLoading, error } = useAnaliseFinanceira(filtro)
   if (error) return null
   const r = d?.resumo
@@ -51,7 +51,7 @@ function Resultado() {
           label="Resultado antes dos impostos"
           loading={carregando}
           value={r ? brl(r.resultado_antes_impostos) : ''}
-          delta={r && a ? deltaStat(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
+          delta={r && a ? delta(r.resultado_antes_impostos, a.resultado_antes_impostos, false, d?.comparacao.tipo) : undefined}
           footer={
             r && (
               <dl className="space-y-1 text-xs">
@@ -73,7 +73,7 @@ function Resultado() {
           icon={Ruler}
           loading={carregando}
           value={r ? brl(r.receita_medida) : ''}
-          delta={r && a ? deltaStat(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined}
+          delta={r && a ? delta(r.receita_medida, a.receita_medida, false, d?.comparacao.tipo) : undefined}
           hint={r ? `recebido no período: ${brl(r.receita_recebida)}` : undefined}
         />
         <Stat
@@ -82,7 +82,7 @@ function Resultado() {
           icon={HandCoins}
           loading={carregando}
           value={r ? brl(somaReais(r.custos_diretos, r.despesas_indiretas)) : ''}
-          delta={r && a ? deltaStat(somaReais(r.custos_diretos, r.despesas_indiretas), somaReais(a.custos_diretos, a.despesas_indiretas), true, d?.comparacao.tipo) : undefined}
+          delta={r && a ? delta(somaReais(r.custos_diretos, r.despesas_indiretas), somaReais(a.custos_diretos, a.despesas_indiretas), true, d?.comparacao.tipo) : undefined}
           footer={
             r && (
               <dl className="space-y-1 text-xs">
