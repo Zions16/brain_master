@@ -188,4 +188,10 @@ export interface RentabilidadeProducao {
   registros: RegistroProducao[]
   /** só com funcionario_id: pagamentos não cancelados, mais recentes primeiro */
   pagamentos: PagamentoProducao[]
+  /** listas para os filtros (da empresa, sem depender do recorte) */
+  opcoes: {
+    obras: Array<{ id: string; nome: string }>
+    funcionarios: Array<{ id: string; nome: string; funcao: string }>
+    funcoes: string[]
+  }
 }

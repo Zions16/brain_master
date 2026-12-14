@@ -364,5 +364,13 @@ export function calcularRentabilidadeProducao(bruta: EntradaProducao, pedido: Fi
     funcionarios,
     registros,
     pagamentos,
+    opcoes: {
+      obras: e.obras.map((o) => ({ id: o.id, nome: o.nome })),
+      funcionarios: e.funcionarios
+        .filter((f) => e.medicoes.some((m) => m.funcionario_id === f.id))
+        .map((f) => ({ id: f.id, nome: f.nome, funcao: f.funcao }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+      funcoes: Array.from(new Set(e.funcionarios.map((f) => f.funcao))).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    },
   }
 }
