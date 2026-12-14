@@ -30,6 +30,8 @@ export interface ContextoAnalise {
   link: (href: string, extra?: Record<string, string | undefined>) => string
   rotulo: string
   emAndamento: boolean
+  /** variação vs. comparação; undefined no acumulado (não há período de comparação) */
+  delta: typeof deltaStat
 }
 
 export function useFiltroAnalise(): ContextoAnalise {
@@ -52,7 +54,8 @@ export function useFiltroAnalise(): ContextoAnalise {
     [estado, params, pathname, router],
   )
   const link = React.useCallback((href: string, extra?: Record<string, string | undefined>) => linkComFiltro(qs, href, extra), [qs])
-  return { estado, definir, filtro, filtroProducao, qs, link, rotulo: rotuloDoTipo(estado), emAndamento: intervaloDoPeriodo(estado, hoje).em_andamento }
+  const delta = React.useCallback<typeof deltaStat>((...args) => (estado.tipo === 'acumulado' ? undefined : deltaStat(...args)), [estado.tipo])
+  return { estado, definir, filtro, filtroProducao, qs, link, rotulo: rotuloDoTipo(estado), emAndamento: intervaloDoPeriodo(estado, hoje).em_andamento, delta }
 }
 
 /** Junta o filtro atual ao href; parâmetros do href e extras prevalecem; extra vazio remove. */

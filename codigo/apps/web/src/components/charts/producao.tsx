@@ -224,8 +224,8 @@ export function Rosca({ fatias, formato = brl, centro, onSelecionar }: { fatias:
     return <Caixa titulo={f.rotulo} linhas={[['Valor', formato(f.valor)], ['Participação', pctFmt(total > 0 ? (f.valor / total) * 100 : null)]]} />
   }
   return (
-    <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-[200px_1fr]">
-      <div className="relative mx-auto h-[200px] w-[200px]">
+    <div className="flex flex-wrap items-center justify-center gap-4">
+      <div className="relative h-[200px] w-[200px] shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Tooltip content={<TooltipRosca />} />
@@ -252,7 +252,7 @@ export function Rosca({ fatias, formato = brl, centro, onSelecionar }: { fatias:
           </div>
         )}
       </div>
-      <ul className="space-y-1.5">
+      <ul className="min-w-[240px] flex-1 space-y-1.5">
         {fatias.map((f, i) => (
           <li key={f.chave} className="flex items-center justify-between gap-3 text-[13px]">
             <span className="flex min-w-0 items-center gap-2 text-zinc-700">
@@ -276,9 +276,9 @@ function TooltipEmpilhado({ active, payload, label }: TooltipProps<Record<string
 
 // ── Barras empilhadas horizontais (produção por categoria de serviço) ───────
 
-export function BarrasEmpilhadas({ linhas, categorias, onSelecionar }: { linhas: Array<{ chave: string; rotulo: string; valores: Record<string, number> }>; categorias: string[]; onSelecionar?: (chave: string) => void }) {
+export function BarrasEmpilhadas({ linhas, categorias, onSelecionar, cores }: { linhas: Array<{ chave: string; rotulo: string; valores: Record<string, number> }>; categorias: string[]; onSelecionar?: (chave: string) => void; cores?: Record<string, string> }) {
   const dados = linhas.map((l) => ({ rotulo: l.rotulo, chave: l.chave, ...l.valores }))
-  const cor = (k: string, i: number) => (k === 'Outras' ? OUTROS : SERIES[i % SERIES.length]!)
+  const cor = (k: string, i: number) => cores?.[k] ?? (k === 'Outras' ? OUTROS : SERIES[i % SERIES.length]!)
   const altura = Math.max(160, linhas.length * 30 + 56)
   return (
     <div style={{ height: altura }} className="w-full">
