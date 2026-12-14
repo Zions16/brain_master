@@ -71,6 +71,7 @@ export const centavos = (v: number): number => Math.round(v * 100)
 const reais = (c: number): number => c / 100
 const micro = (q: number): number => Math.round(q * 1_000_000)
 const margem = (lucro: number, receita: number): number | null => (receita === 0 ? null : Math.round((lucro / receita) * 1000) / 10)
+export { margem as margemPercentual }
 const rateio = (c: number, parte: number, todo: number): number => (todo === 0 ? 0 : Math.round((c * parte) / todo))
 
 /** Divide `total` centavos pelos pesos sem perder nem criar centavo (maiores restos). */
@@ -101,6 +102,26 @@ export function menosUmAno(iso: string): string {
 export function statusDespesa(d: Pick<DespesaEntrada, 'vencimento' | 'data_pagamento'>, hoje: string): DespesaDetalhada['status'] {
   if (d.data_pagamento && d.data_pagamento <= hoje) return 'paga'
   return d.vencimento < hoje ? 'atrasada' : 'a_pagar'
+}
+
+/** Período válido: datas AAAA-MM-DD, início antes do fim, no máximo dois anos. */
+export function validarJanela(j: { inicio: string; fim: string }): void {
+  if (!ISO.test(j.inicio) || !ISO.test(j.fim)) throw new FiltroInvalidoError('Período inválido: use datas AAAA-MM-DD.')
+  if (j.inicio > j.fim) throw new FiltroInvalidoError('O início do período deve ser anterior ao fim.')
+  if (diffDays(j.fim, j.inicio) > 731) throw new FiltroInvalidoError('O período máximo é de dois anos.')
+}
+
+/** Acumulado (RN-068): data da primeira medição vigente do recorte até o fim, ou null se não houver. */
+export function primeiraProducao(medicoes: Medicao[], r: { fim: string; obra_id?: string; funcionario_id?: string }, funcionarios?: Set<string>): string | null {
+  let menor: string | null = null
+  for (const m of medicoes) {
+    if (!medicaoVigente(m) || m.data > r.fim) continue
+    if (r.obra_id && m.obra_id !== r.obra_id) continue
+    if (r.funcionario_id && m.funcionario_id !== r.funcionario_id) continue
+    if (funcionarios && !funcionarios.has(m.funcionario_id)) continue
+    if (menor === null || m.data < menor) menor = m.data
+  }
+  return menor
 }
 
 /** RN-067 — só registros da empresa do filtro; o resto é descartado antes das somas. */
@@ -309,11 +330,10 @@ function rotuloMes(iso: string, comAno: boolean): string {
   return comAno ? `${MESES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}` : MESES[d.getMonth()]
 }
 
-export function calcularAnaliseFinanceira(bruta: EntradaAnalise, filtro: FiltroAnaliseFinanceira): AnaliseFinanceira {
+export function calcularAnaliseFinanceira(bruta: EntradaAnalise, pedido: FiltroAnaliseFinanceira): AnaliseFinanceira {
   const e: EntradaAnalise = soDaEmpresa({ ...bruta, custos: unicosPorId(bruta.custos), despesas: unicosPorId(bruta.despesas), faturas: unicosPorId(bruta.faturas) })
-  if (!ISO.test(filtro.inicio) || !ISO.test(filtro.fim)) throw new FiltroInvalidoError('Período inválido: use datas AAAA-MM-DD.')
-  if (filtro.inicio > filtro.fim) throw new FiltroInvalidoError('O início do período deve ser anterior ao fim.')
-  if (diffDays(filtro.fim, filtro.inicio) > 731) throw new FiltroInvalidoError('O período máximo é de dois anos.')
+  const filtro: FiltroAnaliseFinanceira = pedido.desde_inicio ? { ...pedido, inicio: primeiraProducao(e.medicoes, pedido) ?? pedido.fim } : pedido
+  validarJanela(filtro)
   const obras = filtro.obra_id ? e.obras.filter((o) => o.id === filtro.obra_id) : e.obras
   if (filtro.obra_id && obras.length === 0) throw new FiltroInvalidoError('Obra não encontrada.')
   if (filtro.funcionario_id && !e.funcionarios.some((f) => f.id === filtro.funcionario_id)) throw new FiltroInvalidoError('Funcionário não encontrado.')
@@ -540,7 +560,7 @@ function painelDespesas(lista: DespesaDetalhada[], meses: Janela[], comAno: bool
 }
 
 /** Situação do pagamento de uma medição: pelo pagamento (não cancelado) do mesmo funcionário e obra que cobre a data. */
-function situacaoMedicao(m: Medicao, pags: Pagamento[]): 'pago' | 'pendente' | 'em_aberto' {
+export function situacaoMedicao(m: Medicao, pags: Pagamento[]): 'pago' | 'pendente' | 'em_aberto' {
   const p = pags.find((x) => x.funcionario_id === m.funcionario_id && x.obra_id === m.obra_id && entre(m.data, x.periodo_inicio, x.periodo_fim))
   return !p ? 'em_aberto' : p.status === 'realizado' ? 'pago' : 'pendente'
 }

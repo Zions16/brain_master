@@ -29,6 +29,8 @@ export interface FiltroAnaliseFinanceira {
   funcionario_id?: string
   /** período de comparação; padrão: o anterior de mesmo tamanho */
   comparar?: TipoComparacao
+  /** acumulado: o início passa a ser o primeiro lançamento do recorte (RN-068) */
+  desde_inicio?: boolean
 }
 
 export type TipoComparacao = 'anterior' | 'ano_anterior'

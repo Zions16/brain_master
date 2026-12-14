@@ -26,3 +26,23 @@ describe('análise financeira: quem pode ver (RN-033)', () => {
     await expect(demoRepository.getAnaliseFinanceira(FILTRO)).rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('rentabilidade da produção: quem pode ver', () => {
+  it.each(['GESTOR', 'FINANCEIRO'] as Perfil[])('%s vê a produção por funcionário', async (perfil) => {
+    comPerfil(perfil)
+    const r = await demoRepository.getRentabilidadeProducao(FILTRO)
+    expect(r.origem).toBe('demonstracao')
+    expect(r.componentes_custo.encargos).toBeNull()
+  })
+
+  it.each(['ENGENHEIRO', 'FUNCIONARIO', 'COMPRAS'] as Perfil[])('%s não vê custo nem contribuição de ninguém', async (perfil) => {
+    comPerfil(perfil)
+    await expect(demoRepository.getRentabilidadeProducao(FILTRO)).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('filtro inválido vira erro 400, não números errados', async () => {
+    comPerfil('GESTOR')
+    await expect(demoRepository.getRentabilidadeProducao({ inicio: '2026-12-10', fim: '2026-12-01' })).rejects.toMatchObject({ status: 400 })
+    await expect(demoRepository.getRentabilidadeProducao({ ...FILTRO, funcionario_id: 'nao-existe' })).rejects.toMatchObject({ status: 400 })
+  })
+})

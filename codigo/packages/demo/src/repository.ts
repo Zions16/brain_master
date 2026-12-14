@@ -9,6 +9,7 @@ import { addDays, diffDays, entre, hojeISO, inicioDaSemana, parseISODate, toISOD
 import { carregarDB, restaurarDB, salvarDB } from './db'
 import { calcularAnaliseFinanceira, FiltroInvalidoError } from './analise-financeira'
 import { gerarFinanceiroFicticio } from './financeiro-ficticio'
+import { calcularRentabilidadeProducao } from './rentabilidade-producao'
 import {
   calcularValor,
   entraNoPagamento,
@@ -36,7 +37,7 @@ import type {
   UnidadeMedida,
   UsuarioSistema,
 } from './types'
-import type { FiltroAnaliseFinanceira, MedicaoView, ObraResumo, RepositorioApp } from '@brain-master/contracts'
+import type { FiltroAnaliseFinanceira, FiltroRentabilidadeProducao, MedicaoView, ObraResumo, RepositorioApp } from '@brain-master/contracts'
 
 export type { MedicaoView, ObraResumo }
 
@@ -910,6 +911,32 @@ export const demoRepository = {
           medicoes: db.medicoes,
           pagamentos: db.pagamentos,
           ...gerarFinanceiroFicticio(db, hojeISO()),
+        },
+        filtro,
+      )
+    } catch (e) {
+      if (e instanceof FiltroInvalidoError) throw new DemoError(400, e.message)
+      throw e
+    }
+  },
+
+  /** RN-069 a RN-071 — rentabilidade da produção por funcionário. Dados FICTÍCIOS da demonstração. */
+  async getRentabilidadeProducao(filtro: FiltroRentabilidadeProducao) {
+    await leitura()
+    exigir('GESTOR', 'FINANCEIRO')
+    const db = carregarDB()
+    try {
+      return calcularRentabilidadeProducao(
+        {
+          origem: 'demonstracao',
+          empresa: { id: db.empresa.id, nome: db.empresa.nome },
+          obras: db.obras,
+          funcionarios: db.funcionarios,
+          servicos: db.servicos,
+          medicoes: db.medicoes,
+          pagamentos: db.pagamentos,
+          usuarios: db.usuarios.map((u) => ({ id: u.id, nome: u.nome })),
+          hoje: hojeISO(),
         },
         filtro,
       )
