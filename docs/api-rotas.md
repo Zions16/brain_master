@@ -111,6 +111,15 @@ Resposta (2026-12-14): `resumo` traz `resultado_antes_impostos`, `margem_antes_i
 `painel_despesas` (por categoria, subcategoria, fornecedor, obra, mês e situação) e `mao_obra`
 (produção por funcionário, obra e serviço com pago / pendente / em aberto).
 
+### Rentabilidade da produção (proposta, 2026-12-14)
+
+| Método | Rota | Descrição | Perfis |
+|---|---|---|---|
+| GET | `/financeiro/producao?inicio&fim&desde_inicio&obra_id&funcionario_id&funcao&granularidade&comparar` | Produção, custo incorrido, contribuição, situação do custo e pagamentos por funcionário (`RentabilidadeProducao`, `packages/contracts/src/producao.ts`) | GESTOR, FINANCEIRO |
+
+Para a rota real faltam: vínculo da medição com o item de contrato e, se a empresa quiser, os
+custos de encargos, benefícios e horas extras por pessoa. Regra: RN-069 a RN-071.
+
 ---
 
 ## IMPORTAÇÕES (Central de Importação, 2026-12-10)

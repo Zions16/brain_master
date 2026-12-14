@@ -95,6 +95,9 @@ custos e faturas) são rateadas pela participação na receita medida. A respost
 ### RN-064 — Contribuição por funcionário não é lucro individual
 Contribuição bruta estimada = receita atribuída à produção - mão de obra - custos diretos da obra
 rateados. Despesas da empresa não são divididas por pessoa.
+**Revisada em 2026-12-14 (decisão D2):** a rentabilidade por funcionário passa a seguir a RN-069,
+sem rateio de materiais. Materiais continuam na análise da obra e da empresa. A aba antiga usa a
+regra anterior até ser substituída na Entrega B.
 
 ### RN-065 — Despesa por competência, sem dupla contagem (2026-12-14)
 A despesa entra no resultado pela data de competência. O pagamento muda só o status (paga,
@@ -114,6 +117,34 @@ empresa da sessão; um registro de outra empresa é descartado antes de qualquer
 Mensal, trimestral, semestral, anual ou personalizado; comparação com o período anterior de mesmo
 tamanho ou com o mesmo período do ano anterior (29/02 vira 28/02). O filtro fica na URL e acompanha
 abas, cartões e detalhamentos. Padrão: trimestre atual até hoje. Valor inválido volta ao padrão.
+
+## Rentabilidade da produção por funcionário (2026-12-14)
+Implementado em `packages/demo/src/rentabilidade-producao.ts` (função pura) e exposto por
+`getRentabilidadeProducao` (GESTOR e FINANCEIRO).
+
+### RN-069 — Produção atribuída e contribuição
+- **Produção atribuída:** valor de cobrança das medições vigentes que a pessoa executou, na data de
+  execução. Não é uma fatia do contrato distribuída de antemão.
+- **Contribuição** = produção - custo incorrido. **Margem** = contribuição / produção (só com
+  produção positiva). **Retorno sobre custo** = produção / custo (só com custo positivo).
+- Estornos entram com sinal; produção negativa deixa a margem indefinida. Não é lucro líquido.
+
+### RN-070 — Custo incorrido × pagamento realizado (decisão D1)
+- **Custo incorrido:** mão de obra devida pela produção (`valor_calculado`), reconhecida na data de
+  execução, seja qual for a data do pagamento. Situação: pago / pendente / em aberto, pelo
+  pagamento que cobre a data.
+- **Pagamento realizado:** indicador separado, pela data do pagamento (caixa). Nunca soma ao custo.
+- Encargos, benefícios, horas extras e outros custos não existem na base: aparecem como
+  "Não informado". Nada é estimado.
+
+### RN-071 — Equipes, funções e tempo
+- Cada medição é de uma pessoa com a quantidade dela: num serviço em equipe, a soma por pessoa
+  fecha com o total do serviço. Unidades diferentes não se somam.
+- Comparação entre pessoas é feita dentro da mesma função (filtro `funcao`).
+- Períodos diário, semanal (segunda a domingo), mensal a anual, personalizado e **acumulado desde a
+  primeira produção do recorte**. Série por dia (até 14 dias), semana (até 186) ou mês.
+- Na demonstração as margens ficam entre 44% e 51% porque a relação entre preço de cobrança e de
+  pagamento é fixa por serviço (decisão D3: dados preservados, sem variação artificial).
 
 ### Precisão
 Valores somados em centavos inteiros; quantidades em milionésimos (6 casas). Os preços unitários
