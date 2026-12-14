@@ -351,8 +351,14 @@ export function calcularAnaliseFinanceira(bruta: EntradaAnalise, pedido: FiltroA
 
   const meses = mesesDa(janela)
   const comAno = parseISODate(filtro.inicio).getFullYear() !== parseISODate(filtro.fim).getFullYear()
+  const mensal_obras: AnaliseFinanceira['mensal_obras'] = []
   const mensal: MesFinanceiro[] = meses.map((m) => {
-    const r = calcularJanela(e, pags, escopo, m).resumo
+    const calc = calcularJanela(e, pags, escopo, m)
+    const r = calc.resumo
+    for (const x of calc.porObra) {
+      const diretos = x.mao + x.materiais + x.outros
+      mensal_obras.push({ mes: `${m.inicio.slice(0, 7)}-01`, obra_id: x.obra.id, receita_medida: reais(x.medido), custos_diretos: reais(diretos), lucro_bruto: reais(x.medido - diretos) })
+    }
     const a = parseISODate(m.inicio)
     const diasNoMes = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate()
     const diasConsiderados = diffDays(m.fim, m.inicio) + 1
@@ -361,7 +367,12 @@ export function calcularAnaliseFinanceira(bruta: EntradaAnalise, pedido: FiltroA
       rotulo: rotuloMes(m.inicio, comAno),
       receita_medida: r.receita_medida,
       custos_diretos: r.custos_diretos,
+      custo_mao_obra: r.custo_mao_obra,
+      custo_materiais: r.custo_materiais,
+      custo_outros_diretos: r.custo_outros_diretos,
       despesas_indiretas: r.despesas_indiretas,
+      despesas_administrativas: r.despesas_administrativas,
+      despesas_operacionais: r.despesas_operacionais,
       lucro_bruto: r.lucro_bruto,
       resultado_antes_impostos: r.resultado_antes_impostos,
       pago: r.pagamentos_realizados,
@@ -494,6 +505,7 @@ export function calcularAnaliseFinanceira(bruta: EntradaAnalise, pedido: FiltroA
     resumo: atual.resumo,
     comparacao: { tipo: comparar, inicio: antIni, fim: antFim, rotulo: rotuloPeriodo(antIni, antFim), resumo: anterior.resumo },
     mensal,
+    mensal_obras,
     obras: obrasLinhas,
     funcionarios,
     pagamentos: {

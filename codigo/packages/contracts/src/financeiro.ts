@@ -67,7 +67,14 @@ export type MesFinanceiro = {
   rotulo: string
   receita_medida: number
   custos_diretos: number
+  /** partes dos custos diretos (somam custos_diretos) */
+  custo_mao_obra: number
+  custo_materiais: number
+  custo_outros_diretos: number
   despesas_indiretas: number
+  /** partes das despesas indiretas (somam despesas_indiretas) */
+  despesas_administrativas: number
+  despesas_operacionais: number
   lucro_bruto: number
   resultado_antes_impostos: number
   pago: number
@@ -178,6 +185,8 @@ export interface AnaliseFinanceira {
   resumo: ResumoFinanceiro
   comparacao: { tipo: TipoComparacao; inicio: string; fim: string; rotulo: string; resumo: ResumoFinanceiro }
   mensal: MesFinanceiro[]
+  /** os mesmos meses, por obra (com filtro por funcionário, só a parte dele). Soma por mês = mensal. */
+  mensal_obras: Array<{ mes: string; obra_id: string; receita_medida: number; custos_diretos: number; lucro_bruto: number }>
   obras: RentabilidadeObra[]
   funcionarios: RentabilidadeFuncionario[]
   pagamentos: PainelPagamentosAnalise
