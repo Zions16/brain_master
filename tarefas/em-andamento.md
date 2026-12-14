@@ -4,9 +4,24 @@
 O web continua como produto comercial principal. O mobile foi retomado em 2026-11-30 para a demo
 (ADR-006). Ver `decisoes/estrategia-web-first.md`.
 
-**Atualizado em:** 2026-12-10
+**Atualizado em:** 2026-12-14
 
 ---
+
+## Módulo financeiro gerencial (2026-12-14)
+### Entrega 1 [✅ LOCAL; commits sem push]
+- [x] Resultado antes dos impostos (RN-066) · despesas adm/operacionais detalhadas (RN-065)
+- [x] Isolamento por empresa (RN-067) · filtro de período e comparação na URL (RN-068)
+- [x] Drill-down: resultado, lucro bruto, receita, custos, mão de obra, materiais/outros, despesas, pagamentos
+- [x] Testes: demo 35 · E2E 7 · turbo 22/22 · build
+- [ ] **Usuária:** revisar o diff e autorizar o push
+- [ ] **Usuária:** acesso à Preview (Share link ou desligar a Deployment Protection)
+### Entrega 2 [decisões pendentes]
+- [ ] Fluxo de caixa (competência x caixa)
+- [ ] Orçamento previsto x realizado por obra (não existe dado de orçamento: precisa de premissa fictícia)
+- [ ] Cenários de demonstração (obra com prejuízo, atrasos): alteram números históricos, exigem aprovação
+- [ ] Registrar despesa (formulário → confirmação → histórico) no modo demo
+- [ ] Painel comparativo de funcionários (critério por função) · Fase 7: auditoria do roadmap
 
 ## Finalização do produto (Entrega 2)
 Plano: `PLANO_FINALIZACAO_BRAIN_MASTER.md`. Sprint 1: `docs/SPRINT1_API.md`.

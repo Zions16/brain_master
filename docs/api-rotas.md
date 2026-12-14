@@ -99,10 +99,17 @@ Contrato pronto em `packages/contracts/src/financeiro.ts`; hoje só o modo demo 
 
 | Método | Rota | Descrição | Perfis |
 |---|---|---|---|
-| GET | `/financeiro/analise?inicio&fim&obra_id&funcionario_id` | Resumo, mensal, obras, funcionários e pagamentos (`AnaliseFinanceira`) | GESTOR, FINANCEIRO |
+| GET | `/financeiro/analise?inicio&fim&obra_id&funcionario_id&comparar=anterior\|ano_anterior` | Resumo, mensal, obras, funcionários e pagamentos (`AnaliseFinanceira`) | GESTOR, FINANCEIRO |
 
 Para a rota real faltam no banco: faturas ao cliente e recebimentos, custos de materiais e outros
-custos diretos por obra, despesas operacionais. A regra de cálculo (RN-060 a RN-064) já está pronta e testada.
+custos diretos por obra, despesas indiretas (com categoria, subcategoria, fornecedor, vencimento, pagamento, responsável e
+comprovante) e lançamento de impostos. A regra de cálculo (RN-060 a RN-068) já está pronta e testada.
+
+Resposta (2026-12-14): `resumo` traz `resultado_antes_impostos`, `margem_antes_impostos`,
+`despesas_indiretas` = `despesas_administrativas` + `despesas_operacionais` e `impostos: null`;
+`comparacao` {tipo, inicio, fim, rotulo, resumo}; `despesas` (lançamentos detalhados),
+`painel_despesas` (por categoria, subcategoria, fornecedor, obra, mês e situação) e `mao_obra`
+(produção por funcionário, obra e serviço com pago / pendente / em aberto).
 
 ---
 

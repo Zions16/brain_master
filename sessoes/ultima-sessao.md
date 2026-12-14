@@ -3,6 +3,24 @@
 ## Data
 2026-11-28 (interface) · 2026-11-30 (demo na Vercel + app mobile) · 2026-12-04/07 (mobile no Expo Go + SDK 58) · 2026-12-07 (Sprint 1: infra e segurança) · 2026-12-09 (Sprint 2: autenticação) · 2026-12-10 (Central de Importação + Propostas: análise)
 
+## Sessão 2026-12-14: Expansão do módulo financeiro, Entrega 1 (web, modo demo; sem push)
+- Branch `feat/central-importacao-propostas`, commits locais (não enviados).
+- "Lucro líquido" virou **Resultado antes dos impostos** (RN-066, impostos = null, nada estimado);
+  despesas indiretas separadas em administrativas e operacionais, com fornecedor, responsável,
+  vencimento, status e comprovante (fictícios e identificados). Valores históricos preservados
+  (R$ 86.800 de despesas e R$ 121.061,67 de lucro bruto em jul–dez/2026, travados por teste).
+- Filtro de período na URL (RN-068): mensal/trimestral/semestral/anual/personalizado, comparação com
+  período anterior ou mesmo período do ano anterior; acompanha abas e cartões.
+- Drill-down: cartões e rankings clicáveis → Resultado, Lucro bruto, Receita, Custos, Mão de obra,
+  Materiais/Outros (+ lançamento), Despesas (categoria, subcategoria, fornecedor, status + lançamento),
+  Pagamentos com recorte por status. Isolamento por empresa (RN-067) com teste de mutação.
+- Testes: demo 35 (cálculo, filtro, permissões por perfil) · E2E Playwright 7 (navegação + bloqueio do
+  ENGENHEIRO; `@playwright/test` 1.66 instalado como devDependency do web) · turbo 22/22 · build OK.
+- Capturas: `~/Brain Master/revisao/prints-financeiro-2026-12-14/`.
+- Pendente (Entrega 2, precisa de decisão): fluxo de caixa, orçamento da obra (não há dado de
+  orçamento), cenários de obra com prejuízo/atrasos (mexe nos números históricos), formulário
+  "Registrar despesa", painel comparativo de funcionários por função, auditoria do roadmap (Fase 7).
+
 ## Sessão 2026-12-12: Análise financeira e rentabilidade (web, modo demo)
 - Novo módulo `/financeiro/analise` (GESTOR e FINANCEIRO): Visão geral, Rentabilidade por obra
   (+ detalhe), Rentabilidade por funcionário (+ detalhe) e Pagamentos. Filtros de período, empresa

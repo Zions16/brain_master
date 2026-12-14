@@ -70,8 +70,11 @@ Implementado em `packages/demo/src/analise-financeira.ts` (função pura, testad
 - **Receita medida:** valor de cobrança (`valor_cobranca_calculado`) das medições vigentes do período.
 - **Receita faturada / recebida:** faturas emitidas / recebidas dentro do período.
 - **Custos diretos:** mão de obra (`valor_calculado` das medições vigentes) + materiais + outros custos da obra.
-- **Despesas operacionais:** custos indiretos da empresa (escritório, contabilidade, veículos, sistemas).
-- **Lucro bruto** = receita medida - custos diretos. **Lucro líquido** = lucro bruto - despesas operacionais.
+- **Despesas indiretas:** gastos da empresa fora da execução das obras, em duas categorias:
+  administrativas (escritório, contabilidade e jurídico) e operacionais (veículos, sistemas).
+- **Lucro bruto** = receita medida - custos diretos.
+- **Resultado antes dos impostos** = lucro bruto - despesas indiretas (ver RN-066). Até 2026-12-12
+  chamado "lucro líquido"; o nome mudou porque nenhum imposto é lançado.
 - **Margem** = lucro / receita medida, com 1 casa; sem receita, não há margem.
 
 ### RN-061 — Só medições vigentes entram
@@ -92,6 +95,25 @@ custos e faturas) são rateadas pela participação na receita medida. A respost
 ### RN-064 — Contribuição por funcionário não é lucro individual
 Contribuição bruta estimada = receita atribuída à produção - mão de obra - custos diretos da obra
 rateados. Despesas da empresa não são divididas por pessoa.
+
+### RN-065 — Despesa por competência, sem dupla contagem (2026-12-14)
+A despesa entra no resultado pela data de competência. O pagamento muda só o status (paga,
+a pagar, atrasada = vencida e não paga); o valor nunca é somado de novo no mês do pagamento.
+Despesa ligada a uma obra vai inteira para ela; despesa da empresa (sem obra) é dividida entre
+as obras pela receita medida, com distribuição exata em centavos (a soma fecha com o total).
+
+### RN-066 — Impostos não são inventados (2026-12-14)
+Nenhuma alíquota é estimada. Enquanto não houver lançamento de impostos, `impostos = null`, o
+resultado é identificado como **antes dos impostos** e o demonstrativo mostra "Impostos — não lançados".
+
+### RN-067 — Empresas nunca se misturam (2026-12-14)
+O cálculo recebe só obras, funcionários, medições, pagamentos, custos, faturas e despesas da
+empresa da sessão; um registro de outra empresa é descartado antes de qualquer soma (teste com mutação).
+
+### RN-068 — Filtro de período na URL (2026-12-14)
+Mensal, trimestral, semestral, anual ou personalizado; comparação com o período anterior de mesmo
+tamanho ou com o mesmo período do ano anterior (29/02 vira 28/02). O filtro fica na URL e acompanha
+abas, cartões e detalhamentos. Padrão: trimestre atual até hoje. Valor inválido volta ao padrão.
 
 ### Precisão
 Valores somados em centavos inteiros; quantidades em milionésimos (6 casas). Os preços unitários
