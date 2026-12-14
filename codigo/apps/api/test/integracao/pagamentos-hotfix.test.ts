@@ -231,9 +231,10 @@ describe('D1 — correção gera nova versão; só a versão aprovada é paga (A
     expect(g.corpo.data).toMatchObject({ id: ABR.m05, status: 'corrigida', substituida_por_id: nova.id })
   })
 
+  // Quantidades 5..9: o teste seguinte corrige a versão vencedora para 4, que nunca pode ser a dela.
   it('5 correções SIMULTÂNEAS da mesma medição geram exatamente 1 versão', async () => {
     const respostas = await Promise.all(Array.from({ length: 5 }, (_, i) => chamar('PATCH', `${rotaMed}/${ABR.m12}/corrigir`, {
-      token: gestorA, corpo: { quantidade: 3 + i, motivo: `Correção concorrente número ${i}` },
+      token: gestorA, corpo: { quantidade: 5 + i, motivo: `Correção concorrente número ${i}` },
     })))
     expect(respostas.filter((r) => r.status === 200)).toHaveLength(1)
     const recusadas = respostas.filter((r) => r.status !== 200)
