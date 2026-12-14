@@ -73,7 +73,7 @@ export function AnaliseFiltroProvider({ children }: { children: React.ReactNode 
 const ROTULO_COMPARAR: Record<TipoComparacao, string> = { anterior: 'Período anterior', ano_anterior: 'Mesmo período do ano anterior' }
 
 /** Dados mínimos para o resumo da barra de filtros (análise financeira ou produção). */
-type DadosFiltro = Pick<AnaliseFinanceira, 'filtro' | 'empresa'> & { comparacao: { inicio: string; fim: string }; opcoes?: AnaliseFinanceira['opcoes'] }
+type DadosFiltro = Pick<AnaliseFinanceira, 'filtro' | 'empresa'> & { comparacao: { inicio: string; fim: string }; opcoes?: AnaliseFinanceira['opcoes'] & { funcoes?: string[] } }
 
 /** Barra de filtros. `compacto` (painel) mostra só o período; `fixo` esconde a dimensão definida pela página. */
 export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: DadosFiltro; fixo?: 'obra' | 'funcionario'; compacto?: boolean }) {
@@ -153,6 +153,14 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: DadosFiltro;
             </Select>
           </Campo>
         )}
+        {!compacto && fixo !== 'funcionario' && dados?.opcoes?.funcoes && (
+          <Campo rotulo="Função">
+            <Select value={estado.funcao} onChange={(e) => definir({ funcao: e.target.value, funcionario_id: '' })} className="h-9">
+              <option value="">Todas as funções</option>
+              {dados.opcoes.funcoes.map((f) => <option key={f} value={f}>{f}</option>)}
+            </Select>
+          </Campo>
+        )}
         {!compacto && fixo !== 'funcionario' && (
           <Campo rotulo="Funcionário">
             <Select value={estado.funcionario_id} onChange={(e) => definir({ funcionario_id: e.target.value })} className="h-9">
@@ -171,9 +179,9 @@ export function FiltrosAnalise({ dados, fixo, compacto }: { dados?: DadosFiltro;
         {dados && !acumulado && <span>Comparado com {dataCurta(dados.comparacao.inicio)} a {dataCurta(dados.comparacao.fim)}</span>}
         {acumulado && <span>Desde a primeira produção do recorte; sem período de comparação.</span>}
         {dados && <span>Empresa: {dados.empresa.nome}</span>}
-        {!compacto && (estado.obra_id || estado.funcionario_id) && (
-          <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => definir({ obra_id: '', funcionario_id: '' })}>
-            Limpar obra e funcionário
+        {!compacto && (estado.obra_id || estado.funcionario_id || estado.funcao) && (
+          <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => definir({ obra_id: '', funcionario_id: '', funcao: '' })}>
+            Limpar {estado.funcao ? 'obra, função e funcionário' : 'obra e funcionário'}
           </button>
         )}
       </div>
