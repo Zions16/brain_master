@@ -19,7 +19,16 @@ import { relativo } from '@/lib/format'
 
 const TONE = { GESTOR: 'dark', ENGENHEIRO: 'brand', FINANCEIRO: 'info', COMPRAS: 'violet' } as const
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { AcessosApi } from '@/components/domain/AcessosApi'
+import { useAuthStore } from '@/store/auth'
+
 export default function UsuariosPage() {
+  const u = useAuthStore(s => s.usuario)
+  return MODO_DEMONSTRACAO ? <UsuariosDemo /> : <AcessosApi key={u?.empresa_id + ':' + u?.id} />
+}
+
+function UsuariosDemo() {
   const { data, isLoading, error } = useUsuarios()
   const { data: obras } = useObras()
   const [novo, setNovo] = React.useState(false)

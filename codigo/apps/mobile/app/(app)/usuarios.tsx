@@ -7,10 +7,15 @@ import { cor, esp } from '@/constants/theme'
 import { Avatar, Aviso, Botao, BotaoIcone, Campo, Carregando, Cartao, Entrada, ErroEstado, Folha, Segmentado, Selo, T, Tela } from '@/components/ui'
 import { Restrito } from '@/components/domain/acesso'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { useSessao } from '@/lib/sessao'
+import { AcessosApi } from '@/components/domain/AcessosApi'
+
 export default function Usuarios() {
+  const u = useSessao(s=>s.usuario)
   return (
     <Restrito area="usuarios">
-      <Lista />
+      {MODO_DEMONSTRACAO ? <Lista /> : <AcessosApi key={u?.empresa_id + ':' + u?.id}/>}
     </Restrito>
   )
 }
