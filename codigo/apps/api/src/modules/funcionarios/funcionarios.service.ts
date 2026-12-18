@@ -3,7 +3,7 @@ import { CriarFuncionarioInput, EditarFuncionarioInput } from '@brain-master/val
 import { Funcionario, Medicao, Pagamento } from '@brain-master/shared/tipos'
 import { novoCodigoAcesso } from '../../lib/codigo-acesso'
 import { revogarSessoesDe } from '../../lib/sessao'
-import { ehUuid } from '../../lib/acesso'
+import { ehUuid, hojeRecife, obrasVinculadas } from '../../lib/acesso'
 
 /**
  * Colunas devolvidas ao cliente. NUNCA usar select('*') em funcionario:
@@ -37,23 +37,30 @@ export async function listarFuncionarios(empresaId: string, obraId?: string, obr
   if (obraId !== undefined && !ehUuid(obraId)) throw { statusCode: 400, message: 'obra_id inválido' }
   if (obrasPermitidas && obrasPermitidas.length === 0) return []
 
-  let query = supabase
-    .from('funcionario')
-    .select(FUNCIONARIO_COLUNAS)
-    .eq('empresa_id', empresaId)
-    .order('nome', { ascending: true })
-
-  if (obrasPermitidas) {
-    query = query.in('obra_id', obrasPermitidas)
+  const obras = obraId ? [obraId] : obrasPermitidas
+  if (obraId && obrasPermitidas && !obrasPermitidas.includes(obraId)) return []
+  if (obras) {
+    const hoje = hojeRecife()
+    const { data, error } = await supabase.from('funcionario')
+      .select(FUNCIONARIO_COLUNAS + ',vinculos:funcionario_obra!inner(obra_id)')
+      .eq('empresa_id', empresaId).in('vinculos.obra_id', obras)
+      .lte('vinculos.inicio', hoje).or('fim.is.null,fim.gte.' + hoje, { referencedTable: 'vinculos' })
+      .order('nome')
+    if (error) throw { statusCode: 500, message: 'Erro ao consultar vínculos' }
+    return (data as unknown as (Funcionario & { vinculos: { obra_id: string }[] })[]).map(({ vinculos, ...f }) =>
+      ({ ...f, obra_id: vinculos[0]?.obra_id, obra_ids: vinculos.map(v => v.obra_id) }))
   }
-  if (obraId) {
-    // obraId já validado como UUID acima (o filtro .or() é montado como texto)
-    query = obrasPermitidas ? query.eq('obra_id', obraId) : query.or(`obra_id.eq.${obraId},obra_id.is.null`)
-  }
-
+  const hoje = hojeRecife()
+  const query = supabase.from('funcionario')
+    .select(FUNCIONARIO_COLUNAS + ',vinculos:funcionario_obra(obra_id)')
+    .eq('empresa_id', empresaId).lte('vinculos.inicio', hoje)
+    .or('fim.is.null,fim.gte.' + hoje, { referencedTable: 'vinculos' }).order('nome')
   const { data, error } = await query
   if (error) throw { statusCode: 500, message: 'Erro ao listar funcionários' }
-  return data as Funcionario[]
+  return (data as unknown as (Funcionario & { vinculos: { obra_id: string }[] })[]).map(({ vinculos, ...f }) => {
+    const obra_ids = vinculos.map(v => v.obra_id)
+    return { ...f, obra_ids, obra_id: f.obra_id && obra_ids.includes(f.obra_id) ? f.obra_id : obra_ids[0] }
+  })
 }
 
 export async function buscarFuncionario(id: string, empresaId: string): Promise<Funcionario> {
@@ -68,15 +75,16 @@ export async function buscarFuncionario(id: string, empresaId: string): Promise<
   return data as Funcionario
 }
 
-export async function criarFuncionario(input: CriarFuncionarioInput, empresaId: string): Promise<FuncionarioComCodigo> {
+export async function criarFuncionario(input: CriarFuncionarioInput, empresaId: string, autor: string): Promise<FuncionarioComCodigo> {
   const { codigo, hash, geradoEm } = novoCodigoAcesso('FUN')
 
   const { data, error } = await supabase
     .from('funcionario')
-    .insert({ ...input, empresa_id: empresaId, ativo: true, codigo_acesso_hash: hash, codigo_acesso_gerado_em: geradoEm })
+    .insert({ ...input, cadastrado_por: autor, empresa_id: empresaId, ativo: true, codigo_acesso_hash: hash, codigo_acesso_gerado_em: geradoEm })
     .select(FUNCIONARIO_COLUNAS)
     .single()
 
+  if (error?.code === '23503') throw { statusCode: 400, message: 'Obra inválida' }
   if (error || !data) throw { statusCode: 500, message: 'Erro ao criar funcionário' }
   // O código em texto aparece só nesta resposta (no banco fica apenas o hash).
   return { ...(data as Funcionario), codigo_acesso: codigo }
@@ -101,7 +109,9 @@ export async function regenerarCodigoFuncionario(id: string, empresaId: string):
 }
 
 export async function editarFuncionario(id: string, input: EditarFuncionarioInput, empresaId: string): Promise<Funcionario> {
-  await buscarFuncionario(id, empresaId)
+  const atual = await buscarFuncionario(id, empresaId)
+  if (input.obra_id !== undefined && input.obra_id !== atual.obra_id)
+    throw { statusCode: 409, message: 'Use as alocações para alterar obras' }
 
   const { data, error } = await supabase
     .from('funcionario')
@@ -146,7 +156,7 @@ export async function listarMedicoesDoFuncionario(
   }
   await buscarFuncionario(funcionarioId, empresaId)
 
-  const { data, error } = await supabase
+  const consulta = supabase
     .from('medicao')
     .select(`
       *,
@@ -157,6 +167,11 @@ export async function listarMedicoesDoFuncionario(
     .order('data', { ascending: false })
     .limit(60)
 
+  if (solicitantePerfil === 'ENGENHEIRO') {
+    const ids = await obrasVinculadas(solicitanteId!, empresaId)
+    consulta.in('obra_id', ids)
+  }
+  const { data, error } = await consulta
   if (error) throw { statusCode: 500, message: 'Erro ao listar medições do funcionário' }
   return data as unknown as Medicao[]
 }
@@ -173,12 +188,17 @@ export async function listarPagamentosDoFuncionario(
   }
   await buscarFuncionario(funcionarioId, empresaId)
 
-  const { data, error } = await supabase
+  const consulta = supabase
     .from('pagamento')
     .select('*')
     .eq('funcionario_id', funcionarioId)
     .order('created_at', { ascending: false })
 
+  if (solicitantePerfil === 'ENGENHEIRO') {
+    const ids = await obrasVinculadas(solicitanteId!, empresaId)
+    consulta.in('obra_id', ids)
+  }
+  const { data, error } = await consulta
   if (error) throw { statusCode: 500, message: 'Erro ao listar pagamentos do funcionário' }
   return data as Pagamento[]
 }
@@ -197,7 +217,7 @@ export async function calcularProducao(
   }
   const funcionario = await buscarFuncionario(funcionarioId, empresaId)
 
-  const { data: medicoes, error } = await supabase
+  const consulta = supabase
     .from('medicao')
     .select('quantidade, valor_calculado, servico:servico_id(id, nome, unidade_medida)')
     .eq('funcionario_id', funcionarioId)
@@ -205,6 +225,11 @@ export async function calcularProducao(
     .gte('data', inicio)
     .lte('data', fim)
 
+  if (solicitantePerfil === 'ENGENHEIRO') {
+    const ids = await obrasVinculadas(solicitanteId!, empresaId)
+    consulta.in('obra_id', ids)
+  }
+  const { data: medicoes, error } = await consulta
   if (error) throw { statusCode: 500, message: 'Erro ao calcular produção' }
 
   const porServico = new Map<string, ProducaoResult['por_servico'][number]>()

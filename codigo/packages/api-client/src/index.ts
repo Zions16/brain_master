@@ -1,3 +1,5 @@
 export * from './cliente'
 export * from './repositorio-api'
 export * from './sessao'
+export * from './folha'
+export * from './equipe'

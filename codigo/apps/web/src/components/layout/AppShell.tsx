@@ -94,7 +94,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     if (!verificado) return
-    if (hidratado && !usuario) router.replace('/login')
+    if (hidratado && !usuario) {
+      if (MODO_DEMONSTRACAO) document.cookie = 'bm_token=; path=/; max-age=0; samesite=lax'
+      router.replace('/login')
+    }
     // o middleware manda sessões já abertas para /dashboard: cada perfil tem seu próprio início
     if (usuario && pathname === '/dashboard' && usuario.perfil !== 'GESTOR') router.replace(HOME_POR_PERFIL[usuario.perfil])
   }, [verificado, hidratado, usuario, router, pathname])

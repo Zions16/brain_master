@@ -24,6 +24,10 @@ export async function handleListarFuncionarios(
 export async function handleBuscarFuncionario(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   try {
     const funcionario = await funcionariosService.buscarFuncionario(request.params.id, request.usuario.empresa_id)
+    if (request.usuario.perfil === 'ENGENHEIRO') {
+      const { obra_id: _legada, ...dados } = funcionario
+      return reply.send({ data: dados })
+    }
     return reply.send({ data: funcionario })
   } catch (err) {
     return responderErro(reply, err)
@@ -36,7 +40,7 @@ export async function handleCriarFuncionario(request: FastifyRequest, reply: Fas
     return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
-    const funcionario = await funcionariosService.criarFuncionario(body.data, request.usuario.empresa_id)
+    const funcionario = await funcionariosService.criarFuncionario(body.data, request.usuario.empresa_id, request.usuario.id)
     return reply.status(201).send({ data: funcionario })
   } catch (err) {
     return responderErro(reply, err)

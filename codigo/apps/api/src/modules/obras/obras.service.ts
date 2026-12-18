@@ -62,6 +62,7 @@ export async function criarObra(input: CriarObraInput, empresaId: string): Promi
     .select()
     .single()
 
+  if (error?.message === 'RESPONSAVEL_INVALIDO') throw { statusCode: 400, message: 'Responsável inválido' }
   if (error || !data) throw { statusCode: 500, message: 'Erro ao criar obra' }
   return data as Obra
 }
@@ -77,6 +78,7 @@ export async function editarObra(id: string, input: EditarObraInput, empresaId: 
     .select()
     .single()
 
+  if (error?.message === 'RESPONSAVEL_INVALIDO') throw { statusCode: 400, message: 'Responsável inválido' }
   if (error || !data) throw { statusCode: 500, message: 'Erro ao editar obra' }
   return data as Obra
 }

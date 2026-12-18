@@ -8,7 +8,15 @@ import { Avatar, Aviso, Botao, Carregando, Cartao, ErroEstado, GradeIndicadores,
 import { ListaMedicoes, PagamentoItem } from '@/components/domain/listas'
 import { Restrito, usePerfil } from '@/components/domain/acesso'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { EquipeReal } from '@/components/domain/EquipeReal'
+
 export default function FuncionarioDetalhe() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  return MODO_DEMONSTRACAO ? <FuncionarioDetalheDemo /> : <EquipeReal id={id} />
+}
+
+function FuncionarioDetalheDemo() {
   return (
     <Restrito area="funcionarios">
       <Conteudo />

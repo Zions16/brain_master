@@ -4,6 +4,23 @@ import type { Periodicidade } from '@brain-master/demo'
 import { useSessao } from '@/lib/sessao'
 import { toast } from '@/lib/toast'
 import { repo } from './index'
+import { fonte } from './fonte'
+
+export function useHistoricoFolha(pagina: number, mes?: string) {
+  const usuario = useSessao(s => s.usuario)
+  const permitido = usuario?.perfil === 'GESTOR' || usuario?.perfil === 'FINANCEIRO'
+  const folha = fonte.folha
+  return useQuery({
+    queryKey: ['historicoFolha', usuario?.empresa_id, usuario?.id, usuario?.perfil, pagina, mes],
+    enabled: !!folha && permitido,
+    queryFn: () => {
+      if (!folha || !permitido) throw new Error('Acesso indisponível')
+      return folha.historico(pagina, mes)
+    },
+    retry: false,
+    gcTime: 0,
+  })
+}
 
 type Repo = typeof repo
 type Args<K extends keyof Repo> = Repo[K] extends (...a: infer A) => unknown ? A : never
@@ -60,6 +77,9 @@ export const useFechamento = (id: string) => useRepoQuery('getFechamento', [id],
 export const useRelatorio = (f: { inicio: string; fim: string; obra_id?: string; funcionario_id?: string }) => useRepoQuery('getRelatorio', [f])
 export const useAssinatura = () => useRepoQuery('getAssinatura', [])
 export const useNotificacoes = () => useRepoQuery('listNotificacoes', [])
-export const usePendencias = () => useRepoQuery('contarPendencias', [])
+export function usePendencias() {
+  const gestor = useSessao(s => s.usuario?.perfil === 'GESTOR')
+  return useRepoQuery('contarPendencias', [], { enabled: gestor })
+}
 export const usePainelEngenheiro = (enabled = true) => useRepoQuery('getPainelEngenheiro', [], { enabled })
 export const useMateriais = (enabled = true) => useRepoQuery('getMateriais', [], { enabled })

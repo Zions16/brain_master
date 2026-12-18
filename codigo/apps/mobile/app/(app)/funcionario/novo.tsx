@@ -7,7 +7,14 @@ import { esp } from '@/constants/theme'
 import { BarraAcao, Botao, Campo, Entrada, Marcador, Seletor, Tela } from '@/components/ui'
 import { Restrito } from '@/components/domain/acesso'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { EquipeReal } from '@/components/domain/EquipeReal'
+
 export default function NovoFuncionario() {
+  return MODO_DEMONSTRACAO ? <NovoFuncionarioDemo /> : <EquipeReal id="novo" />
+}
+
+function NovoFuncionarioDemo() {
   return (
     <Restrito area="funcionarioNovo">
       <Formulario />

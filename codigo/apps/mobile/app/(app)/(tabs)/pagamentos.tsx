@@ -12,10 +12,34 @@ import { Restrito, usePerfil } from '@/components/domain/acesso'
 
 type Linha = Pagamento & { funcionario_nome: string; funcionario_funcao: string; obra_nome: string; pago_por_nome: string; fechamento_codigo?: string }
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { useHistoricoFolha } from '@/data/hooks'
+
+function Historico() {
+  const [pagina, definir] = React.useState(1)
+  const { data, isLoading, error, refetch } = useHistoricoFolha(pagina)
+  return <Tela abas>
+    <Cabecalho titulo="Histórico da folha" subtitulo="O fechamento não confirma a transferência bancária." />
+    {isLoading && <Carregando />}
+    {error && <ErroEstado erro={error} aoTentar={refetch} />}
+    {data?.lotes.length === 0 && <Vazio icone="credit-card" titulo="Nenhum lote encontrado" />}
+    {data?.lotes.map(l => <Cartao key={l.id}>
+      <T>{l.inicio.slice(0, 7).split('-').reverse().join('/')} · Lote {l.id.slice(0, 8)}</T>
+      <T v="legenda">{l.banco_ispb ? 'ISPB ' + l.banco_ispb : 'Banco não selecionado'}</T>
+      <T>Total bruto {brl(Number(l.total_bruto))}</T>
+    </Cartao>)}
+    <T v="legenda">Página {pagina}</T>
+    {pagina > 1 && <Botao titulo="Anterior" variante="secundario" onPress={() => definir(pagina - 1)} />}
+    {data?.tem_mais && <Botao titulo="Próxima" onPress={() => definir(pagina + 1)} />}
+  </Tela>
+}
+
 export default function Pagamentos() {
+  const perfil = usePerfil()
+  const historico = !MODO_DEMONSTRACAO && (perfil === 'GESTOR' || perfil === 'FINANCEIRO')
   return (
     <Restrito area="pagamentos">
-      <Lista />
+      {historico ? <Historico /> : <Lista />}
     </Restrito>
   )
 }

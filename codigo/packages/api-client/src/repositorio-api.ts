@@ -1,7 +1,6 @@
 // Repositório do modo `api`.
 //
-// Sprint 1: a ESTRUTURA está pronta (tipada pelo contrato `Repository`), mas
-// nenhuma operação foi ligada à API — cada uma responde NAO_IMPLEMENTADO.
+// Operações ainda não conectadas respondem NAO_IMPLEMENTADO.
 // Os módulos da integração (ver PLANO_FINALIZACAO_BRAIN_MASTER.md, seção 5)
 // substituem estas implementações uma a uma, usando `cliente`.
 //
@@ -15,7 +14,6 @@ import {
 import { ApiError, type ClienteApi } from './cliente'
 
 export function criarRepositorioApi(cliente: ClienteApi): RepositorioApp {
-  void cliente // usado pelos módulos da integração
   const repo: Record<string, () => Promise<never>> = {}
   for (const operacao of OPERACOES_REPOSITORIO) {
     repo[operacao] = () =>
@@ -27,5 +25,7 @@ export function criarRepositorioApi(cliente: ClienteApi): RepositorioApp {
     repo[operacao] = () =>
       Promise.reject(new ApiError(400, 'MODO_DEMO_INDISPONIVEL', 'Este recurso existe só na demonstração.'))
   }
-  return repo as unknown as RepositorioApp
+  const integrado = repo as unknown as RepositorioApp
+  integrado.contarPendencias = () => cliente.get<{ aprovacoes: number }>('/api/v1/medicoes/pendentes/contagem')
+  return integrado
 }

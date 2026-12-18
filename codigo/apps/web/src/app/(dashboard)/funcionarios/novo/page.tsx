@@ -4,7 +4,14 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/card'
 import { FuncionarioForm } from '@/components/domain/funcionarios'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { EquipeReal } from '@/components/domain/EquipeReal'
+
 export default function NovoFuncionarioPage() {
+  return MODO_DEMONSTRACAO ? <NovoFuncionarioPageDemo /> : <EquipeReal id="novo" />
+}
+
+function NovoFuncionarioPageDemo() {
   const router = useRouter()
   return (
     <div className="mx-auto max-w-3xl animate-fade-in">

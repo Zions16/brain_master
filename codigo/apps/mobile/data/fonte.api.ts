@@ -3,9 +3,9 @@
 // Sprint 2: AUTENTICAÇÃO REAL — login por e-mail e por código, cadastro,
 // recuperação de senha, sessão restaurada ao abrir o app e logout que revoga.
 // O refresh fica no SecureStore; o access só em memória (api-client).
-// As operações de dados ainda respondem NAO_IMPLEMENTADO (próximas sprints).
+// Contagem de pendências e histórico da folha usam o cliente compartilhado.
 import { Platform } from 'react-native'
-import { criarGestorSessao, criarRepositorioApi } from '@brain-master/api-client'
+import { criarGestorSessao, criarEquipe, criarLeituraFolha, criarRepositorioApi } from '@brain-master/api-client'
 import { useSessao, type UsuarioSessao } from '@/lib/sessao'
 import { armazenamentoSeguro } from '@/lib/token-seguro'
 import type { FonteDados } from './fonte-tipos'
@@ -29,6 +29,8 @@ async function carregarUsuario(): Promise<UsuarioSessao> {
 export const fonte: FonteDados = {
   modo: 'api',
   repo: criarRepositorioApi(gestor.cliente),
+  folha: criarLeituraFolha(gestor.cliente),
+  equipe: criarEquipe(gestor.cliente),
   preparar: async () => {
     try {
       if (await gestor.restaurar()) await carregarUsuario()

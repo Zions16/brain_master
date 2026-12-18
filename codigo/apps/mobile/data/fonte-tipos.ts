@@ -17,6 +17,8 @@ export interface AutenticacaoApp {
 }
 
 export interface FonteDados {
+  equipe?: import('@brain-master/api-client').EquipeApi
+  folha?: import('@brain-master/api-client').LeituraFolha
   modo: ModoDados
   repo: RepositorioApp
   /** Executado antes de abrir as telas (demo: carrega a base; api: restaura a sessão). */

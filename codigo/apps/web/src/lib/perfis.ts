@@ -66,6 +66,7 @@ export const NAV: Record<Perfil, NavGroup[]> = {
       titulo: 'Financeiro',
       itens: [
         { href: '/financeiro', label: 'Financeiro', icon: Wallet },
+        ...(process.env.NEXT_PUBLIC_DATA_MODE === 'api' ? [{ href: '/financeiro/pagamentos', label: 'Histórico da folha', icon: CreditCard }] : []),
         { href: '/financeiro/analise', label: 'Análise financeira', icon: TrendingUp },
         { href: '/fechamento', label: 'Fechamento', icon: ListChecks },
         { href: '/relatorios', label: 'Relatórios', icon: BarChart3 },

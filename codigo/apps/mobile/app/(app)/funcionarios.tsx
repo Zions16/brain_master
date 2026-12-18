@@ -8,7 +8,14 @@ import { pode } from '@/lib/perfis'
 import { Avatar, BotaoIcone, Busca, Carregando, Chips, ErroEstado, Selo, T, Tocavel, Vazio } from '@/components/ui'
 import { Restrito, usePerfil } from '@/components/domain/acesso'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { EquipeReal } from '@/components/domain/EquipeReal'
+
 export default function Funcionarios() {
+  return MODO_DEMONSTRACAO ? <FuncionariosDemo /> : <EquipeReal />
+}
+
+function FuncionariosDemo() {
   return (
     <Restrito area="funcionarios">
       <Lista />

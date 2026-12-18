@@ -22,7 +22,14 @@ import { useFuncionario } from '@/data/hooks'
 import { brl, dataCurta, num, UNIDADE_LABEL, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { EquipeReal } from '@/components/domain/EquipeReal'
+
 export default function FuncionarioPage({ params }: { params: { id: string } }) {
+  return MODO_DEMONSTRACAO ? <FuncionarioPageDemo params={params} /> : <EquipeReal id={params.id} />
+}
+
+function FuncionarioPageDemo({ params }: { params: { id: string } }) {
   const perfil = useAuthStore((s) => s.usuario?.perfil)
   const { data: f, isLoading, error } = useFuncionario(params.id)
   const [editar, setEditar] = React.useState(false)

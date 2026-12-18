@@ -15,8 +15,11 @@ import {
   handleRevogarCodigo,
 } from './funcionarios.controller'
 
+import { alocacoes } from './alocacoes'
+
 export async function funcionariosRoutes(app: FastifyInstance) {
   app.addHook('preHandler', autenticar)
+  alocacoes(app)
 
   // ENGENHEIRO: só funcionários alocados nas obras vinculadas (decisão aprovada).
   // FUNCIONARIO: só os próprios registros (RN-032).

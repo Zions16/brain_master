@@ -179,6 +179,7 @@ export async function registrarMedicao(
     .select()
     .single()
 
+  if (error?.message === 'BM_SEM_ALOCACAO') throw { statusCode: 409, message: 'Funcionário sem vínculo na obra na data da medição' }
   if (error || !data) throw { statusCode: 500, message: 'Erro ao registrar medição' }
   return data as Medicao
 }

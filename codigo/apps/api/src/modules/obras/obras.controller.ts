@@ -17,7 +17,7 @@ export async function handleListarObras(request: FastifyRequest, reply: FastifyR
 export async function handleListarMinhasObras(request: FastifyRequest, reply: FastifyReply) {
   try {
     const obras = await obrasService.listarMinhasObras(request.usuario.id, request.usuario.empresa_id)
-    return reply.send({ data: obras })
+    return reply.send({ data: obras.map(obra => omitir(obra as typeof obra & { valor_contrato?: unknown; lucro_esperado?: unknown }, 'valor_contrato', 'lucro_esperado')) })
   } catch (err) {
     return responderErro(reply, err)
   }

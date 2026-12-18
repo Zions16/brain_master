@@ -39,15 +39,20 @@ export async function obrasVinculadas(usuarioId: string, empresaId: string): Pro
   return (data ?? []).map((l) => l.obra_id as string)
 }
 
-async function obraDoFuncionario(funcionarioId: string, empresaId: string): Promise<{ obra_id: string | null } | null> {
+export function hojeRecife() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Recife' }).format(new Date())
+}
+
+async function obraDoFuncionario(funcionarioId: string, empresaId: string): Promise<string[] | null> {
   const { data, error } = await supabase
     .from('funcionario')
-    .select('obra_id')
+    .select('id, funcionario_obra(obra_id,inicio,fim)')
     .eq('id', funcionarioId)
     .eq('empresa_id', empresaId)
     .maybeSingle()
   if (error) throw new AppError(500, 'ERRO_INTERNO', 'Erro ao verificar funcionário')
-  return data as { obra_id: string | null } | null
+  const hoje = hojeRecife()
+  return data?.funcionario_obra.filter(v => v.inicio <= hoje && (!v.fim || v.fim >= hoje)).map(v => String(v.obra_id)) ?? null
 }
 
 /** Garante que o usuário pode executar `acao` na obra. */
@@ -74,7 +79,7 @@ export async function garantirAcessoObra(usuario: UsuarioSession, obraId: unknow
 
   // proprio: o funcionário só acessa a obra em que está alocado
   const func = await obraDoFuncionario(usuario.id, usuario.empresa_id)
-  if (!func || func.obra_id !== obraId) throw erros.obraNaoVinculada()
+  if (!func?.includes(obraId)) throw erros.obraNaoVinculada()
 }
 
 /** Garante que o usuário pode executar `acao` sobre o funcionário. */
@@ -93,7 +98,7 @@ export async function garantirAcessoFuncionario(usuario: UsuarioSession, funcion
   }
 
   const vinculadas = await obrasVinculadas(usuario.id, usuario.empresa_id)
-  if (!func.obra_id || !vinculadas.includes(func.obra_id)) {
+  if (!func.some(id => vinculadas.includes(id))) {
     throw new AppError(403, 'OBRA_NAO_VINCULADA', 'Este funcionário não está em uma obra vinculada a você')
   }
 }
@@ -108,7 +113,7 @@ export async function obrasPermitidasParaListar(usuario: UsuarioSession, acao: A
   if (escopo === 'empresa') return null
   if (escopo === 'obras_vinculadas') return obrasVinculadas(usuario.id, usuario.empresa_id)
   const func = await obraDoFuncionario(usuario.id, usuario.empresa_id)
-  return func?.obra_id ? [func.obra_id] : []
+  return func ?? []
 }
 
 /** O perfil pode ver valores de cobrança, contrato e margem? */

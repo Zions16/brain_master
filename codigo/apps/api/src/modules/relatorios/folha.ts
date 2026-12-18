@@ -1,0 +1,74 @@
+import { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { exigir } from '../../middlewares/autorizar'
+import { supabase } from '../../lib/supabase'
+import { instituicoes } from './instituicoes'
+
+const id = z.string().uuid()
+const conta = z.object({
+  funcionario_id: id.nullable(),
+  banco_ispb: z.string().refine(v => instituicoes.some(i => i.ispb === v)),
+  agencia: z.string().regex(/^\d{1,8}$/),
+  numero: z.string().regex(/^\d{4,20}$/),
+  digito: z.string().regex(/^[0-9X]$/),
+  tipo: z.enum(['corrente', 'poupanca']),
+}).strict()
+const revisao = z.object({
+  origem: id,
+  itens: z.array(z.object({
+    funcionario_id: id, conta_id: id,
+    desconto: z.string().regex(/^(0|[1-9]\d{0,11})\.\d{2}$/),
+    motivo: z.string().trim().min(1).max(240).optional(),
+  }).strict().refine(i => i.desconto === '0.00' || Boolean(i.motivo))).min(1),
+}).strict()
+const campos = 'id,funcionario_id,banco_ispb,tipo,final_conta'
+const ver = { preHandler: [exigir('pagamentos.ver')] }
+const gerir = { preHandler: [exigir('pagamentos.gerenciar')] }
+
+export function rotasFolha(app: FastifyInstance) {
+  app.get<{ Params: { lote: string } }>('/folha/lotes/:lote/aprovacao', ver, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    if (!id.safeParse(req.params.lote).success) return reply.code(400).send({ code: 'LOTE_INVALIDO' })
+    const { data, error } = await supabase.from('folha_aprovacao').select('autor,criado_em,resumo')
+      .eq('empresa_id', req.usuario.empresa_id).eq('lote_id', req.params.lote).maybeSingle()
+    if (error) return reply.code(500).send({ code: 'FOLHA_INDISPONIVEL' })
+    if (!data) return reply.code(404).send({ code: 'APROVACAO_NAO_ENCONTRADA' })
+    return { data }
+  })
+  app.get('/folha/contas', ver, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const { data, error } = await supabase.from('folha_conta').select(campos)
+      .eq('empresa_id', req.usuario.empresa_id).order('criado_em', { ascending: false })
+    if (error) return reply.code(500).send({ code: 'CONTAS_INDISPONIVEIS' })
+    return { data }
+  })
+  app.post('/folha/contas', gerir, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const input = conta.safeParse(req.body)
+    if (!input.success) return reply.code(400).send({ code: 'CONTA_INVALIDA' })
+    const { data, error } = await supabase.from('folha_conta').insert({
+      ...input.data, empresa_id: req.usuario.empresa_id, autor: req.usuario.id,
+    }).select(campos).single()
+    if (error?.code === '23505') return reply.code(409).send({ code: 'CONTA_DUPLICADA' })
+    if (error?.code === '23503' || error?.code === 'P0001') return reply.code(400).send({ code: 'CONTA_INVALIDA' })
+    if (error) return reply.code(500).send({ code: 'CONTA_INDISPONIVEL' })
+    return reply.code(201).send({ data })
+  })
+  for (const acao of ['conferir', 'aprovar']) {
+    app.post<{ Params: { lote: string } }>('/folha/lotes/:lote/' + acao, gerir, async (req, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      const schema = acao === 'aprovar' ? revisao.extend({ confirmacao: z.record(z.unknown()) }) : revisao
+      const input = schema.safeParse(req.body)
+      if (!id.safeParse(req.params.lote).success || !input.success) return reply.code(400).send({ code: 'REVISAO_INVALIDA' })
+      const { data, error } = await supabase.rpc('bm_conferir_lote', {
+        p_empresa: req.usuario.empresa_id, p_autor: req.usuario.id, p_lote: req.params.lote,
+        p_origem: input.data.origem, p_itens: input.data.itens,
+        p_confirmacao: 'confirmacao' in input.data ? input.data.confirmacao : null,
+      })
+      if (error?.code === '42501') return reply.code(403).send({ code: 'SEM_PERMISSAO' })
+      if (error?.code === 'P0001') return reply.code(409).send({ code: 'REVISAR_LOTE' })
+      if (error || !data) return reply.code(500).send({ code: 'FOLHA_INDISPONIVEL' })
+      return { data }
+    })
+  }
+}

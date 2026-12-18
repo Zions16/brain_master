@@ -1,0 +1,463 @@
+import { execFileSync } from 'node:child_process'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { strict as assert } from 'node:assert'
+import { readFileSync, readdirSync } from 'node:fs'
+
+async function teste() {
+  const secret = randomBytes(48).toString('hex')
+  const nome = 'bm-rest-' + randomBytes(5).toString('hex')
+  const host = 'http://127.0.0.1:55489'
+  const env = { ...process.env, PGRST_JWT_SECRET: secret, PGPASSWORD: '' }
+  const docker = (...args: string[]) =>
+    execFileSync('docker', args, {
+      encoding: 'utf8',
+      env,
+    }).trim()
+  const db = 'supabase_db_brain-master-local'
+  env.PGPASSWORD = docker('exec', db, 'printenv', 'POSTGRES_PASSWORD')
+  const base = 'bm_teste_' + randomBytes(8).toString('hex')
+  const raiz = '../../../supabase/'
+  const scripts = readdirSync(raiz + 'migrations')
+    .filter((x) => x.endsWith('.sql'))
+    .sort()
+  const auth = docker(
+    'exec',
+    db,
+    'pg_dump',
+    '-U',
+    'postgres',
+    '--schema-only',
+    '--no-owner',
+    '--no-privileges',
+    '-n',
+    'auth',
+    'postgres'
+  )
+  const sql = [
+    'create schema extensions; create extension pgcrypto schema extensions;',
+    'grant usage on schema public to service_role, authenticated, anon;',
+    'alter default privileges in schema public grant all on tables to service_role;',
+    auth,
+    'set search_path=public,extensions;',
+    ...scripts.map((x) => readFileSync(raiz + 'migrations/' + x, 'utf8')),
+    readFileSync(raiz + 'seeds/seed_teste.sql', 'utf8'),
+  ].join('\n')
+  docker('exec', db, 'createdb', '-U', 'postgres', '-T', 'template0', base)
+  try {
+    execFileSync('docker', ['exec', '-i', db, 'psql', '-Xq', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-d', base], {
+      input: sql,
+      stdio: ['pipe', 'ignore', 'pipe'],
+    })
+    console.log(scripts.length, 'migrations executadas')
+    const empresa_id = 'a0000000-0000-4000-8000-000000000001'
+    const id = 'a0000000-0000-4000-8000-000000000011'
+    const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url')
+    const token =
+      encode({ alg: 'HS256', typ: 'JWT' }) +
+      '.' +
+      encode({
+        role: 'service_role',
+        exp: Math.floor(Date.now() / 1000) + (process.env.BM_EQUIPE_WEB === '1' ? 600 : 180),
+      })
+    process.env.SUPABASE_SERVICE_KEY = token + '.' + createHmac('sha256', secret).update(token).digest('base64url')
+    process.env.SUPABASE_URL = host
+    docker(
+      'run',
+      '-d',
+      '--name',
+      nome,
+      '--network',
+      'supabase_network_brain-master-local',
+      '-p',
+      '127.0.0.1:55489:3000',
+      '-e',
+      'PGPASSWORD',
+      '-e',
+      'PGRST_JWT_SECRET',
+      '-e',
+      'PGRST_DB_URI=postgres://authenticator@' + db + ':5432/' + base,
+      'public.ecr.aws/supabase/postgrest:v14.10'
+    )
+    try {
+      for (let n = 0; n < 30; n++) {
+        if (
+          await fetch(host + '/folha_lote')
+            .then((r) => r.status === 401)
+            .catch(() => false)
+        )
+          break
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+      assert.equal((await fetch(host + '/folha_lote')).status, 401)
+      // A instância isolada não tem o gateway Kong que remove /rest/v1.
+      const http = globalThis.fetch
+      globalThis.fetch = (url, options) => {
+        const target = String(url)
+        if (!target.startsWith(host + '/rest/v1/')) throw new Error('Destino externo bloqueado')
+        return http(target.replace('/rest/v1/', '/'), options)
+      }
+      process.env.NODE_ENV = 'test'
+      const { buildApp } = await import('../src/app')
+      const { criarSessao, revogarSessao } = await import('../src/lib/sessao')
+      const app = await buildApp()
+      await app.ready()
+      const { sessaoId: sid } = await criarSessao({ tipo: 'usuario', id, empresaId: empresa_id })
+      const headers = { authorization: 'Bearer ' + app.jwt.sign({ sid, sub: id, empresa_id, tipo: 'usuario' }) }
+      if (process.env.BM_EQUIPE_WEB === '1') {
+        const { chromium } = await import('@playwright/test')
+        const navegador = await chromium.launch()
+        try {
+          await app.listen({ host: '127.0.0.1', port: 3469 })
+          const pagina = await navegador.newPage({ viewport: { width: 412, height: 880 } })
+          pagina.setDefaultTimeout(60000)
+          const urlLocal = 'http://localhost:3468'
+          await pagina
+            .context()
+            .addCookies([{ name: 'bm_access', value: headers.authorization.slice(7), url: urlLocal, httpOnly: true }])
+          await pagina.route('**/*', (route) =>
+            new URL(route.request().url()).origin === urlLocal ? route.continue() : route.abort()
+          )
+          pagina.on('response', (r) => {
+            if (r.status() >= 400) console.log('HTTP', r.status(), new URL(r.url()).pathname)
+          })
+          pagina.on('pageerror', (e) => console.log('Falha no navegador', e.name, e.message.slice(0, 100)))
+          pagina.on('request', (r) => {
+            const caminho = new URL(r.url()).pathname
+            if (caminho.startsWith('/api/')) console.log(r.method(), caminho)
+          })
+          await pagina.goto(urlLocal + '/funcionarios')
+          await pagina.getByRole('link', { name: 'Novo funcionário' }).click()
+          await pagina.getByLabel('Nome completo').fill('Pessoa navegador')
+          await pagina.getByLabel('Função', { exact: true }).fill('Pedreiro')
+          await pagina.getByLabel('Valor base (R$)').fill('73,51')
+          await pagina.getByRole('button', { name: 'Cadastrar funcionário' }).click()
+          await pagina.getByRole('link', { name: 'Vincular a uma obra' }).click()
+          await pagina.getByLabel('Função', { exact: true }).fill('Pintor')
+          await pagina.getByRole('button', { name: 'Salvar alterações' }).click()
+          await pagina.getByText('Cadastro atualizado.').waitFor()
+          await pagina.getByRole('combobox', { name: 'Obra' }).selectOption({ index: 1 })
+          await pagina.locator('input[type=date]').first().fill('2026-10-10')
+          await pagina.getByRole('button', { name: 'Vincular obra' }).click()
+          await pagina.getByRole('button', { name: 'Encerrar vínculo' }).click()
+          await pagina.getByLabel('Último dia').fill('2026-12-10')
+          await pagina.getByLabel('Motivo').fill('Etapa entregue')
+          await pagina.getByRole('button', { name: 'Confirmar encerramento' }).click()
+          await pagina.getByText('Etapa entregue').waitFor()
+          await pagina.reload()
+          await pagina.getByText('Etapa entregue').waitFor()
+          assert.equal(await pagina.getByLabel('Função', { exact: true }).inputValue(), 'Pintor')
+          assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+          console.log('OK navegador, BFF, API e banco descartável')
+        } finally {
+          await navegador.close()
+          await app.close()
+        }
+        return
+      }
+      const prefix = '/api/v1/relatorios/folha'
+      const get = (path: string) => app.inject({ url: prefix + path, headers })
+      const post = async (path: string, payload: object) => {
+        const res = await app.inject({ url: prefix + path, headers, method: 'POST', payload })
+        if (res.statusCode >= 400) throw new Error(path + ' ' + res.statusCode + ' ' + res.json().code)
+        return res.json().data
+      }
+      assert.equal((await app.inject({ url: prefix + '/contas' })).statusCode, 401)
+      const resposta = await app.inject({
+        headers,
+        method: 'POST',
+        url: prefix + '/contas',
+        payload: {
+          funcionario_id: null,
+          banco_ispb: '00000000',
+          agencia: '0001',
+          numero: '00001234',
+          digito: '0',
+          tipo: 'corrente',
+        },
+      })
+      assert.equal(resposta.statusCode, 201)
+      assert.equal(resposta.json().data.final_conta, '34')
+      assert(!resposta.body.includes('00001234'))
+      const lista = await get('/contas')
+      assert.equal(lista.statusCode, 200)
+      assert(lista.body.includes(resposta.json().data.id))
+      const { mes, ...previa } = (await get('/previa?mes=2026-11')).json().data
+      assert(previa.funcionarios.length > 0)
+      const body = { mes, previa, chave: randomUUID() }
+      const url = '/api/v1/medicoes/pendentes/contagem'
+      assert.equal((await app.inject({ url, headers })).json().data.aprovacoes, 2)
+      const beta = id.replace(/^a/, 'b')
+      const empresaBeta = empresa_id.replace(/^a/, 'b')
+      const outra = await criarSessao({ tipo: 'usuario', id: beta, empresaId: empresaBeta })
+      const headersBeta = {
+        authorization:
+          'Bearer ' + app.jwt.sign({ sid: outra.sessaoId, sub: beta, empresa_id: empresaBeta, tipo: 'usuario' }),
+      }
+      const obras = '/api/v1/obras'
+      const nova = await app.inject({
+        url: obras + '/',
+        method: 'POST',
+        headers,
+        payload: {
+          nome: 'Obra de teste',
+          cidade: 'Recife',
+          tipo: 'Residencial',
+          periodicidade: 'mensal',
+          avanco_fisico: 0,
+        },
+      })
+      assert.equal(nova.statusCode, 201)
+      const criada = nova.json().data
+      assert.match(criada.codigo, /^OBR-\d+$/)
+      const detalhe = obras + '/' + criada.id
+      const editar = (payload: object) => app.inject({ url: detalhe, headers, method: 'PATCH', payload })
+      assert.equal((await editar({ responsavel_id: beta })).statusCode, 400)
+      assert.equal((await editar({ avanco_fisico: 101 })).statusCode, 400)
+      assert.equal((await editar({ avanco_fisico: 33.25 })).statusCode, 200)
+      const leitura = (await app.inject({ url: detalhe, headers })).json().data
+      assert.equal(leitura.avanco_fisico, 33.25)
+      assert.equal(leitura.periodicidade, 'mensal')
+      assert.equal(leitura.cidade, 'Recife')
+      assert.equal((await app.inject({ url: detalhe, headers: headersBeta })).statusCode, 404)
+      assert(
+        (await app.inject({ url: obras + '/', headers })).json().data.some((o: { id: string }) => o.id === criada.id)
+      )
+      assert.equal((await app.inject({ url, headers: headersBeta })).json().data.aprovacoes, 1)
+      for (const sufixo of ['12', '14', '15', '31']) {
+        const sub = id.slice(0, -2) + sufixo
+        const tipo = sufixo === '31' ? 'funcionario' : 'usuario'
+        const acesso = await criarSessao({ tipo, id: sub, empresaId: empresa_id })
+        const credencial = { authorization: 'Bearer ' + app.jwt.sign({ sid: acesso.sessaoId, sub, empresa_id, tipo }) }
+        const consultar = (url: string) => app.inject({ url, headers: credencial })
+        assert.equal((await consultar(url)).statusCode, 403)
+        const financeiro = sufixo === '14'
+        for (const caminho of ['/contas', '/lotes', '/instituicoes', '/previa?mes=' + mes]) {
+          assert.equal((await consultar(prefix + caminho)).statusCode, financeiro ? 200 : 403, caminho)
+        }
+        for (const caminho of ['/contas', '/lotes', '/lotes/' + id + '/conferir', '/lotes/' + id + '/aprovar']) {
+          const tentativa = await app.inject({
+            url: prefix + caminho,
+            method: 'POST',
+            headers: credencial,
+            payload: {},
+          })
+          assert.equal(tentativa.statusCode, financeiro ? 400 : 403, caminho)
+        }
+        if (financeiro) {
+          const cruzada = await app.inject({
+            url: prefix + '/contas',
+            method: 'POST',
+            headers: credencial,
+            payload: {
+              funcionario_id: beta.slice(0, -2) + '31',
+              banco_ispb: '00000000',
+              agencia: '0001',
+              numero: '00001234',
+              digito: '0',
+              tipo: 'corrente',
+            },
+          })
+          assert.equal(cruzada.statusCode, 400)
+        }
+        if (sufixo === '12') {
+          const vinculadas = (await consultar('/api/v1/obras/minhas')).json().data
+          assert(vinculadas.length > 0)
+          for (const obra of vinculadas) {
+            assert(!('valor_contrato' in obra))
+            assert(!('lucro_esperado' in obra))
+          }
+        }
+      }
+      const chaves = [body.chave, randomUUID(), randomUUID(), randomUUID()]
+      const respostas = await Promise.all(
+        chaves.map((chave) =>
+          app.inject({
+            method: 'POST',
+            url: prefix + '/lotes',
+            headers,
+            payload: { ...body, chave },
+          })
+        )
+      )
+      const vencedores = respostas.filter((r) => r.statusCode >= 200 && r.statusCode < 300)
+      assert.equal(vencedores.length, 1, JSON.stringify(respostas.map((r) => r.statusCode)))
+      assert.equal(respostas.filter((r) => r.statusCode === 409 && r.json().code === 'REVISAR_FOLHA').length, 3)
+      const vencedor = vencedores[0]
+      assert(vencedor)
+      const chaveVencedora = chaves[respostas.indexOf(vencedor)]
+      assert(chaveVencedora)
+      body.chave = chaveVencedora
+      const lotes = await Promise.all(Array.from({ length: 4 }, () => post('/lotes', body)))
+      assert.equal(lotes[0].lote_id, vencedor.json().data.lote_id)
+      assert.equal(new Set(lotes.map((l) => l.lote_id)).size, 1)
+      const lote = '/lotes/' + lotes[0].lote_id
+      assert.equal((await get('/lotes?mes=' + mes)).json().data.lotes.length, 1)
+      const itens = []
+      for (const { funcionario_id } of previa.funcionarios) {
+        const conta = await post('/contas', {
+          funcionario_id,
+          banco_ispb: '00000000',
+          agencia: '0001',
+          numero: '0000456' + itens.length,
+          digito: '0',
+          tipo: 'corrente',
+        })
+        itens.push({ funcionario_id, conta_id: conta.id, desconto: '0.01', motivo: 'Teste' })
+      }
+      const revisao = { origem: resposta.json().data.id, itens }
+      const confirmacao = await post(lote + '/conferir', revisao)
+      assert.equal(
+        Math.round(Number(confirmacao.liquido) * 100),
+        Math.round(Number(previa.total_bruto) * 100) - itens.length
+      )
+      await post(lote + '/aprovar', { ...revisao, confirmacao })
+      assert.deepEqual((await get(lote + '/aprovacao')).json().data.resumo, confirmacao)
+      assert.equal((await app.inject({ url: prefix + lote + '/aprovacao', headers: headersBeta })).statusCode, 404)
+      const pessoa = id.slice(0, -2) + '33'
+      const norte = id.slice(0, -2) + '21'
+      const equipe = '/api/v1/funcionarios'
+      const caminho = equipe + '/' + pessoa
+      const alocacoes = caminho + '/alocacoes'
+      const engenheiro = id.slice(0, -2) + '12'
+      const sessaoEng = await criarSessao({ tipo: 'usuario', id: engenheiro, empresaId: empresa_id })
+      const eng = {
+        authorization:
+          'Bearer ' + app.jwt.sign({ sid: sessaoEng.sessaoId, sub: engenheiro, empresa_id, tipo: 'usuario' }),
+      }
+      const lerEng = (url: string) => app.inject({ url, headers: eng })
+      const vincular = (obra_id: string, inicio: string) =>
+        app.inject({
+          url: alocacoes,
+          headers,
+          method: 'POST',
+          payload: { obra_id, inicio },
+        })
+      assert.equal((await lerEng(caminho)).statusCode, 403)
+      assert.equal((await lerEng(alocacoes)).statusCode, 403)
+      assert.equal((await vincular(norte.replace(/^a/, 'b'), '2026-12-01')).statusCode, 404)
+      const simultaneos = await Promise.all([vincular(norte, '2026-12-01'), vincular(norte, '2026-12-01')])
+      assert.deepEqual(simultaneos.map((r) => r.statusCode).sort(), [201, 409])
+      const vinculo = simultaneos.find((r) => r.statusCode === 201)?.json().data
+      assert.equal(vinculo.criado_por, id)
+      assert.equal((await lerEng(caminho)).statusCode, 200)
+      const equipeEng = await lerEng(equipe + '/?obra_id=' + norte)
+      assert.equal(equipeEng.statusCode, 200, equipeEng.body)
+      assert(equipeEng.json().data.some((f: { id: string }) => f.id === pessoa))
+      assert.deepEqual((await lerEng(caminho + '/medicoes')).json().data, [])
+      const medir = (data: string) =>
+        app.inject({
+          url: obras + '/' + norte + '/medicoes',
+          headers,
+          method: 'POST',
+          payload: { funcionario_id: pessoa, servico_id: id.slice(0, -2) + '41', quantidade: 1, data },
+        })
+      assert.equal((await medir('2026-11-30')).statusCode, 409)
+      const medida = await medir('2026-12-03')
+      assert.equal(medida.statusCode, 201, medida.body)
+      const encerrar = (fim: string) =>
+        app.inject({
+          url: alocacoes + '/' + vinculo.id,
+          headers,
+          method: 'PATCH',
+          payload: { fim, motivo: 'Fim da etapa' },
+        })
+      assert.equal((await encerrar('2026-12-02')).statusCode, 409)
+      const encerrado = await encerrar('2026-12-03')
+      assert.equal(encerrado.statusCode, 200, encerrado.body)
+      assert.equal(encerrado.json().data.encerrado_por, id)
+      assert.equal((await encerrar('2026-12-04')).statusCode, 409)
+      assert.equal((await medir('2026-12-04')).statusCode, 409)
+      assert.equal((await lerEng(caminho)).statusCode, 403)
+      assert.equal((await vincular(norte, '2026-12-03')).statusCode, 409)
+      assert.equal((await vincular(norte, '2026-12-04')).statusCode, 201)
+      assert.equal((await app.inject({ url: alocacoes, headers })).json().data.length, 3)
+      assert.equal((await app.inject({ url: alocacoes, headers: headersBeta })).statusCode, 404)
+      const todas = await app.inject({ url: equipe + '/', headers })
+      assert.equal(todas.statusCode, 200)
+      assert.equal(todas.json().data.find((f: { id: string }) => f.id === pessoa).obra_ids.length, 2)
+      const cadastro = (obra_id: string) =>
+        app.inject({
+          method: 'POST',
+          url: equipe + '/',
+          headers,
+          payload: { nome: 'Pessoa de teste', tipo_pagamento: 'POR_PRODUCAO', obra_id },
+        })
+      assert.equal((await cadastro(norte.replace(/^a/, 'b'))).statusCode, 400)
+      const novo = await cadastro(norte)
+      assert.equal(novo.statusCode, 201)
+      const ficha = equipe + '/' + novo.json().data.id
+      const inicial = await app.inject({ url: ficha + '/alocacoes', headers })
+      assert.equal(inicial.json().data[0].criado_por, id)
+      const alterar = (payload: object) => app.inject({ url: ficha, method: 'PATCH', headers, payload })
+      assert.equal((await alterar({ funcao: 'Pedreiro' })).statusCode, 200)
+      assert.equal((await alterar({ obra_id: criada.id })).statusCode, 409)
+      const salvo = await app.inject({ url: ficha, headers })
+      assert.equal(salvo.json().data.funcao, 'Pedreiro')
+      assert(!('codigo_acesso' in salvo.json().data))
+      assert(!('codigo_acesso_hash' in salvo.json().data))
+      assert(!('obra_id' in (await lerEng(caminho)).json().data))
+      console.log('OK alocações, concorrência, visibilidade, medições e histórico')
+      await revogarSessao(sid, 'teste')
+      assert.equal((await get('/contas')).statusCode, 401)
+      const segunda = await buildApp()
+      try {
+        const { criarClienteApi, criarLeituraFolha } = await import('@brain-master/api-client')
+        const novaSessao = await criarSessao({ tipo: 'usuario', id, empresaId: empresa_id })
+        const renovar = () =>
+          segunda.inject({
+            url: '/api/v1/auth/sessao/renovar',
+            method: 'POST',
+            payload: { refresh_token: novaSessao.refreshToken },
+          })
+        const renovada = await renovar()
+        assert.equal(renovada.statusCode, 200)
+        const leitor = (authorization: string) =>
+          criarLeituraFolha(
+            criarClienteApi({
+              baseUrl: 'http://127.0.0.1',
+              fetch: async (destino) => {
+                const alvo = new URL(String(destino))
+                const r = await segunda.inject({ url: alvo.pathname + alvo.search, headers: { authorization } })
+                return new Response(r.body, { status: r.statusCode, headers: { 'content-type': 'application/json' } })
+              },
+            })
+          )
+        const folha = leitor('Bearer ' + renovada.json().data.access_token)
+        const historico = await folha.historico(1, mes)
+        assert.equal(historico.lotes.length, 1)
+        assert.equal(historico.lotes[0]?.id, vencedor.json().data.lote_id)
+        assert.equal(historico.lotes[0]?.total_bruto, previa.total_bruto)
+        assert.equal((await folha.historico(2, mes)).lotes.length, 0)
+        assert.equal((await folha.contas()).length, itens.length + 1)
+        assert((await folha.instituicoes()).some((b) => b.ispb === '00000000'))
+        const outros = leitor(headersBeta.authorization)
+        assert.equal((await outros.historico(1, mes)).lotes.length, 0)
+        assert.equal((await outros.contas()).length, 0)
+        assert.equal((await renovar()).statusCode, 401)
+        await assert.rejects(folha.contas(), { statusCode: 401 })
+        for (let i = 0; i < 11; i++) {
+          const r = await (i % 2 ? segunda : app).inject({
+            method: 'POST',
+            url: '/api/v1/auth/cadastro',
+            payload: {},
+          })
+          assert.equal(r.statusCode, i < 10 ? 400 : 429, r.body)
+          if (i === 10) assert(Number(r.headers['retry-after']) > 0)
+        }
+      } finally {
+        await segunda.close()
+      }
+      await app.close()
+      console.log('OK sessão, máscara, lote simultâneo, histórico, líquido, aprovação e revogação')
+    } finally {
+      docker('stop', nome)
+      docker('rm', nome)
+    }
+  } finally {
+    docker('exec', db, 'dropdb', '-U', 'postgres', base)
+  }
+}
+teste().catch((e) => {
+  console.error(e.name, e.code, e.stderr?.toString().match(/ERROR: .*/)?.[0] ?? e.message.split('\n')[0].slice(0, 130))
+  process.exitCode = 1
+})

@@ -14,7 +14,14 @@ import { useFuncionarios } from '@/data/hooks'
 import { brl, dataCurta } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { EquipeReal } from '@/components/domain/EquipeReal'
+
 export default function FuncionariosPage() {
+  return MODO_DEMONSTRACAO ? <FuncionariosPageDemo /> : <EquipeReal />
+}
+
+function FuncionariosPageDemo() {
   const perfil = useAuthStore((s) => s.usuario?.perfil)
   const { data, isLoading, error } = useFuncionarios()
   const [busca, setBusca] = React.useState('')

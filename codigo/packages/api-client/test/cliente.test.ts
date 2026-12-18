@@ -94,10 +94,18 @@ describe('criarClienteApi', () => {
 describe('criarRepositorioApi (Sprint 1: estrutura sem integração)', () => {
   const repo = criarRepositorioApi(criarClienteApi({ baseUrl: 'https://api.teste', fetch: async () => resposta(200, {}) }))
 
-  it('expõe todas as operações do contrato e responde NAO_IMPLEMENTADO', async () => {
+  it('consulta a contagem no servidor sem transferir a fila', async () => {
+    const buscar = vi.fn(async () => resposta(200, { data: { aprovacoes: 3 } }))
+    const api = criarRepositorioApi(criarClienteApi({ baseUrl: '/api/proxy', fetch: buscar }))
+    expect(await api.contarPendencias()).toEqual({ aprovacoes: 3 })
+    expect(buscar).toHaveBeenCalledWith('/api/proxy/api/v1/medicoes/pendentes/contagem', expect.anything())
+  })
+
+  it('expõe o contrato e recusa operações ainda não integradas', async () => {
     for (const op of OPERACOES_REPOSITORIO) {
       const fn = (repo as unknown as Record<string, () => Promise<unknown>>)[op]
       expect(typeof fn, op).toBe('function')
+      if (op === 'contarPendencias') continue
       await expect(fn(), op).rejects.toMatchObject({ code: 'NAO_IMPLEMENTADO' })
     }
   })

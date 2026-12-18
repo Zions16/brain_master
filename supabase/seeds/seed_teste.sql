@@ -94,14 +94,14 @@ BEGIN
     ('b0000000-0000-4000-8000-000000000021', 'b0000000-0000-4000-8000-000000000012');
 
   -- ── Funcionários ────────────────────────────────────────────────────────────
-  INSERT INTO public.funcionario (id, empresa_id, obra_id, nome, funcao, tipo_pagamento, ativo, codigo_acesso_hash, codigo_acesso_gerado_em) VALUES
-    ('a0000000-0000-4000-8000-000000000031', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000021',
+  INSERT INTO public.funcionario (created_at, id, empresa_id, obra_id, nome, funcao, tipo_pagamento, ativo, codigo_acesso_hash, codigo_acesso_gerado_em) VALUES
+    (DATE '2026-10-01', 'a0000000-0000-4000-8000-000000000031', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000021',
       'Funcionário Alfa 1', 'Pedreiro',  'POR_PRODUCAO', TRUE, encode(extensions.hmac('FUN-TSTA2222', v_segredo, 'sha256'), 'hex'), now()),
-    ('a0000000-0000-4000-8000-000000000032', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000021',
+    (DATE '2026-10-01', 'a0000000-0000-4000-8000-000000000032', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000021',
       'Funcionária Alfa 2', 'Pintora',   'POR_PRODUCAO', TRUE, encode(extensions.hmac('FUN-TSTA3333', v_segredo, 'sha256'), 'hex'), now()),
-    ('a0000000-0000-4000-8000-000000000033', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000022',
+    (DATE '2026-10-01', 'a0000000-0000-4000-8000-000000000033', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000022',
       'Funcionário Alfa 3', 'Servente',  'POR_PRODUCAO', TRUE, encode(extensions.hmac('FUN-TSTA4444', v_segredo, 'sha256'), 'hex'), now()),
-    ('b0000000-0000-4000-8000-000000000031', 'b0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000021',
+    (DATE '2026-10-01', 'b0000000-0000-4000-8000-000000000031', 'b0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000021',
       'Funcionário Beta 1', 'Pedreiro',  'POR_PRODUCAO', TRUE, encode(extensions.hmac('FUN-TSTB2222', v_segredo, 'sha256'), 'hex'), now());
 
   -- ── Serviços ────────────────────────────────────────────────────────────────
