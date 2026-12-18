@@ -49,11 +49,11 @@ BEGIN
     ('a0000000-0000-0000-0000-000000000100', 'a0000000-0000-0000-0000-000000000010'),
     ('b0000000-0000-0000-0000-000000000200', 'b0000000-0000-0000-0000-000000000020');
 
-  INSERT INTO public.funcionario (id, empresa_id, nome, funcao) VALUES
+  INSERT INTO public.funcionario (id, empresa_id, obra_id, nome, funcao) VALUES
     ('a0000000-0000-0000-0000-000000001000'::uuid,
-     'a0000000-0000-0000-0000-000000000001', '_TEST_ Func Alpha', 'Pedreiro'),
+     'a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000100', '_TEST_ Func Alpha', 'Pedreiro'),
     ('b0000000-0000-0000-0000-000000002000'::uuid,
-     'b0000000-0000-0000-0000-000000000002', '_TEST_ Func Beta', 'Pedreiro');
+     'b0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000200', '_TEST_ Func Beta', 'Pedreiro');
 
   INSERT INTO public.servico (id, obra_id, nome, unidade_medida, valor_pagamento) VALUES
     ('a0000000-0000-0000-0000-000000010000'::uuid,

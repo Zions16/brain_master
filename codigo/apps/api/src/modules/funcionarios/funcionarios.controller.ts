@@ -25,7 +25,8 @@ export async function handleBuscarFuncionario(request: FastifyRequest<{ Params: 
   try {
     const funcionario = await funcionariosService.buscarFuncionario(request.params.id, request.usuario.empresa_id)
     if (request.usuario.perfil === 'ENGENHEIRO') {
-      const { obra_id: _legada, ...dados } = funcionario
+      const dados = { ...funcionario }
+      delete dados.obra_id
       return reply.send({ data: dados })
     }
     return reply.send({ data: funcionario })

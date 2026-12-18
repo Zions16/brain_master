@@ -397,6 +397,34 @@ async function teste() {
       assert(!('codigo_acesso_hash' in salvo.json().data))
       assert(!('obra_id' in (await lerEng(caminho)).json().data))
       console.log('OK alocações, concorrência, visibilidade, medições e histórico')
+      const rotaEng = '/api/v1/engenheiros'
+      const gerar = rotaEng + '/' + engenheiro + '/regenerar-token'
+      const remover = rotaEng + '/' + engenheiro + '/revogar-codigo'
+      const gerenciar = (url: string, credencial = headers) => app.inject({ method: 'POST', url, headers: credencial })
+      assert.equal((await gerenciar(gerar, eng)).statusCode, 403)
+      assert.equal((await gerenciar(gerar, headersBeta)).statusCode, 404)
+      assert.equal((await gerenciar(remover, headersBeta)).statusCode, 404)
+      assert.equal((await gerenciar(rotaEng + '/invalido/regenerar-token')).statusCode, 400)
+      assert.equal((await app.inject({ url: rotaEng, method: 'POST', headers, payload: { nome: '   ' } })).statusCode, 400)
+      const gerado = await gerenciar(gerar)
+      assert.equal(gerado.statusCode, 200)
+      assert.equal(gerado.headers['cache-control'], 'no-store')
+      assert.equal((await lerEng(caminho)).statusCode, 401)
+      const codigo = gerado.json().data.codigo_acesso
+      const relacao = await app.inject({ url: rotaEng, headers })
+      assert.equal(relacao.statusCode, 200)
+      assert(!relacao.body.includes(codigo) && !relacao.body.includes('codigo_acesso_hash'))
+      const entrar = () => app.inject({ method: 'POST', url: '/api/v1/auth/token-login', payload: { token: codigo } })
+      const login = await entrar()
+      assert.equal(login.statusCode, 200)
+      const perfilEng = () => app.inject({ url: '/api/v1/auth/eu', headers: {
+        authorization: 'Bearer ' + login.json().data.access_token,
+      } })
+      assert.equal((await perfilEng()).statusCode, 200)
+      assert.equal((await gerenciar(remover)).statusCode, 204)
+      assert.equal((await perfilEng()).statusCode, 401)
+      assert.equal((await entrar()).statusCode, 401)
+      console.log('OK código de engenheiro, login, isolamento e revogação')
       await revogarSessao(sid, 'teste')
       assert.equal((await get('/contas')).statusCode, 401)
       const segunda = await buildApp()

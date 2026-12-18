@@ -88,6 +88,7 @@ export async function regenerarToken(id: string, empresaId: string): Promise<Eng
     .eq('id', id)
     .eq('empresa_id', empresaId)
     .eq('perfil', 'ENGENHEIRO')
+    .eq('ativo', true)
     .maybeSingle()
 
   if (errBusca || !existe) throw { statusCode: 404, message: 'Engenheiro não encontrado' }
@@ -99,6 +100,8 @@ export async function regenerarToken(id: string, empresaId: string): Promise<Eng
     .update({ codigo_acesso_hash: hash, codigo_acesso_gerado_em: geradoEm })
     .eq('id', id)
     .eq('empresa_id', empresaId)
+    .eq('perfil', 'ENGENHEIRO')
+    .eq('ativo', true)
     .select(COLUNAS)
     .single()
 
