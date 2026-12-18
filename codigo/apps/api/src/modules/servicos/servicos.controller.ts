@@ -27,7 +27,7 @@ export async function handleCriarServico(request: FastifyRequest<{ Params: ObraP
     return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
-    const servico = await servicosService.criarServico(body.data, request.params.obraId, request.usuario.empresa_id)
+    const servico = await servicosService.salvarServico(null, body.data, request.params.obraId, request.usuario.empresa_id, request.usuario.id)
     return reply.status(201).send({ data: servico })
   } catch (err) {
     return responderErro(reply, err)
@@ -40,7 +40,7 @@ export async function handleEditarServico(request: FastifyRequest<{ Params: Serv
     return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
-    const servico = await servicosService.editarServico(request.params.id, body.data, request.params.obraId, request.usuario.empresa_id)
+    const servico = await servicosService.salvarServico(request.params.id, body.data, request.params.obraId, request.usuario.empresa_id, request.usuario.id)
     return reply.send({ data: servico })
   } catch (err) {
     return responderErro(reply, err)
@@ -51,6 +51,16 @@ export async function handleDesativarServico(request: FastifyRequest<{ Params: S
   try {
     await servicosService.desativarServico(request.params.id, request.params.obraId, request.usuario.empresa_id)
     return reply.status(204).send()
+  } catch (err) {
+    return responderErro(reply, err)
+  }
+}
+
+export async function handleHistoricoPrecos(request: FastifyRequest<{ Params: ServicoParams }>, reply: FastifyReply) {
+  if (!podeVerFinanceiro(request.usuario)) return reply.code(403).send({ code: 'SEM_PERMISSAO' })
+  try {
+    const data = await servicosService.historicoPrecos(request.params.id, request.params.obraId, request.usuario.empresa_id)
+    return reply.header('Cache-Control', 'no-store').send({ data })
   } catch (err) {
     return responderErro(reply, err)
   }

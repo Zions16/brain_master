@@ -5,7 +5,7 @@
 --     isolamento entre empresas e os mesmos alcances por perfil.
 -- Usa o seed de teste; tudo em ROLLBACK.
 BEGIN;
-SELECT plan(64);
+SELECT plan(67);
 
 -- ─── Dados de apoio (postgres) ──────────────────────────────────────────────
 -- Funcionário 1 da Alfa, Obra Norte, Alvenaria (R$ 28,00), janeiro/2028.
@@ -147,7 +147,11 @@ SELECT is(
   84.00::numeric, 'D1: aprovada, a versão corrigida entra no pagamento pendente do período (3 × R$ 28,00)');
 
 -- RN-001: reajuste de preço posterior não vale para a correção
-UPDATE public.servico SET valor_pagamento = 30.00 WHERE id = 'a0000000-0000-4000-8000-000000000041';
+DO $$ BEGIN
+  PERFORM public.bm_salvar_servico('a0000000-0000-4000-8000-000000000001',
+    'a0000000-0000-4000-8000-000000000021','a0000000-0000-4000-8000-000000000011',
+    'a0000000-0000-4000-8000-000000000041','{"valor_pagamento":30,"motivo":"Reajuste de teste"}');
+END $$;
 SELECT is(
   (public.bm_corrigir_medicao('d1000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000021', 6, 'Recontagem do mês de março', 'a0000000-0000-4000-8000-000000000011')).valor_calculado,
   168.00::numeric, 'D1/RN-001: a correção usa o preço da medição original (6 × R$ 28,00), não o reajustado');
@@ -327,5 +331,14 @@ SELECT is(
       AND roles <> '{authenticated}'),
   0, 'D2: as políticas de obra/obra_usuario valem só para authenticated');
 
+SELECT throws_ok(
+  $$ UPDATE public.servico_preco_historico SET motivo='Troca' WHERE servico_id='a0000000-0000-4000-8000-000000000041' $$,
+  'P0001', 'HISTORICO_IMUTAVEL', 'Reajuste registrado não pode ser reescrito');
+SELECT throws_ok(
+  $$ DELETE FROM public.servico_preco_historico WHERE servico_id='a0000000-0000-4000-8000-000000000041' $$,
+  'P0001', 'HISTORICO_IMUTAVEL', 'Histórico de preços não pode ser apagado');
+SELECT is(
+  (SELECT valor_calculado FROM public.medicao WHERE id='d1000000-0000-4000-8000-000000000003'),
+  140.00::numeric, 'Reajuste não altera valor original medido');
 SELECT * FROM finish();
 ROLLBACK;

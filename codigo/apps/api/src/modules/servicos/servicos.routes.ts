@@ -4,6 +4,7 @@ import { exigir } from '../../middlewares/autorizar'
 import { exigirObra } from '../../lib/acesso'
 import {
   handleListarServicos,
+  handleHistoricoPrecos,
   handleCriarServico,
   handleEditarServico,
   handleDesativarServico,
@@ -16,6 +17,10 @@ export async function servicosRoutes(app: FastifyInstance) {
     // COMPRAS não vê preços de mão de obra (RN-033); escopo por obra (RN-031/RN-032)
     preHandler: [exigir('servicos.ver'), exigirObra('servicos.ver')],
     handler: handleListarServicos,
+  })
+  app.get('/:obraId/servicos/:id/precos', {
+    preHandler: [exigir('servicos.ver'), exigirObra('servicos.ver')],
+    handler: handleHistoricoPrecos,
   })
   app.post('/:obraId/servicos', {
     preHandler: [exigir('servicos.gerenciar'), exigirObra('servicos.gerenciar')],

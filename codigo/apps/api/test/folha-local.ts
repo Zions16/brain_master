@@ -397,6 +397,38 @@ async function teste() {
       assert(!('codigo_acesso_hash' in salvo.json().data))
       assert(!('obra_id' in (await lerEng(caminho)).json().data))
       console.log('OK alocações, concorrência, visibilidade, medições e histórico')
+      const servicos = obras + '/' + norte + '/servicos'
+      const cadastroServico = await app.inject({
+        method: 'POST',
+        url: servicos,
+        headers,
+        payload: {
+          nome: 'Pintura teste',
+          unidade_medida: 'M2',
+          valor_pagamento: '15.0000000001',
+          valor_cobranca: '20.00',
+        },
+      })
+      assert.equal(cadastroServico.statusCode, 201, cadastroServico.body)
+      const servico = servicos + '/' + cadastroServico.json().data.id
+      const precos = (credencial = headers) => app.inject({ url: servico + '/precos', headers: credencial })
+      const ajustar = (payload: object) => app.inject({ method: 'PATCH', url: servico, headers, payload })
+      assert.equal((await precos(eng)).statusCode, 403)
+      assert.equal((await precos(headersBeta)).statusCode, 404)
+      assert.equal((await ajustar({ valor_pagamento: '16' })).statusCode, 400)
+      assert.equal((await ajustar({ valor_pagamento: '16.00000000001', motivo: 'Inválido' })).statusCode, 400)
+      assert.equal((await ajustar({ nome: 'Pintura nova' })).statusCode, 200)
+      assert.equal((await ajustar({ valor_pagamento: '16.1234567891', motivo: 'Reajuste anual' })).statusCode, 200)
+      const hist = await precos()
+      assert.equal(hist.statusCode, 200, hist.body)
+      const linhas = hist.json().data
+      assert.equal(linhas.length, 2)
+      assert.equal(linhas[0].valor_pagamento, '16.1234567891')
+      assert.equal(linhas[0].motivo, 'Reajuste anual')
+      assert.equal(linhas[0].autor, id)
+      assert.equal(linhas[1].valor_pagamento, '15.0000000001')
+      assert.equal(linhas[1].autor, id)
+      console.log('OK cadastro e histórico de preços, motivo, isolamento e precisão')
       const rotaEng = '/api/v1/engenheiros'
       const gerar = rotaEng + '/' + engenheiro + '/regenerar-token'
       const remover = rotaEng + '/' + engenheiro + '/revogar-codigo'
@@ -405,7 +437,10 @@ async function teste() {
       assert.equal((await gerenciar(gerar, headersBeta)).statusCode, 404)
       assert.equal((await gerenciar(remover, headersBeta)).statusCode, 404)
       assert.equal((await gerenciar(rotaEng + '/invalido/regenerar-token')).statusCode, 400)
-      assert.equal((await app.inject({ url: rotaEng, method: 'POST', headers, payload: { nome: '   ' } })).statusCode, 400)
+      assert.equal(
+        (await app.inject({ url: rotaEng, method: 'POST', headers, payload: { nome: '   ' } })).statusCode,
+        400
+      )
       const gerado = await gerenciar(gerar)
       assert.equal(gerado.statusCode, 200)
       assert.equal(gerado.headers['cache-control'], 'no-store')
@@ -417,9 +452,13 @@ async function teste() {
       const entrar = () => app.inject({ method: 'POST', url: '/api/v1/auth/token-login', payload: { token: codigo } })
       const login = await entrar()
       assert.equal(login.statusCode, 200)
-      const perfilEng = () => app.inject({ url: '/api/v1/auth/eu', headers: {
-        authorization: 'Bearer ' + login.json().data.access_token,
-      } })
+      const perfilEng = () =>
+        app.inject({
+          url: '/api/v1/auth/eu',
+          headers: {
+            authorization: 'Bearer ' + login.json().data.access_token,
+          },
+        })
       assert.equal((await perfilEng()).statusCode, 200)
       assert.equal((await gerenciar(remover)).statusCode, 204)
       assert.equal((await perfilEng()).statusCode, 401)
