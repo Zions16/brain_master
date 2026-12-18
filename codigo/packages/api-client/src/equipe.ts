@@ -1,4 +1,21 @@
+import type { Convite, UsuarioDaEmpresa } from '@brain-master/contracts'
 import type { ClienteApi } from './cliente'
+
+type CodigoEngenheiro = { id: string; nome: string; codigo_acesso: string }
+function acessos(cliente: ClienteApi) {
+  const engenheiros = '/api/v1/engenheiros'
+  const convites = '/api/v1/convites'
+  return {
+    usuarios: () => cliente.get<UsuarioDaEmpresa[]>('/api/v1/usuarios'),
+    engenheiro: (nome: string) => cliente.post<CodigoEngenheiro>(engenheiros, { nome: nome.trim() }),
+    renovar: (id: string) => cliente.post<CodigoEngenheiro>(engenheiros + '/' + encodeURIComponent(id) + '/regenerar-token'),
+    revogar: (id: string) => cliente.post<void>(engenheiros + '/' + encodeURIComponent(id) + '/revogar-codigo'),
+    convites: () => cliente.get<Convite[]>(convites),
+    convidar: (email: string, perfil: Convite['perfil']) =>
+      cliente.post<Convite>(convites, { email: email.trim().toLowerCase(), perfil }),
+    cancelar: (id: string) => cliente.delete<void>(convites + '/' + encodeURIComponent(id)),
+  }
+}
 
 export const formasEquipe = { POR_PRODUCAO: 'Por produção', DIARIA: 'Diária', HORA: 'Hora', MISTO: 'Misto' }
 export type CadastroEquipe = {
@@ -26,6 +43,7 @@ export function criarEquipe(cliente: ClienteApi) {
   const pessoa = (id: string) => base + '/' + encodeURIComponent(id)
   const vinculos = (id: string) => pessoa(id) + '/alocacoes'
   return {
+    acessos: acessos(cliente),
     listar: () => cliente.get<PessoaEquipe[]>(base),
     buscar: (id: string) => cliente.get<PessoaEquipe>(pessoa(id)),
     obras: () => cliente.get<{ id: string; nome: string; status: string }[]>('/api/v1/obras'),

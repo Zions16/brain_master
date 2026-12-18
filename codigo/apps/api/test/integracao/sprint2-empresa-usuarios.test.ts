@@ -39,6 +39,31 @@ beforeAll(async () => {
   func1 = (await loginCodigo(ALFA.func1.codigo)).access_token
 })
 
+describe('Cadastro de engenheiro com Auth local', () => {
+  it('cria conta de campo, autentica, isola a empresa e revoga o acesso', async () => {
+    const rota = V1 + '/engenheiros'
+    const corpo = { nome: 'Engenheira de teste' }
+    expect((await chamar('POST', rota, { token: financeiroA, corpo })).status).toBe(403)
+    const criado = await chamar('POST', rota, { token: gestorA, corpo })
+    expect(criado.status).toBe(201)
+    const { id, codigo_acesso } = criado.corpo.data as { id: string; codigo_acesso: string }
+    expect(Boolean(id && codigo_acesso?.startsWith('ENG-'))).toBe(true)
+    const entrar = () => chamar('POST', V1 + '/auth/token-login', { corpo: { token: codigo_acesso }, ip: novoIp() })
+    const login = await entrar()
+    expect(login.status).toBe(200)
+    const sessao = login.corpo.data as { access_token: string; usuario: { id: string; perfil: string; empresa_id: string } }
+    expect(sessao.usuario).toMatchObject({ id, perfil: 'ENGENHEIRO', empresa_id: ALFA.empresa })
+    const usuarios = await chamar('GET', V1 + '/usuarios', { token: gestorA })
+    expect(JSON.stringify(usuarios.corpo).includes(codigo_acesso)).toBe(false)
+    expect(lista<{ id: string }>(usuarios).some(u => u.id === id)).toBe(true)
+    const revogar = rota + '/' + id + '/revogar-codigo'
+    expect((await chamar('POST', revogar, { token: gestorB })).status).toBe(404)
+    expect((await chamar('POST', revogar, { token: gestorA })).status).toBe(204)
+    expect((await entrar()).status).toBe(401)
+    expect((await chamar('GET', V1 + '/auth/eu', { token: sessao.access_token })).status).toBe(401)
+  })
+})
+
 describe('Empresa — sempre a do usuário autenticado', () => {
   it('cada perfil vê a própria empresa', async () => {
     for (const t of [gestorA, financeiroA, comprasA, eng1, func1]) {
