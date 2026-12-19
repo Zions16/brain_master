@@ -107,7 +107,7 @@ SELECT results_eq(
        FROM public.medicao_historico
       WHERE medicao_id IN (SELECT medicao_id FROM public.bm_versoes_medicao('d1000000-0000-4000-8000-000000000001'))
       ORDER BY 1 DESC, 2 $$,
-  $$ VALUES (true, 'quantidade'::text, '10.00'::text, '12'::text),
+  $$ VALUES (true, 'quantidade'::text, '10.000000'::text, '12'::text),
             (true, 'status', 'ativa', 'corrigida'),
             (true, 'substituida_por', 'd1000000-0000-4000-8000-000000000001', (SELECT id::text FROM _v WHERE nome = 'nova')),
             (true, 'valor_calculado', '280.00', '336.00'),
