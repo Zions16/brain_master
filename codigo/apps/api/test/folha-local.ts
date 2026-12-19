@@ -549,6 +549,40 @@ async function teste() {
       assert.equal(linhas[1].valor_pagamento, '15.0000000001')
       assert.equal(linhas[1].autor, id)
       console.log('OK cadastro e histórico de preços, motivo, isolamento e precisão')
+      const lancamentos = obras + '/' + norte + '/medicoes'
+      const lancar = (quantidade: number) => app.inject({
+        url: lancamentos, method: 'POST', headers,
+        payload: { funcionario_id: pessoa, servico_id: pint.id, quantidade, data: '2026-12-06' },
+      })
+      assert.equal((await ajustar({ valor_pagamento: '1.005', valor_cobranca: '2.675', motivo: 'Precisão inicial' })).statusCode, 200)
+      const original = await lancar(1)
+      assert.equal(original.statusCode, 201, original.body)
+      const primeira = original.json().data
+      assert.equal(primeira.valor_calculado, 1.01)
+      assert.equal(primeira.valor_cobranca_calculado, 2.68)
+      // Os preços novos reproduzem os centavos anteriores para uma unidade.
+      assert.equal((await ajustar({ valor_pagamento: '1.0099', valor_cobranca: '2.6799', motivo: 'Segundo preço' })).statusCode, 200)
+      const corrigir = async (medicao: string, quantidade: number) => {
+        const r = await app.inject({ url: lancamentos + '/' + medicao + '/corrigir', headers, method: 'PATCH',
+          payload: { quantidade, motivo: 'Conferência após reajuste' } })
+        assert.equal(r.statusCode, 200, r.body)
+        return r.json().data
+      }
+      const segundaVersao = await corrigir(primeira.id, 100)
+      assert.equal(segundaVersao.valor_calculado, 100.5)
+      assert.equal(segundaVersao.valor_cobranca_calculado, 267.5)
+      const terceiraVersao = await corrigir(segundaVersao.id, 200)
+      assert.equal(terceiraVersao.valor_calculado, 201)
+      assert.equal(terceiraVersao.valor_cobranca_calculado, 535)
+      const recente = (await lancar(100)).json().data
+      assert.equal(recente.valor_calculado, 100.99)
+      assert.equal(recente.valor_cobranca_calculado, 267.99)
+      assert.equal((await app.inject({ url: lancamentos + '/' + primeira.id, headers })).json().data.valor_calculado, 1.01)
+      assert.equal((await ajustar({ valor_pagamento: '1.0049999999', valor_cobranca: '5000', motivo: 'Limite do centavo' })).statusCode, 200)
+      assert.equal((await lancar(1)).json().data.valor_calculado, 1)
+      assert.equal((await lancar(0.000001)).json().data.valor_cobranca_calculado, 0.01)
+      assert.equal((await lancar(0.0000001)).statusCode, 400)
+      console.log('OK preços congelados em três versões, arredondamento e reajuste')
       const rotaEng = '/api/v1/engenheiros'
       const gerar = rotaEng + '/' + engenheiro + '/regenerar-token'
       const remover = rotaEng + '/' + engenheiro + '/revogar-codigo'

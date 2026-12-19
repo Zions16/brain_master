@@ -147,7 +147,7 @@ export async function registrarMedicao(
 
   const { data: servico, error: servError } = await supabase
     .from('servico')
-    .select('id, valor_pagamento, valor_cobranca, ativo')
+    .select('id, ativo')
     .eq('id', input.servico_id)
     .eq('obra_id', obraId)
     .single()
@@ -155,11 +155,7 @@ export async function registrarMedicao(
   if (servError || !servico) throw { statusCode: 400, message: 'Serviço não encontrado nesta obra' }
   if (!servico.ativo) throw { statusCode: 400, message: 'Serviço inativo — não é possível registrar medição' }
 
-  const valor_calculado = Number((input.quantidade * servico.valor_pagamento).toFixed(2))
-  const valor_cobranca_calculado = servico.valor_cobranca
-    ? Number((input.quantidade * servico.valor_cobranca).toFixed(2))
-    : null
-
+  // O banco congela os preços e calcula ambos os totais em NUMERIC no INSERT.
   const status = usuarioPerfil === 'GESTOR' ? 'ativa' : 'pendente_aprovacao'
 
   const { data, error } = await supabase
@@ -169,8 +165,6 @@ export async function registrarMedicao(
       funcionario_id: input.funcionario_id,
       servico_id: input.servico_id,
       quantidade: input.quantidade,
-      valor_calculado,
-      valor_cobranca_calculado,
       data: input.data ?? new Date().toISOString().split('T')[0],
       medido_por: usuarioId,
       status,
@@ -179,6 +173,8 @@ export async function registrarMedicao(
     .select()
     .single()
 
+  if (error?.message === 'BM_SERVICO_INVALIDO') throw { statusCode: 409, message: 'Serviço indisponível. Atualize a lista.' }
+  if (error?.code === '22003') throw { statusCode: 400, message: 'O total excede o limite por medição.' }
   if (error?.message === 'BM_SEM_ALOCACAO') throw { statusCode: 409, message: 'Funcionário sem vínculo na obra na data da medição' }
   if (error || !data) throw { statusCode: 500, message: 'Erro ao registrar medição' }
   return data as Medicao
@@ -187,6 +183,8 @@ export async function registrarMedicao(
 /** Traduz os erros de regra das funções de medição do banco (prefixo BM_). */
 function erroDeMedicao(error: { message?: string } | null, padrao: string): unknown {
   const msg = error?.message ?? ''
+  if (msg === 'BM_PRECO_INDISPONIVEL') return { statusCode: 409, message: 'Confira o preço histórico antes de corrigir.' }
+  if ((error as { code?: string } | null)?.code === '22003') return { statusCode: 400, message: 'O total excede o limite por medição.' }
   if (msg.startsWith('BM_MEDICAO_NAO_ENCONTRADA')) return { statusCode: 404, message: 'Medição não encontrada' }
   if (msg.startsWith('BM_MEDICAO_CANCELADA')) return { statusCode: 400, message: 'Não é possível corrigir uma medição cancelada' }
   if (msg.startsWith('BM_MEDICAO_SUBSTITUIDA') || msg.startsWith('BM_MEDICAO_ENCERRADA')) {
