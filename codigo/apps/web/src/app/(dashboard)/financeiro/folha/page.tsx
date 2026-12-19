@@ -1,4 +1,6 @@
 'use client'
+import { MODO_DEMONSTRACAO } from '@/data'
+import PagamentosPage from '../pagamentos/page'
 import * as React from 'react'
 import Link from 'next/link'
 import { FileSpreadsheet, ListChecks, Printer } from 'lucide-react'
@@ -17,6 +19,10 @@ import { hojeISO } from '@/lib/dates'
 import { brl } from '@/lib/format'
 
 export default function FolhaPage() {
+  return MODO_DEMONSTRACAO ? <FolhaDemo /> : <PagamentosPage />
+}
+
+function FolhaDemo() {
   const [per, setPer] = React.useState<Periodicidade>('quinzenal')
   const periodos = React.useMemo(() => ultimosPeriodos(hojeISO(), per, per === 'semanal' ? 10 : 6), [per])
   const [idx, setIdx] = React.useState(1)

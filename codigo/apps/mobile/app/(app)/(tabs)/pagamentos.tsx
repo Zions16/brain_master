@@ -1,3 +1,4 @@
+import { FechamentoApi } from '@/components/domain/FechamentoApi'
 import { PessoalApi } from '@/components/domain/PessoalApi'
 import * as React from 'react'
 import { View } from 'react-native'
@@ -21,6 +22,7 @@ function Historico() {
   const { data, isLoading, error, refetch } = useHistoricoFolha(pagina)
   return <Tela abas>
     <Cabecalho titulo="Histórico da folha" subtitulo="O fechamento não confirma a transferência bancária." />
+    <FechamentoApi aoFechar={() => definir(1)} />
     {isLoading && <Carregando />}
     {error && <ErroEstado erro={error} aoTentar={refetch} />}
     {data?.lotes.length === 0 && <Vazio icone="credit-card" titulo="Nenhum lote encontrado" />}
@@ -37,11 +39,12 @@ function Historico() {
 
 export default function Pagamentos() {
   const perfil = usePerfil()
+  const usuario = useSessao(s => s.usuario)
   if (!MODO_DEMONSTRACAO && perfil === 'FUNCIONARIO') return <PessoalApi aba="pagamentos" />
   const historico = !MODO_DEMONSTRACAO && (perfil === 'GESTOR' || perfil === 'FINANCEIRO')
   return (
     <Restrito area="pagamentos">
-      {historico ? <Historico /> : <Lista />}
+      {historico ? <Historico key={usuario?.empresa_id+':'+usuario?.id+':'+perfil} /> : <Lista />}
     </Restrito>
   )
 }

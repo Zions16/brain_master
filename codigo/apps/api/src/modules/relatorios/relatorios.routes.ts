@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { FastifyInstance } from 'fastify'
 import { autenticar } from '../../middlewares/autenticar'
 import { exigir } from '../../middlewares/autorizar'
@@ -58,7 +59,7 @@ export async function relatoriosRoutes(app: FastifyInstance) {
     return { data: { lote_id: data } }
   })
 
-  app.get<{ Querystring: { mes?: string } }>('/folha/previa', {
+  app.get<{ Querystring: { mes?: string; preparar?: string } }>('/folha/previa', {
     preHandler: [exigir('pagamentos.ver')],
   }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store')
@@ -72,6 +73,7 @@ export async function relatoriosRoutes(app: FastifyInstance) {
     if (error || !data) {
       return reply.code(500).send({ statusCode: 500, code: 'FOLHA_INDISPONIVEL', message: 'Não foi possível conferir a folha' })
     }
+    if (request.query.preparar === '1') return { data: { mes, chave: randomUUID(), previa: data } }
     return { data: { mes, ...data } }
   })
 

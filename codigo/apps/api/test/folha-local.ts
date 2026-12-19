@@ -125,6 +125,23 @@ async function teste() {
             const caminho = new URL(r.url()).pathname
             if (caminho.startsWith('/api/')) console.log(r.method(), caminho)
           })
+          if (process.env.BM_FOLHA_WEB === '1') {
+            await pagina.clock.setFixedTime(new Date('2026-12-19T15:00:00Z'))
+            await pagina.goto(urlLocal + '/financeiro/pagamentos')
+            const botao = (name: string) => pagina.getByRole('button', { name, exact: true }).click()
+            await botao('Consultar prévia')
+            await pagina.getByText('Nenhuma medição disponível para fechar.').waitFor()
+            await botao('Mês anterior')
+            await botao('Consultar prévia')
+            await pagina.getByText('Bruto do lote · R$ 420,00').waitFor()
+            await botao('Confirmar fechamento')
+            await pagina.getByText(/Lote fechado ·/).waitFor()
+            await pagina.reload()
+            await pagina.getByText('R$ 420,00', { exact: true }).waitFor()
+            assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+            console.log('OK prévia vazia, lote de novembro e histórico persistente')
+            return
+          }
           if (process.env.BM_PESSOAL_WEB === '1') {
             const sub = id.slice(0, -2) + '31'
             const sessao = await criarSessao({ tipo: 'funcionario', id: sub, empresaId: empresa_id })

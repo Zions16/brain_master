@@ -1,4 +1,5 @@
 'use client'
+import { FechamentoApi } from '@/components/domain/FechamentoApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PagamentosLista } from '@/components/domain/pagamentos'
 
@@ -16,6 +17,7 @@ function Historico() {
   if (perfil !== 'GESTOR' && perfil !== 'FINANCEIRO') return <p>Acesso restrito à equipe financeira.</p>
   return <div className="space-y-4">
     <PageHeader title="Histórico da folha" description="Valores brutos dos lotes fechados. O fechamento não confirma a transferência bancária." />
+    <FechamentoApi aoFechar={() => { definir(1); filtrar('') }} />
     <label className="block text-sm">Mês de referência
       <input className="ml-3 rounded-lg border p-2" type="month" value={mes} onChange={e => { filtrar(e.target.value); definir(1) }} />
     </label>
@@ -38,7 +40,8 @@ function Historico() {
 }
 
 export default function PagamentosPage() {
-  if (!MODO_DEMONSTRACAO) return <Historico />
+  const u = useAuthStore(s => s.usuario)
+  if (!MODO_DEMONSTRACAO) return <Historico key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />
   return (
     <div className="animate-fade-in">
       <PageHeader
