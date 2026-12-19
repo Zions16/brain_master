@@ -125,6 +125,25 @@ async function teste() {
             const caminho = new URL(r.url()).pathname
             if (caminho.startsWith('/api/')) console.log(r.method(), caminho)
           })
+          if (process.env.BM_PESSOAL_WEB === '1') {
+            const sub = id.slice(0, -2) + '31'
+            const sessao = await criarSessao({ tipo: 'funcionario', id: sub, empresaId: empresa_id })
+            const value = app.jwt.sign({ sid: sessao.sessaoId, sub, empresa_id, tipo: 'funcionario' })
+            await pagina.context().addCookies([{ name: 'bm_access', value, url: urlLocal, httpOnly: true }])
+            await pagina.clock.setFixedTime(new Date('2026-12-19T15:00:00Z'))
+            await pagina.goto(urlLocal + '/minha-producao')
+            await pagina.getByText('Nenhuma medição neste mês.').waitFor()
+            await pagina.getByText('Mês anterior').click()
+            await pagina.getByText('Produção aprovada · R$ 280,00').waitFor()
+            await pagina.getByText('Aguardando aprovação · R$ 224,00').first().waitFor()
+            await pagina.getByText('Alvenaria (TESTE) · 10 M2').waitFor()
+            assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+            await pagina.getByText('Mês anterior').click()
+            await pagina.getByText('Valor bruto · R$ 500,00').waitFor()
+            await pagina.getByText('Realizado 01/11/2026').waitFor()
+            console.log('OK produção pessoal, meses e pagamentos')
+            return
+          }
           if (process.env.BM_PAINEL_WEB === '1') {
             const sub = id.slice(0, -2) + '12'
             const sessao = await criarSessao({ tipo: 'usuario', id: sub, empresaId: empresa_id })
@@ -256,6 +275,22 @@ async function teste() {
         }
         return
       }
+      const funcionarioTeste = id.slice(0, -2) + '31'
+      const sidPessoal = await criarSessao({ tipo: 'funcionario', id: funcionarioTeste, empresaId: empresa_id })
+      const pessoal = { authorization: 'Bearer ' + app.jwt.sign({ sid: sidPessoal.sessaoId, sub: funcionarioTeste, empresa_id, tipo: 'funcionario' }) }
+      const lerPessoal = (url: string) => app.inject({ url: '/api/v1/funcionarios/' + url, headers: pessoal })
+      const urlPessoal = 'me/producao?mes=2026-11'
+      assert.equal((await app.inject({ url: '/api/v1/funcionarios/' + urlPessoal, headers })).statusCode, 403)
+      assert.equal((await lerPessoal('me/producao?mes=2026-13')).statusCode, 400)
+      assert.equal((await lerPessoal(id.slice(0, -2) + '32/medicoes')).statusCode, 403)
+      assert(!(await lerPessoal(funcionarioTeste + '/medicoes')).body.includes('valor_cobranca'))
+      const pessoalMes = await lerPessoal(urlPessoal + '&funcionario_id=' + id.slice(0,-2) + '32')
+      assert.equal(pessoalMes.statusCode, 200, pessoalMes.body)
+      assert.equal(pessoalMes.json().data.aprovado, '280.00')
+      assert.equal(pessoalMes.json().data.pendente, '224.00')
+      assert.equal(pessoalMes.json().data.medicoes.length, 2)
+      assert(!/cobranca|Alfa Sul|Beta/.test(pessoalMes.body))
+      console.log('OK isolamento e totais da produção pessoal')
       const prefix = '/api/v1/relatorios/folha'
       const get = (path: string) => app.inject({ url: prefix + path, headers })
       const post = async (path: string, payload: object) => {

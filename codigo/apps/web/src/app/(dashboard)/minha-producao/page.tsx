@@ -1,4 +1,6 @@
 'use client'
+import {MODO_DEMONSTRACAO} from '@/data'
+import {PessoalApi} from '@/components/domain/PessoalApi'
 import Link from 'next/link'
 import { ArrowRight, Clock3, Lock, Ruler, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -13,6 +15,10 @@ import { useAuthStore } from '@/store/auth'
 
 /** Área do funcionário: somente os próprios dados (RN-032). Busca pelo id da sessão, nunca pelo nome. */
 export default function MinhaProducaoPage() {
+  return MODO_DEMONSTRACAO ? <Demo /> : <PessoalApi  />
+}
+
+function Demo() {
   const id = useAuthStore((s) => s.usuario?.id ?? '')
   const { data: f, isLoading, error } = useFuncionario(id)
   if (error) return <ErroCarregar erro={error} />

@@ -1,3 +1,4 @@
+import { PessoalApi } from '@/components/domain/PessoalApi'
 import * as React from 'react'
 import { View } from 'react-native'
 import { brl, dataCurta, rotuloCurtoPeriodo, type Pagamento } from '@brain-master/demo'
@@ -36,6 +37,7 @@ function Historico() {
 
 export default function Pagamentos() {
   const perfil = usePerfil()
+  if (!MODO_DEMONSTRACAO && perfil === 'FUNCIONARIO') return <PessoalApi aba="pagamentos" />
   const historico = !MODO_DEMONSTRACAO && (perfil === 'GESTOR' || perfil === 'FINANCEIRO')
   return (
     <Restrito area="pagamentos">

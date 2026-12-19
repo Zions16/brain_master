@@ -1,8 +1,9 @@
+import { omitir } from '../../lib/objeto'
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { criarFuncionarioSchema, editarFuncionarioSchema, producaoQuerySchema } from '@brain-master/validators'
 import * as funcionariosService from './funcionarios.service'
 import { responderErro } from '../../lib/erros'
-import { obrasPermitidasParaListar } from '../../lib/acesso'
+import { obrasPermitidasParaListar, podeVerFinanceiro } from '../../lib/acesso'
 
 export async function handleListarFuncionarios(
   request: FastifyRequest<{ Querystring: { obra_id?: string } }>,
@@ -86,7 +87,8 @@ export async function handleListarMedicoesDoFuncionario(
       request.usuario.id,
       request.usuario.perfil,
     )
-    return reply.send({ data: medicoes })
+    return reply.send({ data: podeVerFinanceiro(request.usuario) ? medicoes :
+      medicoes.map(m => omitir(m as typeof m & { valor_cobranca_calculado?: unknown }, 'valor_cobranca_calculado')) })
   } catch (err) {
     return responderErro(reply, err)
   }

@@ -1,3 +1,4 @@
+import { supabase } from '../../lib/supabase'
 import { FastifyInstance } from 'fastify'
 import { autenticar } from '../../middlewares/autenticar'
 import { exigir } from '../../middlewares/autorizar'
@@ -27,6 +28,18 @@ export async function funcionariosRoutes(app: FastifyInstance) {
   app.post('/', { preHandler: [exigir('funcionarios.gerenciar')], handler: handleCriarFuncionario })
   // rota estática antes de /:id
   app.get('/me', { preHandler: [exigir('funcionarios.meu_perfil')], handler: handleBuscarMeuPerfil })
+
+  app.get<{ Querystring: { mes?: string } }>('/me/producao', { preHandler: [exigir('funcionarios.producao')] }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    if (req.usuario.perfil !== 'FUNCIONARIO') return reply.code(403).send({ code: 'SEM_PERMISSAO', message: 'Acesso exclusivo do funcionário.' })
+    const mes = req.query.mes
+    if (typeof mes !== 'string' || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(mes)) return reply.code(400).send({ code: 'REQUISICAO_INVALIDA', message: 'Mês inválido.' })
+    const { data, error } = await supabase.rpc('bm_producao_pessoal', {
+      p_funcionario: req.usuario.id, p_empresa: req.usuario.empresa_id, p_inicio: mes + '-01',
+    })
+    if (error || !data) return reply.code(500).send({ code: 'ERRO_INTERNO', message: 'Falha ao consultar produção.' })
+    return { data }
+  })
 
   const producao = [exigir('funcionarios.producao'), exigirFuncionario('funcionarios.producao')]
   app.get('/:id/producao', { preHandler: producao, handler: handleCalcularProducao })

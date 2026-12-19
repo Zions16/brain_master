@@ -1,3 +1,4 @@
+import { PessoalApi } from '@/components/domain/PessoalApi'
 import { MODO_DEMONSTRACAO } from '@/data'
 import { MedicoesApi } from '@/components/domain/MedicoesApi'
 import * as React from 'react'
@@ -17,6 +18,7 @@ type Filtro = 'todas' | StatusMedicao
 
 export default function Medicoes() {
   const u = useSessao(s => s.usuario)
+  if (!MODO_DEMONSTRACAO && u?.perfil === 'FUNCIONARIO') return <PessoalApi aba="medicoes" />
   return (
     <Restrito area="medicoes">
       {MODO_DEMONSTRACAO ? <ListaMedicoes /> : <MedicoesApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />}

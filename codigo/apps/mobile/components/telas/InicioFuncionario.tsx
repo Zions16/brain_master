@@ -1,3 +1,5 @@
+import { PessoalApi } from '@/components/domain/PessoalApi'
+import { MODO_DEMONSTRACAO } from '@/data'
 import * as React from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
@@ -10,6 +12,10 @@ import { ListaMedicoes } from '@/components/domain/listas'
 import { saudacao } from './InicioGestor'
 
 export function InicioFuncionario() {
+  return MODO_DEMONSTRACAO ? <Demo /> : <PessoalApi />
+}
+
+function Demo() {
   const u = useSessao((s) => s.usuario)
   const { data: f, isLoading, error, refetch } = useFuncionario(u?.id ?? '')
   return (

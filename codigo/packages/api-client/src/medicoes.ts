@@ -1,4 +1,38 @@
 import type { ClienteApi } from './cliente'
+export type ProducaoPessoal = {
+  aprovado: string
+  pendente: string
+  medicoes: {
+    id: string
+    obra: string
+    servico: string
+    data: string
+    quantidade: string
+    unidade: string
+    valor: string
+    status: string
+  }[]
+  pagamentos: {
+    id: string
+    obra: string
+    periodo_inicio: string
+    periodo_fim: string
+    data_pagamento: string | null
+    valor: string
+    status: string
+  }[]
+}
+export function reaisPessoais(n: string) {
+  const [inteiro, fracao] = n.split('.')
+  return (
+    'R$ ' + inteiro!.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + (fracao ?? '').padEnd(2, '0')
+  )
+}
+export function mesVizinho(mes: string, passo: number) {
+  const d = new Date(mes + '-01T00:00:00Z')
+  d.setUTCMonth(d.getUTCMonth() + passo)
+  return d.toISOString().slice(0, 7)
+}
 export type Lancamento = {
   funcionario_id: string
   servico_id: string
@@ -47,6 +81,8 @@ export function quantidadeMedida(v: string) {
 export function criarMedicoes(c: ClienteApi) {
   const base = (obra: string) => '/api/v1/obras/' + encodeURIComponent(obra) + '/medicoes'
   return {
+    pessoal: (mes: string) =>
+      c.get<ProducaoPessoal>('/api/v1/funcionarios/me/producao?mes=' + encodeURIComponent(mes)),
     historico: (obra: string, id: string) =>
       c.get<EventoMedicao[]>(base(obra) + '/' + encodeURIComponent(id) + '/historico'),
     corrigir: (obra: string, m: Medida, texto: string, motivo: string) => {
