@@ -10,6 +10,70 @@ export type PreviaFolha = {
   }[]
 }
 export type FechamentoMensal = { mes: string; chave: string; previa: PreviaFolha }
+export type AjusteFolha = {
+  desconto: string
+  adiantamento: string
+  motivo: string
+  conta_id: string
+}
+export type LinhaRevisao = {
+  funcionario_id: string
+  conta_id: string
+  desconto: string
+  adiantamento?: string
+  motivo?: string
+}
+export type RevisaoFolha = { origem: string; itens: LinhaRevisao[] }
+export type ResumoFolha = {
+  lote_id: string
+  origem: string
+  itens: (LinhaRevisao & { bruto: string; liquido: string })[]
+  bruto: string
+  descontos: string
+  liquido: string
+}
+export type DetalheFolha = {
+  previa: PreviaFolha
+  banco_ispb: string | null
+  inicio: string
+  aprovacao: { criado_em: string; resumo: ResumoFolha } | null
+}
+function centavos(v: string) {
+  const texto = v.trim().replace(',', '.') || '0'
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(texto))
+    throw new Error('Use valores positivos com até duas casas e sem separador de milhar.')
+  const [i, d = ''] = texto.split('.')
+  return BigInt(i! + d.padEnd(2, '0'))
+}
+function decimal(n: bigint) {
+  const s = n.toString().padStart(3, '0')
+  return s.slice(0, -2) + '.' + s.slice(-2)
+}
+export function prepararRevisao(
+  previa: PreviaFolha,
+  origem: string,
+  ajustes: Record<string, AjusteFolha>
+): RevisaoFolha {
+  if (!origem) throw new Error('Selecione a conta da empresa.')
+  const itens = previa.funcionarios.map((p) => {
+    const a = ajustes[p.funcionario_id]
+    if (!a?.conta_id) throw new Error('Selecione a conta de ' + p.nome + '.')
+    const adiantamento = centavos(a.adiantamento)
+    const total = centavos(a.desconto) + adiantamento
+    if (total >= centavos(p.bruto))
+      throw new Error('O líquido de ' + p.nome + ' precisa ser positivo.')
+    if (total > 0 && !a.motivo.trim())
+      throw new Error('Informe o motivo das deduções de ' + p.nome + '.')
+    return {
+      funcionario_id: p.funcionario_id,
+      conta_id: a.conta_id,
+      desconto: decimal(total),
+      adiantamento: decimal(adiantamento),
+      motivo: a.motivo.trim() || undefined,
+    }
+  })
+  return { origem, itens }
+}
 export interface LoteFolha {
   id: string
   inicio: string
@@ -27,6 +91,14 @@ export interface ContaMascarada {
 export function criarLeituraFolha(cliente: ClienteApi) {
   const base = '/api/v1/relatorios/folha'
   return {
+    detalhe: (id: string) => cliente.get<DetalheFolha>(base + '/lotes/' + encodeURIComponent(id)),
+    conferir: (id: string, r: RevisaoFolha) =>
+      cliente.post<ResumoFolha>(base + '/lotes/' + encodeURIComponent(id) + '/conferir', r),
+    aprovar: (id: string, r: RevisaoFolha, confirmacao: ResumoFolha) =>
+      cliente.post<ResumoFolha>(base + '/lotes/' + encodeURIComponent(id) + '/aprovar', {
+        ...r,
+        confirmacao,
+      }),
     preparar: (mes: string) =>
       cliente.get<FechamentoMensal>(base + '/previa', { query: { mes, preparar: '1' } }),
     fechar: (dados: FechamentoMensal) => cliente.post<{ lote_id: string }>(base + '/lotes', dados),

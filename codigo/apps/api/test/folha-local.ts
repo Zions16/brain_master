@@ -140,6 +140,41 @@ async function teste() {
             await pagina.getByText('R$ 420,00', { exact: true }).waitFor()
             assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
             console.log('OK prévia vazia, lote de novembro e histórico persistente')
+            const baseFolha = '/api/v1/relatorios/folha'
+            const fechado = (await app.inject({ headers, url: baseFolha + '/lotes' })).json().data.lotes[0]
+            const detalhe = (await app.inject({ headers, url: baseFolha + '/lotes/' + fechado.id })).json().data
+            const pessoas = detalhe.previa.funcionarios
+            for (const [i, funcionario_id] of [null, ...pessoas.map((p: { funcionario_id: string }) => p.funcionario_id)].entries()) {
+              const r = await app.inject({ headers, method: 'POST', url: baseFolha + '/contas',
+                payload: { funcionario_id, banco_ispb: '00000000', agencia: '0001', numero: '0000456' + i, digito: '0', tipo: 'corrente' } })
+              assert.equal(r.statusCode, 201)
+            }
+            await botao('Conferir lote')
+            const selecionar = async (name: string) => {
+              await pagina.getByRole('combobox', { name, exact: true }).selectOption({ index: 1 })
+            }
+            await selecionar('Conta da empresa')
+            for (const p of pessoas) await selecionar('Conta de ' + p.nome)
+            await pagina.getByLabel('Outros descontos (R$)').first().fill('0,10')
+            await pagina.getByLabel('Adiantamento (R$)').first().fill('20,20')
+            await botao('Conferir líquido')
+            await pagina.getByText(/Informe o motivo das deduções/).waitFor()
+            await pagina.getByLabel('Motivo das deduções').first().fill('Vale e refeição')
+            await botao('Conferir líquido')
+            await pagina.getByText('Líquido do lote · R$ 399,70').waitFor()
+            await pagina.getByLabel('Adiantamento (R$)').first().fill('20,21')
+            assert.equal(await pagina.getByText('Confirmar aprovação da folha').count(), 0)
+            await botao('Conferir líquido')
+            await pagina.getByText('Líquido do lote · R$ 399,69').waitFor()
+            await botao('Confirmar aprovação da folha')
+            await pagina.getByText(/Folha aprovada ·/).waitFor()
+            await pagina.reload()
+            await botao('Conferir lote')
+            await pagina.getByText('Líquido do lote · R$ 399,69').waitFor()
+            await pagina.getByText('Vale e refeição').waitFor()
+            assert.equal(await pagina.getByText('Confirmar aprovação da folha').count(), 0)
+            assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+            console.log('OK desconto, adiantamento, revisão invalidada e aprovação persistente')
             return
           }
           if (process.env.BM_PESSOAL_WEB === '1') {

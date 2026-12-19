@@ -1,0 +1,124 @@
+import { useState } from 'react'
+import { useRevisao } from '@/data/revisao-api'
+import { reaisPessoais as reais } from '@brain-master/api-client'
+import { Botao, Campo, Entrada, Seletor, T, Cartao } from '@/components/ui'
+export function RevisaoApi({ id }: { id: string }) {
+  const [aberto, abrir] = useState(false)
+  return aberto ? (
+    <Conferencia id={id} sair={() => abrir(false)} />
+  ) : (
+    <Botao titulo="Conferir lote" onPress={() => abrir(true)} />
+  )
+}
+function Conferencia({ id, sair }: { id: string; sair: () => void }) {
+  const a = useRevisao(id)
+  const dados = a.consulta.data
+  const resumo = a.resumo
+  function conta(pessoa: string | null, valor: string, titulo: string) {
+    const opcoes = a.contas(pessoa)
+    if (a.aprovado)
+      return (
+        <T>
+          {titulo} · {opcoes.find((o) => o.valor === valor)?.rotulo ?? 'Conta indisponível'}
+        </T>
+      )
+    if (!opcoes.length) return <T>{titulo} · Nenhuma conta cadastrada.</T>
+    const mudar = (v: string) => a.atualizar(pessoa ?? '', 'conta_id', v)
+    return (
+      <Campo rotulo={titulo}>
+        <Seletor
+          titulo={titulo}
+          opcoes={opcoes}
+          desabilitado={a.ocupado}
+          valor={valor}
+          aoMudar={mudar}
+        />
+      </Campo>
+    )
+  }
+  function campo(pessoa: string, k: 'desconto' | 'adiantamento' | 'motivo', titulo: string) {
+    const mudar = (v: string) => a.atualizar(pessoa, k, v)
+    return (
+      <Campo rotulo={titulo}>
+        <Entrada
+          accessibilityLabel={titulo}
+          editable={!a.ocupado}
+          maxLength={k === 'motivo' ? 240 : 16}
+          keyboardType={k === 'motivo' ? 'default' : 'decimal-pad'}
+          value={a.ajuste(pessoa)[k]}
+          onChangeText={mudar}
+        />
+      </Campo>
+    )
+  }
+  return (
+    <Cartao>
+      <Botao titulo="Fechar detalhes" desabilitado={a.ocupado} onPress={sair} />
+      {a.consulta.error ? (
+        <Botao titulo="Tentar carregar novamente" onPress={() => a.consulta.refetch()} />
+      ) : !dados ? (
+        <T>Carregando lote…</T>
+      ) : (
+        <>
+          <T>
+            {a.aprovado ? 'Folha aprovada' : 'Conferência da folha'} ·{' '}
+            {dados.lote.inicio.slice(0, 7).split('-').reverse().join('/')}
+          </T>
+          <T>A aprovação registra os valores e não realiza transferências.</T>
+          {conta(null, resumo?.origem ?? a.origem, 'Conta da empresa')}
+          {dados.lote.previa.funcionarios.map((p) => {
+            const pessoa = p.funcionario_id
+            const item = resumo?.itens.find((i) => i.funcionario_id === pessoa)
+            return (
+              <Cartao key={pessoa}>
+                <T>
+                  {p.nome} · Bruto {reais(p.bruto)}
+                </T>
+                {conta(pessoa, item?.conta_id ?? a.ajuste(pessoa).conta_id, 'Conta de ' + p.nome)}
+                {!a.aprovado && (
+                  <>
+                    {campo(pessoa, 'desconto', 'Outros descontos (R$)')}
+                    {campo(pessoa, 'adiantamento', 'Adiantamento (R$)')}
+                    {campo(pessoa, 'motivo', 'Motivo das deduções')}
+                  </>
+                )}
+                {item && (
+                  <>
+                    <T>
+                      Deduções {reais(item.desconto)} · Adiantamento incluído{' '}
+                      {reais(item.adiantamento ?? '0.00')}
+                    </T>
+                    {!!item.motivo && <T>{item.motivo}</T>}
+                    <T>Líquido individual · {reais(item.liquido)}</T>
+                  </>
+                )}
+              </Cartao>
+            )
+          })}
+          {!!a.erro && <T>{a.erro}</T>}
+          {resumo && (
+            <Cartao>
+              <T>Bruto · {reais(resumo.bruto)}</T>
+              <T>Deduções · {reais(resumo.descontos)}</T>
+              <T>Líquido do lote · {reais(resumo.liquido)}</T>
+            </Cartao>
+          )}
+          {!a.aprovado &&
+            (resumo ? (
+              <Botao
+                titulo="Confirmar aprovação da folha"
+                desabilitado={a.ocupado}
+                onPress={() => a.enviar(true)}
+              />
+            ) : (
+              <Botao
+                titulo="Conferir líquido"
+                desabilitado={a.ocupado}
+                onPress={() => a.enviar(false)}
+              />
+            ))}
+        </>
+      )}
+    </Cartao>
+  )
+}

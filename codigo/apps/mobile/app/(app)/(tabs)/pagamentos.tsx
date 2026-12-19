@@ -1,3 +1,4 @@
+import { RevisaoApi } from '@/components/domain/RevisaoApi'
 import { FechamentoApi } from '@/components/domain/FechamentoApi'
 import { PessoalApi } from '@/components/domain/PessoalApi'
 import * as React from 'react'
@@ -30,6 +31,7 @@ function Historico() {
       <T>{l.inicio.slice(0, 7).split('-').reverse().join('/')} · Lote {l.id.slice(0, 8)}</T>
       <T v="legenda">{l.banco_ispb ? 'ISPB ' + l.banco_ispb : 'Banco não selecionado'}</T>
       <T>Total bruto {brl(Number(l.total_bruto))}</T>
+      <RevisaoApi id={l.id} />
     </Cartao>)}
     <T v="legenda">Página {pagina}</T>
     {pagina > 1 && <Botao titulo="Anterior" variante="secundario" onPress={() => definir(pagina - 1)} />}

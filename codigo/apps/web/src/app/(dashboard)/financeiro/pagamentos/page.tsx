@@ -1,4 +1,5 @@
 'use client'
+import { RevisaoApi } from '@/components/domain/RevisaoApi'
 import { FechamentoApi } from '@/components/domain/FechamentoApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PagamentosLista } from '@/components/domain/pagamentos'
@@ -29,6 +30,7 @@ function Historico() {
         <div><strong>{l.inicio.slice(0, 7).split('-').reverse().join('/')}</strong>
           <p className="text-sm text-zinc-600">Lote {l.id.slice(0, 8)} · {l.banco_ispb ? 'ISPB ' + l.banco_ispb : 'Banco não selecionado'}</p></div>
         <div className="text-right"><span className="text-sm">Total bruto</span><p className="num font-semibold">{brl(Number(l.total_bruto))}</p></div>
+        <RevisaoApi id={l.id} />
       </article>)}
     </section>}
     <nav aria-label="Páginas da folha" className="flex items-center gap-4 text-sm">

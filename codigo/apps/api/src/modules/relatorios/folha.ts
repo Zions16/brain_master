@@ -18,14 +18,27 @@ const revisao = z.object({
   itens: z.array(z.object({
     funcionario_id: id, conta_id: id,
     desconto: z.string().regex(/^(0|[1-9]\d{0,11})\.\d{2}$/),
+    adiantamento: z.string().regex(/^(0|[1-9]\d{0,11})\.\d{2}$/).optional(),
     motivo: z.string().trim().min(1).max(240).optional(),
-  }).strict().refine(i => i.desconto === '0.00' || Boolean(i.motivo))).min(1),
+  }).strict().refine(i => !i.adiantamento || Number(i.adiantamento.replace('.', '')) <= Number(i.desconto.replace('.', '')))
+    .refine(i => i.desconto === '0.00' || Boolean(i.motivo))).min(1),
 }).strict()
 const campos = 'id,funcionario_id,banco_ispb,tipo,final_conta'
 const ver = { preHandler: [exigir('pagamentos.ver')] }
 const gerir = { preHandler: [exigir('pagamentos.gerenciar')] }
 
 export function rotasFolha(app: FastifyInstance) {
+  app.get<{ Params: { lote: string } }>('/folha/lotes/:lote', ver, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    if (!id.safeParse(req.params.lote).success) return reply.code(400).send({ code: 'LOTE_INVALIDO' })
+    const { data, error } = await supabase.from('folha_lote')
+      .select('inicio,banco_ispb,previa,aprovacao:folha_aprovacao(criado_em,resumo)')
+      .eq('empresa_id', req.usuario.empresa_id).eq('id', req.params.lote).maybeSingle()
+    if (error) return reply.code(500).send({ code: 'FOLHA_INDISPONIVEL' })
+    if (!data) return reply.code(404).send({ code: 'LOTE_NAO_ENCONTRADO' })
+    const aprovacao = Array.isArray(data.aprovacao) ? data.aprovacao[0] ?? null : data.aprovacao
+    return { data: { ...data, aprovacao } }
+  })
   app.get<{ Params: { lote: string } }>('/folha/lotes/:lote/aprovacao', ver, async (req, reply) => {
     reply.header('Cache-Control', 'no-store')
     if (!id.safeParse(req.params.lote).success) return reply.code(400).send({ code: 'LOTE_INVALIDO' })
