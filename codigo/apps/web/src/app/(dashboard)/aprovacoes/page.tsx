@@ -1,249 +1,189 @@
 'use client'
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import * as React from 'react'
 import Link from 'next/link'
-import { ClipboardCheck, CheckCircle, XCircle, Building2, Info, ArrowRight } from 'lucide-react'
-import { api } from '@/lib/api'
-import { LoadingSpinner } from '@/components/LoadingSpinner'
-import type { Medicao } from '@brain-master/shared/tipos'
+import { CheckCheck, CheckCircle2, ClipboardCheck, ExternalLink, GitCompareArrows, Inbox, ThumbsDown, UserRound } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Textarea, Label } from '@/components/ui/form'
+import { DataTable } from '@/components/ui/data-table'
+import { Avatar, DescList, EmptyState, Skeleton } from '@/components/ui/misc'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { CorrecaoDialog, MotivoDialog } from '@/components/domain/medicoes'
+import { ErroCarregar } from '@/components/domain/shared'
+import { useAprovacoes, useRepoMutation } from '@/data/hooks'
+import { repo, MODO_DEMONSTRACAO } from '@/data'
+import { FilaApi } from '@/components/domain/FilaApi'
+import { useAuthStore } from '@/store/auth'
+import type { MedicaoView } from '@/data'
+import { brl, dataCurta, dataHora, qtd, relativo, contagem } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 
-type MedicaoPendente = Medicao & {
-  obra: { id: string; nome: string }
-}
-
-function brl(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
-
-async function fetchPendentes(): Promise<MedicaoPendente[]> {
-  const { data } = await api.get('/api/v1/medicoes/pendentes')
-  return data
-}
-
-async function aprovarMedicao(obraId: string, medicaoId: string, observacaoGestor?: string): Promise<Medicao> {
-  const { data } = await api.patch(`/api/v1/obras/${obraId}/medicoes/${medicaoId}/aprovar`, {
-    observacao_gestor: observacaoGestor || undefined,
-  })
-  return data
-}
-
-async function rejeitarMedicao(obraId: string, medicaoId: string, motivo: string): Promise<Medicao> {
-  const { data } = await api.patch(`/api/v1/obras/${obraId}/medicoes/${medicaoId}/rejeitar`, { motivo })
-  return data
+function Revisao({ m, onDecidido }: { m: MedicaoView; onDecidido: () => void }) {
+  const [obs, setObs] = React.useState('')
+  const [rejeitar, setRejeitar] = React.useState(false)
+  const [corrigir, setCorrigir] = React.useState(false)
+  React.useEffect(() => setObs(''), [m.id])
+  const aprovar = useRepoMutation('aprovarMedicao', { sucesso: (r) => `Medição #${r.numero} aprovada`, onSuccess: onDecidido })
+  const rej = useRepoMutation('rejeitarMedicao', { sucesso: (r) => `Medição #${r.numero} rejeitada`, onSuccess: () => { setRejeitar(false); onDecidido() } })
+  return (
+    <div className="animate-fade-in">
+      <div className="border-b border-zinc-100 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="num text-xs font-semibold text-zinc-500">Medição #{m.numero} · {dataCurta(m.data)}</p>
+            <h2 className="mt-1 text-lg font-semibold text-zinc-900">{m.servico_nome}</h2>
+            <p className="text-[13px] text-zinc-600">{m.obra_nome}</p>
+          </div>
+          <Button asChild variant="ghost" size="icon-sm" aria-label="Abrir medição completa">
+            <Link href={`/medicoes/${m.id}`}><ExternalLink size={15} /></Link>
+          </Button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-zinc-50 p-3">
+            <p className="text-xs text-zinc-500">Quantidade</p>
+            <p className="num text-lg font-semibold text-zinc-900">{qtd(m.quantidade, m.unidade)}</p>
+          </div>
+          <div className="rounded-lg bg-zinc-900 p-3">
+            <p className="text-xs text-zinc-400">Valor a liberar</p>
+            <p className="num text-lg font-semibold text-white">{brl(m.valor_calculado)}</p>
+          </div>
+        </div>
+      </div>
+      <div className="space-y-5 p-5">
+        <DescList
+          itens={[
+            { label: 'Funcionário', value: `${m.funcionario_nome} (${m.funcionario_funcao})` },
+            { label: 'Preço unitário', value: brl(m.valor_unitario) },
+            { label: 'Responsável pelo registro', value: <span className="inline-flex items-center gap-1.5"><UserRound size={13} aria-hidden /> {m.medido_por_nome}</span> },
+            { label: 'Registrada', value: dataHora(m.created_at) },
+          ]}
+        />
+        {m.substitui_id && <p className="flex items-center gap-2 rounded-lg bg-violet-50 p-3 text-[13px] text-violet-900"><GitCompareArrows size={15} aria-hidden /> Esta medição é a correção de uma anterior.</p>}
+        {m.observacao && <p className="rounded-lg border-l-2 border-zinc-300 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-700">{m.observacao}</p>}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="obs-aprov">Observação da aprovação (opcional)</Label>
+          <Textarea id="obs-aprov" value={obs} onChange={(e) => setObs(e.target.value)} className="min-h-[64px]" placeholder="Ex.: conferido com o diário de obra" />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 border-t border-zinc-100 bg-zinc-50/60 p-4">
+        <Button variant="success" className="flex-1" loading={aprovar.isPending} onClick={() => aprovar.mutate([m.id, obs])}><CheckCircle2 size={16} aria-hidden /> Aprovar</Button>
+        <Button variant="secondary" onClick={() => setCorrigir(true)}><GitCompareArrows size={16} aria-hidden /> Corrigir</Button>
+        <Button variant="secondary" onClick={() => setRejeitar(true)}><ThumbsDown size={16} aria-hidden /> Rejeitar</Button>
+      </div>
+      <MotivoDialog open={rejeitar} onOpenChange={setRejeitar} titulo={`Rejeitar medição #${m.numero}`} descricao="A medição fica cancelada, com o motivo visível para o engenheiro. Ela não é apagada." rotuloBotao="Rejeitar" icon={ThumbsDown} carregando={rej.isPending} onConfirmar={(motivo) => rej.mutate([m.id, motivo])} />
+      <CorrecaoDialog medicao={m} open={corrigir} onOpenChange={setCorrigir} onCorrigida={onDecidido} />
+    </div>
+  )
 }
 
 export default function AprovacoesPage() {
+  const u = useAuthStore(s => s.usuario)
+  if (!MODO_DEMONSTRACAO) return <FilaApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />
+  return <Demo />
+}
+
+function Demo() {
   const qc = useQueryClient()
-  const { data: pendentes, isLoading } = useQuery({
-    queryKey: ['medicoes-pendentes'],
-    queryFn: fetchPendentes,
-    staleTime: 15_000,
-  })
+  const { data, isLoading, error } = useAprovacoes()
+  const [selId, setSelId] = React.useState<string | null>(null)
+  const [marcadas, setMarcadas] = React.useState<string[]>([])
+  const [emLote, setEmLote] = React.useState(false)
+  if (error) return <ErroCarregar erro={error} />
+  const pendentes = data?.pendentes ?? []
+  const sel = pendentes.find((m) => m.id === selId) ?? pendentes[0]
+  const total = pendentes.reduce((a, m) => a + m.valor_calculado, 0)
+  const marcadasValidas = marcadas.filter((id) => pendentes.some((m) => m.id === id))
 
-  const [aprovandoId, setAprovandoId] = useState<MedicaoPendente | null>(null)
-  const [obsGestor, setObsGestor] = useState('')
-  const [rejeitandoId, setRejeitandoId] = useState<MedicaoPendente | null>(null)
-  const [motivoRejeitar, setMotivoRejeitar] = useState('')
-
-  const { mutate: aprovar, isPending: aprovando } = useMutation({
-    mutationFn: ({ m }: { m: MedicaoPendente }) =>
-      aprovarMedicao(m.obra.id, m.id, obsGestor || undefined),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['medicoes-pendentes'] })
-      setAprovandoId(null)
-      setObsGestor('')
-    },
-  })
-
-  const { mutate: rejeitar, isPending: rejeitando } = useMutation({
-    mutationFn: ({ m }: { m: MedicaoPendente }) =>
-      rejeitarMedicao(m.obra.id, m.id, motivoRejeitar),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['medicoes-pendentes'] })
-      setRejeitandoId(null)
-      setMotivoRejeitar('')
-    },
-  })
-
-  const lista = pendentes ?? []
+  async function aprovarLote() {
+    setEmLote(true)
+    for (const id of marcadasValidas) await repo.aprovarMedicao(id, 'Aprovada em lote.')
+    setEmLote(false)
+    toast.success(contagem(marcadasValidas.length, 'medição aprovada', 'medições aprovadas'), { description: 'Simulação local. Nenhum dado foi enviado ao servidor.' })
+    setMarcadas([])
+    qc.invalidateQueries()
+  }
 
   return (
-    <div className="fade-in">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shadow-lg shadow-amber-200">
-          <ClipboardCheck size={18} className="text-white" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Fila de Aprovações</h1>
-          <p className="text-slate-400 text-sm mt-0.5">
-            {isLoading ? 'Carregando...' : `${lista.length} medição${lista.length !== 1 ? 'ões' : ''} aguardando aprovação`}
-          </p>
-        </div>
-      </div>
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Aprovações"
+        description="Medições registradas pelos engenheiros. Só depois de aprovadas entram no pagamento."
+        meta={data && <span className="num text-[13px] text-zinc-600"><strong className="text-zinc-900">{pendentes.length}</strong> pendentes · <strong className="text-zinc-900">{brl(total)}</strong> aguardando liberação</span>}
+      />
+      <Tabs defaultValue="fila">
+        <TabsList>
+          <TabsTrigger value="fila">Fila de aprovação {pendentes.length > 0 && <span className="num rounded-full bg-brand-100 px-1.5 text-[11px] font-semibold text-brand-800">{pendentes.length}</span>}</TabsTrigger>
+          <TabsTrigger value="historico">Histórico de decisões</TabsTrigger>
+        </TabsList>
 
-      {isLoading && <LoadingSpinner />}
-
-      {!isLoading && lista.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center mb-4">
-            <CheckCircle size={26} className="text-emerald-500" />
-          </div>
-          <p className="text-slate-700 font-medium mb-1">Tudo em dia</p>
-          <p className="text-slate-400 text-sm">Nenhuma medição aguardando aprovação.</p>
-        </div>
-      )}
-
-      {lista.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide">Data</th>
-                <th className="text-left px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide">Obra</th>
-                <th className="text-left px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide">Funcionário</th>
-                <th className="text-left px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide hidden md:table-cell">Serviço</th>
-                <th className="text-right px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide">Qtd.</th>
-                <th className="text-right px-5 py-3.5 font-semibold text-slate-600 text-xs uppercase tracking-wide">Valor</th>
-                <th className="px-5 py-3.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {lista.map((m) => (
-                <>
-                  <tr key={m.id} className="hover:bg-slate-50 transition-colors bg-amber-50/30">
-                    <td className="px-5 py-4 text-slate-600">
-                      {new Date(m.data).toLocaleDateString('pt-BR')}
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5">
-                        <Building2 size={13} className="text-slate-400 shrink-0" />
-                        <Link
-                          href={`/obras/${m.obra.id}/medicoes`}
-                          className="font-medium text-slate-800 hover:text-indigo-600 transition-colors inline-flex items-center gap-1"
-                        >
-                          {m.obra.nome}
-                          <ArrowRight size={11} className="text-slate-400" />
-                        </Link>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 font-medium text-slate-900">
-                      {(m.funcionario as any)?.nome ?? m.funcionario_id}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600 hidden md:table-cell">
-                      {(m.servico as any)?.nome ?? m.servico_id}
-                    </td>
-                    <td className="px-5 py-4 text-right text-slate-700">
-                      {m.quantidade}{' '}
-                      <span className="text-slate-400 text-xs">{(m.servico as any)?.unidade_medida ?? ''}</span>
-                    </td>
-                    <td className="px-5 py-4 text-right font-semibold text-slate-900">
-                      {brl(m.valor_calculado)}
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => { setAprovandoId(m); setObsGestor('') }}
-                          className="flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition-colors"
-                        >
-                          <CheckCircle size={12} />
-                          Aprovar
+        <TabsContent value="fila">
+          {isLoading ? (
+            <Skeleton className="h-[480px] w-full rounded-xl" />
+          ) : pendentes.length === 0 ? (
+            <Card><EmptyState icon={CheckCheck} title="Fila zerada" description="Nenhuma medição aguardando aprovação. As novas medições dos engenheiros aparecem aqui." /></Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+              <Card className="overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
+                  <label className="flex items-center gap-2 text-[13px] font-medium text-zinc-700">
+                    <input type="checkbox" className="h-4 w-4 accent-zinc-900" checked={marcadasValidas.length === pendentes.length} onChange={(e) => setMarcadas(e.target.checked ? pendentes.map((m) => m.id) : [])} />
+                    Selecionar todas
+                  </label>
+                  <Button size="sm" variant="success" disabled={marcadasValidas.length === 0} loading={emLote} onClick={aprovarLote}>
+                    <CheckCheck size={15} aria-hidden /> Aprovar {marcadasValidas.length || ''} selecionadas
+                  </Button>
+                </div>
+                <ul className="max-h-[640px] divide-y divide-zinc-100 overflow-y-auto">
+                  {pendentes.map((m) => {
+                    const ativo = sel?.id === m.id
+                    return (
+                      <li key={m.id} className={cn('flex items-start gap-3 px-4 py-3.5 transition-colors', ativo ? 'bg-brand-50/60' : 'hover:bg-zinc-50')}>
+                        <input type="checkbox" aria-label={`Selecionar medição ${m.numero}`} className="mt-1 h-4 w-4 accent-zinc-900" checked={marcadas.includes(m.id)} onChange={(e) => setMarcadas(e.target.checked ? [...marcadas, m.id] : marcadas.filter((x) => x !== m.id))} />
+                        <button type="button" onClick={() => setSelId(m.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left" aria-current={ativo ? 'true' : undefined}>
+                          <Avatar nome={m.funcionario_nome} size="sm" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className="truncate text-[13px] font-semibold text-zinc-900">{m.funcionario_nome}</span>
+                              <span className="num shrink-0 text-[13px] font-semibold text-zinc-900">{brl(m.valor_calculado)}</span>
+                            </span>
+                            <span className="block truncate text-xs text-zinc-600">{qtd(m.quantidade, m.unidade)} · {m.servico_nome}</span>
+                            <span className="mt-0.5 block truncate text-xs text-zinc-500">#{m.numero} · {m.obra_nome} · {m.medido_por_nome} · {relativo(m.created_at)}</span>
+                          </span>
                         </button>
-                        <button
-                          onClick={() => { setRejeitandoId(m); setMotivoRejeitar('') }}
-                          className="flex items-center gap-1 text-xs font-medium text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1 rounded-lg transition-colors"
-                        >
-                          <XCircle size={12} />
-                          Rejeitar
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </Card>
+              <Card className="h-fit overflow-hidden lg:sticky lg:top-24">{sel ? <Revisao m={sel} onDecidido={() => setSelId(null)} /> : <EmptyState icon={Inbox} title="Selecione uma medição" />}</Card>
+            </div>
+          )}
+        </TabsContent>
 
-                  {/* Painel de aprovação inline */}
-                  {aprovandoId?.id === m.id && (
-                    <tr key={`aprovar-${m.id}`}>
-                      <td colSpan={7} className="px-5 py-4 bg-emerald-50 border-t border-emerald-200">
-                        <div className="space-y-3 max-w-xl">
-                          {m.observacao && (
-                            <div className="flex gap-2.5 bg-emerald-100 border border-emerald-200 rounded-lg px-3.5 py-3">
-                              <Info size={14} className="text-emerald-700 mt-0.5 shrink-0" />
-                              <div>
-                                <p className="text-xs font-semibold text-emerald-800 uppercase tracking-wide mb-0.5">Observação do engenheiro</p>
-                                <p className="text-sm text-emerald-900">{m.observacao}</p>
-                              </div>
-                            </div>
-                          )}
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">
-                              Observação (opcional)
-                            </label>
-                            <input
-                              autoFocus
-                              type="text"
-                              placeholder="Ex: Aprovado após verificação no canteiro"
-                              value={obsGestor}
-                              onChange={(e) => setObsGestor(e.target.value)}
-                              className="w-full border border-emerald-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white"
-                            />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              disabled={aprovando}
-                              onClick={() => aprovar({ m })}
-                              className="flex items-center gap-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3.5 py-1.5 rounded-lg transition-colors"
-                            >
-                              <CheckCircle size={12} />
-                              {aprovando ? 'Aprovando...' : 'Confirmar aprovação'}
-                            </button>
-                            <button
-                              onClick={() => { setAprovandoId(null); setObsGestor('') }}
-                              className="text-xs text-slate-500 hover:text-slate-700 px-2.5 py-1.5 rounded-lg hover:bg-emerald-100 transition-colors"
-                            >
-                              Cancelar
-                            </button>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-
-                  {/* Painel de rejeição inline */}
-                  {rejeitandoId?.id === m.id && (
-                    <tr key={`rejeitar-${m.id}`}>
-                      <td colSpan={7} className="px-5 py-3 bg-orange-50 border-t border-orange-100">
-                        <div className="flex items-center gap-3 max-w-xl">
-                          <input
-                            autoFocus
-                            type="text"
-                            placeholder="Motivo da rejeição (mínimo 10 caracteres)"
-                            value={motivoRejeitar}
-                            onChange={(e) => setMotivoRejeitar(e.target.value)}
-                            className="flex-1 border border-orange-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
-                          />
-                          <button
-                            disabled={motivoRejeitar.length < 10 || rejeitando}
-                            onClick={() => rejeitar({ m })}
-                            className="text-xs font-medium text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50 px-3 py-1.5 rounded-lg transition-colors"
-                          >
-                            Confirmar rejeição
-                          </button>
-                          <button
-                            onClick={() => setRejeitandoId(null)}
-                            className="text-xs text-slate-500 hover:text-slate-700 px-2 py-1.5"
-                          >
-                            Voltar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        <TabsContent value="historico">
+          <Card>
+            <DataTable
+              rows={data?.decisoes}
+              loading={isLoading}
+              rowKey={(h) => h.id}
+              href={(h) => `/medicoes/${h.medicao_id}`}
+              rotulo="decisões"
+              empty={{ title: 'Nenhuma decisão registrada', icon: ClipboardCheck }}
+              columns={[
+                { key: 'dec', header: 'Decisão', cell: (h) => <Badge tone={h.acao === 'aprovada' ? 'success' : 'danger'}>{h.acao === 'aprovada' ? 'Aprovada' : 'Rejeitada'}</Badge> },
+                { key: 'med', header: 'Medição', cell: (h) => <div><p className="num font-medium text-zinc-900">#{h.medicao.numero} · {h.medicao.funcionario_nome}</p><p className="truncate text-xs text-zinc-500">{h.medicao.servico_nome}</p></div> },
+                { key: 'valor', header: 'Valor', align: 'right', cell: (h) => <span className="num">{brl(h.medicao.valor_calculado)}</span> },
+                { key: 'quem', header: 'Responsável', cell: (h) => <div><p>{h.alterado_por_nome}</p><p className="text-xs text-zinc-500">{dataHora(h.data_alteracao)}</p></div> },
+                { key: 'mot', header: 'Observação', hideOnMobile: true, cell: (h) => <span className="line-clamp-2 max-w-[280px] text-xs text-zinc-600">{h.motivo}</span> },
+              ]}
+            />
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

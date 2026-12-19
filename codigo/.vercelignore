@@ -1,0 +1,11 @@
+# Nunca enviar segredos para a Vercel (o CLI não ignora .env por padrão)
+**/.env
+**/.env.*
+!**/.env.example
+# Artefatos locais
+**/node_modules
+**/.next
+**/.turbo
+**/.expo
+**/test-results
+**/playwright-report

@@ -40,32 +40,24 @@ export async function buscarServico(id: string, obraId: string, empresaId: strin
   return data as Servico
 }
 
-export async function criarServico(input: CriarServicoInput, obraId: string, empresaId: string): Promise<Servico> {
-  await verificarObraEmpresa(obraId, empresaId)
-
-  const { data, error } = await supabase
-    .from('servico')
-    .insert({ ...input, obra_id: obraId, ativo: true })
-    .select()
-    .single()
-
-  if (error || !data) throw { statusCode: 500, message: 'Erro ao criar serviço' }
+export async function salvarServico(id: string | null, input: CriarServicoInput | EditarServicoInput, obraId: string, empresaId: string, autor: string): Promise<Servico> {
+  const { data, error } = await supabase.rpc('bm_salvar_servico', {
+    p_empresa: empresaId, p_obra: obraId, p_autor: autor, p_id: id, p_dados: input,
+  }).single()
+  if (error?.message === 'PRECO_EXIGE_MOTIVO') throw { statusCode: 400, message: 'Informe o motivo do reajuste' }
+  if (error?.message === 'SERVICO_INEXISTENTE') throw { statusCode: 404, message: 'Serviço não encontrado' }
+  if (error?.code === '42501') throw { statusCode: 403, message: 'Acesso negado' }
+  if (error || !data) throw { statusCode: 500, message: 'Erro ao salvar serviço' }
   return data as Servico
 }
 
-export async function editarServico(id: string, input: EditarServicoInput, obraId: string, empresaId: string): Promise<Servico> {
+export async function historicoPrecos(id: string, obraId: string, empresaId: string) {
   await buscarServico(id, obraId, empresaId)
-
-  const { data, error } = await supabase
-    .from('servico')
-    .update(input)
-    .eq('id', id)
-    .eq('obra_id', obraId)
-    .select()
-    .single()
-
-  if (error || !data) throw { statusCode: 500, message: 'Erro ao editar serviço' }
-  return data as Servico
+  const { data, error } = await supabase.from('servico_preco_historico')
+    .select('valor_pagamento::text,valor_cobranca::text,vigente_desde,motivo,autor')
+    .eq('obra_id', obraId).eq('servico_id', id).order('id', { ascending: false })
+  if (error) throw { statusCode: 500, message: 'Erro ao buscar histórico de preços' }
+  return data
 }
 
 export async function desativarServico(id: string, obraId: string, empresaId: string): Promise<void> {

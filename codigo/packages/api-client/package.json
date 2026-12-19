@@ -1,0 +1,22 @@
+{
+  "name": "@brain-master/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cliente HTTP (fetch) da API do Brain Master, compartilhado por web e mobile. Erros padronizados, timeout, indisponibilidade e renovação de sessão.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint src --ext .ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "vitest": "^4.1.8"
+  }
+}

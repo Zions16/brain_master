@@ -1,0 +1,21 @@
+{
+  "name": "@brain-master/demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Camada de demonstração compartilhada por web e mobile: regras, formatação e rótulos (barrel) e a fonte de dados fictícia em ./fonte. Importa apenas TIPOS de @brain-master/shared e @brain-master/contracts.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "vitest": "^4.1.8"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "sideEffects": false
+}

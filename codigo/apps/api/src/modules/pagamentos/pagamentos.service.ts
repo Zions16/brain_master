@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { CriarPagamentoInput, RealizarPagamentoInput, CancelarPagamentoInput } from '@brain-master/validators'
 import { Pagamento } from '@brain-master/shared/tipos'
+import { AppError } from '../../lib/app-error'
 
 export interface CalculoPagamento {
   funcionario_id: string
@@ -43,47 +44,52 @@ async function verificarFuncionarioEmpresa(funcionarioId: string, empresaId: str
   return data.nome as string
 }
 
-async function calcularValorPeriodo(
-  obraId: string,
-  funcionarioId: string,
-  inicio: string,
-  fim: string,
-): Promise<{ valor_total: number; valor_cobranca_total: number; total_medicoes: number; por_servico: CalculoPagamento['por_servico'] }> {
-  const { data: medicoes, error } = await supabase
-    .from('medicao')
-    .select('quantidade, valor_calculado, valor_cobranca_calculado, servico:servico_id(id, nome, unidade_medida)')
-    .eq('obra_id', obraId)
-    .eq('funcionario_id', funcionarioId)
-    .eq('status', 'ativa')
-    .gte('data', inicio)
-    .lte('data', fim)
+type MedicaoAPagar = {
+  medicao_id: string
+  funcionario_id: string
+  funcionario_nome: string
+  servico_id: string
+  servico_nome: string
+  unidade_medida: string
+  quantidade: number
+  valor_calculado: number
+  valor_cobranca_calculado: number | null
+}
 
+/** Medições ativas do período ainda não incluídas em pagamento vigente (mesma regra da criação, no banco). */
+async function medicoesAPagar(obraId: string, inicio: string, fim: string, funcionarioId?: string): Promise<MedicaoAPagar[]> {
+  const { data, error } = await supabase.rpc('bm_medicoes_a_pagar', {
+    p_obra_id: obraId,
+    p_inicio: inicio,
+    p_fim: fim,
+    p_funcionario_id: funcionarioId ?? null,
+  })
   if (error) throw { statusCode: 500, message: 'Erro ao calcular pagamento' }
+  return (data ?? []) as MedicaoAPagar[]
+}
 
+function resumirPeriodo(medicoes: MedicaoAPagar[]): { valor_total: number; valor_cobranca_total: number; total_medicoes: number; por_servico: CalculoPagamento['por_servico'] } {
   const porServico = new Map<string, CalculoPagamento['por_servico'][number]>()
   let valorTotal = 0
   let valorCobrancaTotal = 0
-  let totalMedicoes = 0
 
-  for (const m of medicoes ?? []) {
-    const servico = m.servico as unknown as { id: string; nome: string; unidade_medida: string } | null
-    if (!servico) continue
+  for (const m of medicoes) {
+    const quantidade = Number(m.quantidade)
+    const valor = Number(m.valor_calculado)
+    valorTotal += valor
+    valorCobrancaTotal += Number(m.valor_cobranca_calculado ?? 0)
 
-    valorTotal += m.valor_calculado
-    valorCobrancaTotal += m.valor_cobranca_calculado ?? 0
-    totalMedicoes++
-
-    const existing = porServico.get(servico.id)
+    const existing = porServico.get(m.servico_id)
     if (existing) {
-      existing.quantidade_total += m.quantidade
-      existing.valor_total += m.valor_calculado
+      existing.quantidade_total += quantidade
+      existing.valor_total += valor
     } else {
-      porServico.set(servico.id, {
-        servico_id: servico.id,
-        servico_nome: servico.nome,
-        unidade_medida: servico.unidade_medida,
-        quantidade_total: m.quantidade,
-        valor_total: m.valor_calculado,
+      porServico.set(m.servico_id, {
+        servico_id: m.servico_id,
+        servico_nome: m.servico_nome,
+        unidade_medida: m.unidade_medida,
+        quantidade_total: quantidade,
+        valor_total: valor,
       })
     }
   }
@@ -91,9 +97,23 @@ async function calcularValorPeriodo(
   return {
     valor_total: Number(valorTotal.toFixed(2)),
     valor_cobranca_total: Number(valorCobrancaTotal.toFixed(2)),
-    total_medicoes: totalMedicoes,
+    total_medicoes: medicoes.length,
     por_servico: Array.from(porServico.values()),
   }
+}
+
+/** Traduz os erros de regra das funções de pagamento do banco (prefixo BM_). */
+function erroDePagamento(error: { message?: string } | null, padrao: string): unknown {
+  const msg = error?.message ?? ''
+  if (msg.startsWith('BM_MEDICOES_JA_PAGAS')) {
+    return new AppError(409, 'MEDICOES_JA_PAGAS', 'As medições deste período já estão em outro pagamento')
+  }
+  if (msg.startsWith('BM_SEM_MEDICOES')) return { statusCode: 400, message: 'Nenhuma medição ativa encontrada para o período informado' }
+  if (msg.startsWith('BM_PERIODO_INVALIDO')) return { statusCode: 400, message: 'Data de início depois da data de fim' }
+  if (msg.startsWith('BM_PAGAMENTO_NAO_ENCONTRADO')) return { statusCode: 404, message: 'Pagamento não encontrado' }
+  if (msg.startsWith('BM_PAGAMENTO_JA_REALIZADO')) return { statusCode: 400, message: 'Pagamento já foi realizado' }
+  if (msg.startsWith('BM_PAGAMENTO_CANCELADO')) return { statusCode: 400, message: 'Pagamento foi cancelado e não pode ser realizado' }
+  return { statusCode: 500, message: padrao }
 }
 
 export async function calcularTodosPagamentos(
@@ -104,38 +124,21 @@ export async function calcularTodosPagamentos(
 ): Promise<CalculoPagamento[]> {
   await verificarObraEmpresa(obraId, empresaId)
 
-  const { data: medicoes, error } = await supabase
-    .from('medicao')
-    .select('funcionario_id, funcionario:funcionario_id(id, nome)')
-    .eq('obra_id', obraId)
-    .eq('status', 'ativa')
-    .gte('data', inicio)
-    .lte('data', fim)
-
-  if (error) throw { statusCode: 500, message: 'Erro ao buscar medições' }
-
-  const funcionariosMap = new Map<string, string>()
-  for (const m of medicoes ?? []) {
-    const func = m.funcionario as unknown as { id: string; nome: string } | null
-    if (func && !funcionariosMap.has(func.id)) {
-      funcionariosMap.set(func.id, func.nome)
-    }
+  const porFuncionario = new Map<string, MedicaoAPagar[]>()
+  for (const m of await medicoesAPagar(obraId, inicio, fim)) {
+    const grupo = porFuncionario.get(m.funcionario_id)
+    if (grupo) grupo.push(m)
+    else porFuncionario.set(m.funcionario_id, [m])
   }
 
-  const resultados: CalculoPagamento[] = []
-  for (const [funcionarioId, nomeFuncionario] of funcionariosMap) {
-    const calculo = await calcularValorPeriodo(obraId, funcionarioId, inicio, fim)
-    resultados.push({
-      funcionario_id: funcionarioId,
-      funcionario_nome: nomeFuncionario,
-      obra_id: obraId,
-      periodo_inicio: inicio,
-      periodo_fim: fim,
-      ...calculo,
-    })
-  }
-
-  return resultados
+  return Array.from(porFuncionario.values(), (medicoes) => ({
+    funcionario_id: medicoes[0]!.funcionario_id,
+    funcionario_nome: medicoes[0]!.funcionario_nome,
+    obra_id: obraId,
+    periodo_inicio: inicio,
+    periodo_fim: fim,
+    ...resumirPeriodo(medicoes),
+  }))
 }
 
 export async function listarPagamentos(obraId: string, empresaId: string): Promise<Pagamento[]> {
@@ -159,48 +162,22 @@ export async function criarPagamento(
   await verificarObraEmpresa(obraId, empresaId)
   await verificarFuncionarioEmpresa(input.funcionario_id, empresaId)
 
-  // valor_total sempre calculado server-side — nunca confia no cliente
-  const calculo = await calcularValorPeriodo(
-    obraId,
-    input.funcionario_id,
-    input.periodo_inicio,
-    input.periodo_fim,
-  )
+  // Valor calculado no banco, numa transação que vincula cada medição a no
+  // máximo um pagamento vigente: repetição, sobreposição de período e
+  // requisições simultâneas não pagam o mesmo trabalho duas vezes. Toda recusa
+  // por medição já vinculada sai como 409 MEDICOES_JA_PAGAS (D3) — inclusive o
+  // reenvio do mesmo período, antes recusado por uma checagem à parte (CONFLITO).
+  // Medição nova num período já lançado gera outro pagamento só com ela.
+  const { data, error } = await supabase.rpc('bm_criar_pagamento', {
+    p_obra_id: obraId,
+    p_funcionario_id: input.funcionario_id,
+    p_inicio: input.periodo_inicio,
+    p_fim: input.periodo_fim,
+    p_forma_pagamento: input.forma_pagamento ?? null,
+    p_observacao: input.observacao ?? null,
+  })
 
-  if (calculo.total_medicoes === 0) {
-    throw { statusCode: 400, message: 'Nenhuma medição ativa encontrada para o período informado' }
-  }
-
-  const { data: existente } = await supabase
-    .from('pagamento')
-    .select('id')
-    .eq('obra_id', obraId)
-    .eq('funcionario_id', input.funcionario_id)
-    .eq('periodo_inicio', input.periodo_inicio)
-    .eq('periodo_fim', input.periodo_fim)
-    .eq('status', 'pendente')
-    .maybeSingle()
-
-  if (existente) {
-    throw { statusCode: 409, message: 'Já existe um pagamento pendente para este funcionário neste período' }
-  }
-
-  const { data, error } = await supabase
-    .from('pagamento')
-    .insert({
-      obra_id: obraId,
-      funcionario_id: input.funcionario_id,
-      periodo_inicio: input.periodo_inicio,
-      periodo_fim: input.periodo_fim,
-      valor_total: calculo.valor_total,
-      forma_pagamento: input.forma_pagamento ?? null,
-      observacao: input.observacao ?? null,
-      status: 'pendente',
-    })
-    .select()
-    .single()
-
-  if (error || !data) throw { statusCode: 500, message: 'Erro ao registrar pagamento' }
+  if (error || !data) throw erroDePagamento(error, 'Erro ao registrar pagamento')
   return data as Pagamento
 }
 
@@ -213,41 +190,18 @@ export async function realizarPagamento(
 ): Promise<Pagamento> {
   await verificarObraEmpresa(obraId, empresaId)
 
-  const { data: pagamento, error: findError } = await supabase
-    .from('pagamento')
-    .select('id, status, funcionario_id, periodo_inicio, periodo_fim')
-    .eq('id', id)
-    .eq('obra_id', obraId)
-    .single()
+  // Trava o pagamento, inclui medições do período aprovadas depois do
+  // lançamento e ainda não pagas, e recalcula o valor — tudo numa transação.
+  const { data, error } = await supabase.rpc('bm_realizar_pagamento', {
+    p_pagamento_id: id,
+    p_obra_id: obraId,
+    p_pago_por: usuarioId,
+    p_forma_pagamento: input.forma_pagamento,
+    p_data_pagamento: input.data_pagamento ?? null,
+    p_observacao: input.observacao ?? null,
+  })
 
-  if (findError || !pagamento) throw { statusCode: 404, message: 'Pagamento não encontrado' }
-  if (pagamento.status === 'realizado') throw { statusCode: 400, message: 'Pagamento já foi realizado' }
-  if (pagamento.status === 'cancelado') throw { statusCode: 400, message: 'Pagamento foi cancelado e não pode ser realizado' }
-
-  // Recalcula o valor no momento da realização — garante que medições adicionadas depois do lançamento sejam incluídas
-  const calculo = await calcularValorPeriodo(
-    obraId,
-    pagamento.funcionario_id,
-    pagamento.periodo_inicio,
-    pagamento.periodo_fim,
-  )
-
-  const { data, error } = await supabase
-    .from('pagamento')
-    .update({
-      status: 'realizado',
-      pago_por: usuarioId,
-      data_pagamento: input.data_pagamento ?? new Date().toISOString().split('T')[0],
-      forma_pagamento: input.forma_pagamento,
-      observacao: input.observacao ?? null,
-      valor_total: calculo.valor_total,
-    })
-    .eq('id', id)
-    .eq('obra_id', obraId)
-    .select()
-    .single()
-
-  if (error || !data) throw { statusCode: 500, message: 'Erro ao realizar pagamento' }
+  if (error || !data) throw erroDePagamento(error, 'Erro ao realizar pagamento')
   return data as Pagamento
 }
 

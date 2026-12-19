@@ -4,6 +4,83 @@ Registro cronológico de erros encontrados durante o desenvolvimento, com causa 
 
 ---
 
+## [2026-12-10] pgTAP derrubava o Postgres local ao testar função negada
+**Sintoma:** `supabase test db` falhou com "database system is in recovery mode"; log: `signal 11: Segmentation fault`.
+**Causa raiz:** na imagem local `supabase/postgres:17.6.1.106`, uma sessão `postgres` que faz `SET ROLE` para
+`anon`, `authenticated` ou `service_role` e chama uma função sem EXECUTE derruba o servidor (reproduzido num
+banco vazio, sem migrations; um papel comum recebe o erro normal). Pela REST real (PostgREST, papel
+`authenticator`) o mesmo pedido volta 403 sem queda.
+**Solução:** no pgTAP, conferir privilégio de função com `has_function_privilege`; a chamada negada é provada
+no teste de integração pela REST. Verificar com o Supabase se a imagem de produção tem o mesmo defeito.
+
+## [2026-12-11] Recursão infinita (42P17) nas políticas de `obra` e `obra_usuario`
+**Sintoma:** SELECT direto em `obra` ou `obra_usuario` como `authenticated` → 42P17 para todos os perfis.
+**Causa raiz:** a política de `obra` (engenheiro/compras) consultava `obra_usuario`, e a de
+`obra_usuario` consultava `obra`; cada leitura reaplicava a política da outra tabela.
+**Solução:** as duas políticas chamam funções `SECURITY DEFINER` (`bm_obra_da_minha_empresa`,
+`bm_vinculado_a_obra`): search_path fixo, identidade só de `auth.uid()`, retorno booleano, empresa
+conferida, EXECUTE só para authenticated/service_role. Matriz 54/54 sem vazamento.
+**Lição:** política que consulta outra tabela com RLS precisa de função definer; nunca duas políticas
+consultando uma à outra.
+
+## [2026-12-11] Transação READ ONLY não aceita view temporária
+**Sintoma:** a auditoria D4 com `CREATE TEMP VIEW` falharia na transação somente leitura.
+**Causa raiz:** em transação READ ONLY o PostgreSQL proíbe qualquer CREATE (inclusive temporário).
+**Solução:** o mesmo bloco `WITH` repetido em cada consulta.
+
+## [2026-12-10] Embed do PostgREST não encontrou FK composta
+**Sintoma:** `select('pagamento:pagamento_id!inner(status)')` em `pagamento_medicao` → 500.
+**Causa raiz:** a FK para `pagamento` é composta `(pagamento_id, obra_id, funcionario_id)`; o atalho pela
+coluna não a identifica.
+**Solução:** duas consultas simples (vínculos vigentes → pagamentos realizados).
+
+## [2026-12-10 → corrigido 2026-12-11] Testes de login com 429 quando a suíte roda logo após outra
+**Sintoma:** 19 a 26 falhas `MUITAS_TENTATIVAS` (autenticacao / sprint2-autenticacao) na 2ª execução
+seguida da suíte de integração; a 1ª sempre passava.
+**Diagnóstico errado (2026-12-10):** atribuído ao limite do GoTrue local (30 logins/5 min). Não era: o
+login da API não passa pelo GoTrue (usa `bm_verificar_senha`), e a mensagem era a do bloqueio no banco.
+**Causa raiz (provada 2026-12-11):** log temporário em `falhasRecentes` mostrou `503 Service Unavailable`
+do PostgREST logo após o `supabase db reset` do global-setup (reconexão + recarga do cache do
+esquema). A proteção contra força bruta é *fail closed*: sem conseguir contar as tentativas, bloqueia
+→ 429. Comportamento correto em produção; problema só de ordem no teste.
+**Solução:** o global-setup espera o PostgREST responder 200 cinco vezes seguidas (tabelas da 1ª e da
+última migration) antes do primeiro teste. Nenhum limite foi alterado; os testes de bloqueio continuam
+batendo nos limites reais. Prova: 3 execuções seguidas, 167/167 em cada (antes: 3 de 3 segundas
+execuções falhavam).
+**Lição:** 429 de uma proteção *fail closed* pode ser erro de infraestrutura; ler o erro de origem antes
+de culpar o limite.
+
+## [2026-12-10] CHECK aceitava motivo NULL (cancelamento/descarte sem motivo)
+
+**Contexto:** núcleo contratual — `boletim_medicao` cancelado exige motivo; `importacao` descartada também.
+**Sintoma:** o teste pgTAP "cancelamento exige motivo" passou o UPDATE sem erro.
+**Causa raiz:** `CHECK (status <> 'cancelado' OR length(trim(motivo)) >= 3)`: com motivo NULL a expressão vale
+NULL, e CHECK só rejeita FALSE.
+**Solução:** `coalesce(length(trim(motivo)), 0) >= 3`.
+**Lição:** em CHECK, toda condição sobre coluna anulável precisa de `coalesce`/`IS NOT NULL` explícito; testar
+sempre o caso NULL.
+
+## [2026-12-10] Tolerância de 1 centavo escondia erro de arredondamento
+
+**Contexto:** Central de Importação — conferência linha a linha do boletim.
+**Sintoma:** com preço cortado em 6 casas, o item 1 da cópia anônima dava R$ 200.263,76; a planilha (e a conta
+exata) dá R$ 200.263,75. Nenhum alerta, porque a comparação tolerava 1 centavo.
+**Causa raiz:** o preço vem de fórmula de composição com ~10 casas; cortar em 6 muda o centavo.
+**Solução:** preço com 10 casas (`numeric(20,10)`, tipo `Preco10`) e tolerância ZERO por linha; diferença de
+total da origem por arredondamento vira o alerta `DIFERENCA_DE_ARREDONDAMENTO`.
+**Lição:** tolerância em conferência financeira esconde exatamente o erro que se quer achar. Comparar exato e
+explicar a diferença.
+
+## [2026-12-10] Documento de análise com identificadores reais
+
+**Contexto:** revisão antes do commit da Entrega B1.
+**Sintoma:** os arquivos reais estavam fora do Git, mas o documento de análise copiava CNPJs, chave da NF,
+endereço, pedido e código da obra.
+**Solução:** identificadores trocados por descrições; versão completa em `~/Brain Master/fixtures-reais/`.
+**Lição:** "dados reais fora do Git" vale para TEXTO também; buscar CNPJ/chave/endereço no diff antes de commitar.
+
+---
+
 ## [2026-06-22] Deploy do billing derrubou a API (502)
 
 **Contexto:** Sprint 29 — merge do billing na main → deploy Railway
@@ -204,3 +281,30 @@ Error: Node.js 20 detected without native WebSocket support.
 **Solução:** Trocar `FROM node:20-alpine` por `FROM node:22-alpine` no Dockerfile. Node 22 é o LTS atual e tem WebSocket nativo.
 
 **Alternativa descartada:** Instalar `ws` e passar via `transport` no `createClient` — mais verboso e não resolve o EOL do Node 20.
+
+---
+
+### [2026-12-14] Teste de integração instável — correções simultâneas
+
+**Erro:** `correções SUCESSIVAS` falhou 1 vez em 168 com 400 "a quantidade corrigida é igual à original".
+
+**Causa:** o teste anterior dispara 5 correções simultâneas com quantidades 3 a 7; o vencedor é
+aleatório. Quando vencia a quantidade 4, o teste seguinte corrigia a versão vencedora para 4 e o
+banco recusava, corretamente. Chance de 1 em 5 por execução; o produto estava certo.
+
+**Solução:** quantidades 5 a 9 no teste concorrente (nunca colidem com a correção seguinte).
+Duas execuções seguidas 168/168.
+
+**Lição:** teste que depende do vencedor de uma corrida não pode deixar esse valor influenciar o
+próximo teste. Antes de mexer no produto, conferir se o "erro" é uma regra funcionando.
+
+---
+
+### [2026-12-14] Clique em fatia de rosca não acontece no E2E
+
+**Erro:** `locator.click` em `.recharts-pie-sector` esgota o tempo: o SVG intercepta o clique.
+
+**Causa:** o Playwright clica no centro da caixa do setor; numa fatia grande, esse ponto cai no
+buraco da rosca.
+
+**Solução:** clicar num ponto calculado do anel (`clicarAnel` em `e2e/graficos-financeiros.spec.ts`).

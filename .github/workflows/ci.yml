@@ -8,7 +8,7 @@ on:
 
 jobs:
   check:
-    name: Lint + Type Check
+    name: Lint + Type Check + Testes unitários
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -21,7 +21,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Fastify 5 e Expo SDK 58 exigem Node >= 22.13 (linha 22)
+          node-version: 22
           cache: npm
           cache-dependency-path: codigo/package-lock.json
 
@@ -31,10 +32,52 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Lint
-        run: npm run lint -- --filter=!@brain-master/mobile
+        # o mobile tem instalação própria e não faz parte dos workspaces (ADR-006)
+        run: npm run lint
 
       - name: Type check
         run: npm run type-check
+
+      - name: Testes unitários (api, permissoes, api-client)
+        run: npm run test
+
+  banco-e-integracao:
+    name: Supabase local — pgTAP + integração da API
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: codigo/package-lock.json
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.101.0
+
+      - name: Subir Supabase local (13 migrations + seed de teste, só dados fictícios)
+        run: supabase start
+
+      - name: pgTAP (RLS + imutabilidade)
+        run: supabase test db
+
+      - name: Instalar dependências
+        working-directory: codigo
+        run: npm install --no-audit --no-fund
+
+      - name: Testes de integração da API (isolamento, autenticação, integridade)
+        working-directory: codigo/apps/api
+        run: npm run test:integracao
+
+      - name: Parar Supabase
+        if: always()
+        run: supabase stop --no-backup
 
   security:
     name: Security audit
@@ -47,12 +90,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: codigo/package-lock.json
       - run: npm install --no-audit --no-fund
-      - name: Audit dependencies
-        # Não-bloqueante: vulnerabilidades são triadas/atualizadas deliberadamente
-        # (upgrades transitivos costumam ser breaking). Ver tarefas/em-andamento.md.
+      - name: Audit da API (bloqueante para críticas)
+        # A API foi saneada na Sprint 1 (Fastify 5 / fast-jwt 6): uma
+        # vulnerabilidade crítica em produção volta a quebrar o CI.
+        run: npm audit --omit=dev --audit-level=critical --workspace=@brain-master/api
+      - name: Audit geral (não bloqueante)
+        # O web ainda tem críticos (next 14, @sentry/nextjs) com correção em
+        # trilha própria — ver docs/TRILHA_S8_WEB.md.
         continue-on-error: true
         run: npm audit --audit-level=high

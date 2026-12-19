@@ -1,366 +1,151 @@
 'use client'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useState } from 'react'
-import { Ruler, Banknote, Wrench, ChevronRight, MapPin, User, Calendar, LayoutDashboard, HardHat, Plus, X, Trash2, Users } from 'lucide-react'
-import { api } from '@/lib/api'
-import { LoadingSpinner } from '@/components/LoadingSpinner'
+import { CalendarClock, ClipboardCheck, Ruler, TrendingUp, Users, Wallet } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardHeader } from '@/components/ui/card'
+import { Stat } from '@/components/ui/stat'
+import { DataTable } from '@/components/ui/data-table'
+import { DescList, EmptyState, Progress } from '@/components/ui/misc'
+import { ColumnChart } from '@/components/charts/Charts'
+import { CardLoading } from '@/components/domain/shared'
+import { colunasMedicao } from '@/components/domain/medicoes'
+import { useObra, useObraPainel } from '@/data/hooks'
+import { brl, dataCurta, num, pct, UNIDADE_LABEL, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
-import type { Obra, StatusObra } from '@brain-master/shared/tipos'
+import { cn } from '@/lib/utils'
 
-const STATUS_LABEL: Record<StatusObra, string> = {
-  ativa: 'Ativa',
-  pausada: 'Pausada',
-  encerrada: 'Encerrada',
-}
+const PERIODO_LABEL = { semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal' }
 
-const STATUS_CLASS: Record<StatusObra, string> = {
-  ativa: 'bg-green-100 text-green-700',
-  pausada: 'bg-yellow-100 text-yellow-700',
-  encerrada: 'bg-slate-100 text-slate-500',
-}
-
-interface MembroObra {
-  id: string
-  nome: string
-  perfil: string
-  token_acesso: string | null
-}
-
-interface Engenheiro {
-  id: string
-  nome: string
-  token_acesso: string | null
-}
-
-async function fetchObra(id: string): Promise<Obra> {
-  const { data } = await api.get(`/api/v1/obras/${id}`)
-  return data
-}
-
-async function fetchMembros(obraId: string): Promise<MembroObra[]> {
-  const { data } = await api.get(`/api/v1/obras/${obraId}/membros`)
-  return data
-}
-
-async function fetchEngenheiros(): Promise<Engenheiro[]> {
-  const { data } = await api.get('/api/v1/engenheiros')
-  return data
-}
-
-async function adicionarMembro(obraId: string, usuarioId: string): Promise<void> {
-  await api.post(`/api/v1/obras/${obraId}/membros`, { usuario_id: usuarioId })
-}
-
-async function removerMembro(obraId: string, usuarioId: string): Promise<void> {
-  await api.delete(`/api/v1/obras/${obraId}/membros/${usuarioId}`)
-}
-
-const SECTIONS = [
-  {
-    href: (id: string) => `/obras/${id}/dashboard`,
-    label: 'Dashboard',
-    description: 'Produção, gastos e comparativo de funcionários',
-    icon: LayoutDashboard,
-    color: 'bg-indigo-50 text-indigo-600',
-    border: 'hover:border-indigo-300',
-  },
-  {
-    href: (id: string) => `/obras/${id}/servicos`,
-    label: 'Serviços',
-    description: 'Gerenciar serviços e valores por unidade',
-    icon: Wrench,
-    color: 'bg-violet-50 text-violet-600',
-    border: 'hover:border-violet-300',
-  },
-  {
-    href: (id: string) => `/obras/${id}/medicoes`,
-    label: 'Medições',
-    description: 'Ver registros de produção desta obra',
-    icon: Ruler,
-    color: 'bg-blue-50 text-blue-600',
-    border: 'hover:border-blue-300',
-  },
-  {
-    href: (id: string) => `/obras/${id}/pagamentos`,
-    label: 'Pagamentos',
-    description: 'Calcular e registrar pagamentos por produção',
-    icon: Banknote,
-    color: 'bg-green-50 text-green-600',
-    border: 'hover:border-green-300',
-  },
-  {
-    href: (id: string) => `/obras/${id}/funcionarios`,
-    label: 'Funcionários',
-    description: 'Produção e valor a receber por funcionário',
-    icon: Users,
-    color: 'bg-blue-50 text-blue-600',
-    border: 'hover:border-blue-300',
-  },
-]
-
-export default function ObraDetailPage({ params }: { params: { id: string } }) {
-  const { id } = params
-  const qc = useQueryClient()
+export default function ObraVisaoGeralPage({ params }: { params: { id: string } }) {
   const perfil = useAuthStore((s) => s.usuario?.perfil)
-  const isGestor = perfil === 'GESTOR'
+  const compras = perfil === 'COMPRAS'
+  const { data: o, isLoading } = useObra(params.id)
+  const { data: p, isLoading: carregandoPainel } = useObraPainel(params.id, !compras)
 
-  const [formEquipeAberto, setFormEquipeAberto] = useState(false)
-  const [engenheiroSelecionado, setEngenheiroSelecionado] = useState('')
-  const [erroEquipe, setErroEquipe] = useState('')
-
-  const { data: obra, isLoading, isError } = useQuery({
-    queryKey: ['obra', id],
-    queryFn: () => fetchObra(id),
-  })
-
-  const { data: membros, isLoading: carregandoMembros } = useQuery({
-    queryKey: ['obra-membros', id],
-    queryFn: () => fetchMembros(id),
-    enabled: isGestor,
-  })
-
-  const { data: todosEngenheiros } = useQuery({
-    queryKey: ['engenheiros'],
-    queryFn: fetchEngenheiros,
-    enabled: isGestor && formEquipeAberto,
-  })
-
-  // Engenheiros que ainda não estão vinculados a esta obra
-  const membroIds = new Set((membros ?? []).map((m) => m.id))
-  const engenheirosdisponiveis = (todosEngenheiros ?? []).filter((e) => !membroIds.has(e.id))
-
-  const { mutate: adicionar, isPending: adicionando } = useMutation({
-    mutationFn: () => adicionarMembro(id, engenheiroSelecionado),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['obra-membros', id] })
-      setEngenheiroSelecionado('')
-      setFormEquipeAberto(false)
-      setErroEquipe('')
-    },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- erro do axios/react-query (boundary externo)
-    onError: (err: any) => {
-      setErroEquipe(err?.response?.data?.message ?? 'Erro ao vincular engenheiro.')
-    },
-  })
-
-  const { mutate: remover } = useMutation({
-    mutationFn: (usuarioId: string) => removerMembro(id, usuarioId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['obra-membros', id] }),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- erro do axios/react-query (boundary externo)
-    onError: (err: any) => alert(err?.response?.data?.message ?? 'Erro ao remover engenheiro.'),
-  })
-
-  function handleAdicionarSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setErroEquipe('')
-    if (!engenheiroSelecionado) return setErroEquipe('Selecione um engenheiro.')
-    adicionar()
+  if (compras) {
+    return (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader title="Dados da obra" description="Informações para planejar compras e entregas." />
+          <div className="p-5">{o && <DescList itens={[{ label: 'Endereço de entrega', value: `${o.endereco}, ${o.cidade}` }, { label: 'Engenheiro responsável', value: o.engenheiro_nome }, { label: 'Início', value: dataCurta(o.data_inicio) }, { label: 'Término previsto', value: dataCurta(o.data_prev_fim) }, { label: 'Equipe ativa', value: `${o.equipe_ativa} pessoas` }, { label: 'Avanço físico', value: `${o.avanco_fisico}%` }]} />}</div>
+        </Card>
+        <Card>
+          <EmptyState icon={Wallet} title="Valores ocultos para Compras" description="O perfil Compras não acessa medições, pagamentos nem valores de mão de obra (RN-033)." />
+        </Card>
+      </div>
+    )
   }
 
-  if (isLoading) return <LoadingSpinner />
-  if (isError || !obra) return (
-    <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 text-sm">
-      Obra não encontrada.
-    </div>
-  )
+  const saldo = o ? o.valor_contrato - o.total_cobranca : 0
+  const margem = o && o.total_cobranca ? ((o.total_cobranca - o.total_produzido) / o.total_cobranca) * 100 : 0
 
   return (
-    <div>
-      <nav className="flex items-center gap-1.5 text-sm text-slate-400 mb-5">
-        <Link href="/obras" className="hover:text-slate-700 transition-colors">Obras</Link>
-        <ChevronRight size={14} />
-        <span className="text-slate-800 font-medium">{obra.nome}</span>
-      </nav>
+    <div className="space-y-6">
+      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Produção acumulada" icon={TrendingUp} loading={isLoading} value={o ? brl(o.total_produzido) : ''} hint={o ? contagem(o.total_medicoes, 'medição registrada', 'medições registradas') : undefined} />
+        <Stat label="Pendente de aprovação" icon={ClipboardCheck} loading={isLoading} value={o?.pendentes_aprovacao ?? 0} hint="medições aguardando o gestor" />
+        <Stat label="Equipe ativa" icon={Users} loading={isLoading} value={o?.equipe_ativa} hint={o?.ultima_medicao ? `Última medição em ${dataCurta(o.ultima_medicao)}` : 'Sem medições'} />
+        <Stat
+          emphasis
+          label="A pagar nesta obra"
+          icon={Wallet}
+          loading={isLoading}
+          value={o ? brl(o.total_pagamento_pendente + o.producao_em_aberto) : ''}
+          footer={
+            o && (
+              <dl className="space-y-1 text-xs">
+                <div className="flex justify-between"><dt className="text-zinc-400">Pagamentos pendentes</dt><dd className="num font-semibold text-white">{brl(o.total_pagamento_pendente)}</dd></div>
+                <div className="flex justify-between"><dt className="text-zinc-400">Produção não fechada</dt><dd className="num font-semibold text-white">{brl(o.producao_em_aberto)}</dd></div>
+              </dl>
+            )
+          }
+        />
+      </section>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-6 mb-6">
-        <div className="flex items-start gap-3 mb-4">
-          <div className="flex-1">
-            <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold text-slate-900">{obra.nome}</h1>
-              <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_CLASS[obra.status]}`}>
-                {STATUS_LABEL[obra.status]}
-              </span>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {carregandoPainel || !p ? (
+          <div className="xl:col-span-2"><CardLoading /></div>
+        ) : (
+          <Card className="xl:col-span-2">
+            <CardHeader title="Produção semanal da obra" description="Medições aprovadas, valor pago à equipe." />
+            <div className="px-3 pb-4 pt-2 sm:px-5">
+              {p.serie.some((s) => s.valor > 0) ? <ColumnChart data={p.serie} x="rotulo" y="valor" nome="Produção" destacarUltimo altura={220} /> : <EmptyState icon={Ruler} title="Sem produção nas últimas semanas" compact />}
             </div>
-          </div>
-        </div>
+          </Card>
+        )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {obra.cliente && (
-            <div className="flex items-start gap-2">
-              <User size={15} className="text-slate-400 mt-0.5 shrink-0" />
+        <Card>
+          <CardHeader title="Prazo e contrato" icon={CalendarClock} />
+          {o && (
+            <div className="space-y-5 p-5">
               <div>
-                <p className="text-xs text-slate-400 mb-0.5">Cliente</p>
-                <p className="text-sm font-medium text-slate-800">{obra.cliente}</p>
-              </div>
-            </div>
-          )}
-          {obra.endereco && (
-            <div className="flex items-start gap-2">
-              <MapPin size={15} className="text-slate-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs text-slate-400 mb-0.5">Endereço</p>
-                <p className="text-sm font-medium text-slate-800">{obra.endereco}</p>
-              </div>
-            </div>
-          )}
-          {obra.data_inicio && (
-            <div className="flex items-start gap-2">
-              <Calendar size={15} className="text-slate-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs text-slate-400 mb-0.5">Início</p>
-                <p className="text-sm font-medium text-slate-800">
-                  {new Date(obra.data_inicio).toLocaleDateString('pt-BR')}
+                <div className="mb-1.5 flex justify-between text-[13px]"><span className="text-zinc-600">Avanço físico</span><span className="num font-semibold text-zinc-900">{o.avanco_fisico}%</span></div>
+                <Progress value={o.avanco_fisico} label="Avanço físico" />
+                <div className="mb-1.5 mt-3 flex justify-between text-[13px]"><span className="text-zinc-600">Prazo decorrido</span><span className="num font-semibold text-zinc-900">{o.progresso_prazo}%</span></div>
+                <Progress value={o.progresso_prazo} tone="dark" label="Prazo decorrido" />
+                <p className={cn('mt-2 text-xs', o.status === 'ativa' && o.progresso_prazo - o.avanco_fisico > 15 ? 'font-semibold text-red-700' : 'text-zinc-500')}>
+                  {o.dias_restantes > 0 ? `${o.dias_restantes} dias para o término previsto` : 'Prazo concluído'}
                 </p>
               </div>
+              <dl className="space-y-2.5 border-t border-zinc-100 pt-4 text-[13px]">
+                {[
+                  ['Valor do contrato', brl(o.valor_contrato)],
+                  ['Receita medida (cobrança)', brl(o.total_cobranca)],
+                  ['Saldo a medir', brl(Math.max(0, saldo))],
+                  ['Custo de mão de obra', brl(o.total_produzido)],
+                  ['Margem sobre mão de obra', pct(margem, 1)],
+                  ['Já pago à equipe', brl(o.total_pago)],
+                  ['Periodicidade de pagamento', PERIODO_LABEL[o.periodicidade]],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-3"><dt className="text-zinc-600">{k}</dt><dd className="num text-right font-medium text-zinc-900">{v}</dd></div>
+                ))}
+              </dl>
             </div>
           )}
-          {obra.data_prev_fim && (
-            <div className="flex items-start gap-2">
-              <Calendar size={15} className="text-slate-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs text-slate-400 mb-0.5">Previsão de fim</p>
-                <p className="text-sm font-medium text-slate-800">
-                  {new Date(obra.data_prev_fim).toLocaleDateString('pt-BR')}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
+        </Card>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger mb-8">
-        {SECTIONS.map(({ href, label, description, icon: Icon, color, border }) => (
-          <Link
-            key={label}
-            href={href(id)}
-            className={`group bg-white border border-slate-200 ${border} rounded-xl p-5 hover:shadow-md transition-all block`}
-          >
-            <div className={`w-10 h-10 rounded-xl ${color} flex items-center justify-center mb-3`}>
-              <Icon size={20} />
-            </div>
-            <h2 className="font-semibold text-slate-900 mb-1">{label}</h2>
-            <p className="text-slate-500 text-sm leading-snug">{description}</p>
-            <div className="flex items-center justify-end mt-4 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
-              <ChevronRight size={15} />
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Seção Equipe — visível apenas para GESTOR */}
-      {isGestor && (
-        <div className="bg-white border border-slate-200 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
-                <HardHat size={16} className="text-blue-600" />
-              </div>
-              <div>
-                <h2 className="font-semibold text-slate-900">Equipe de engenheiros</h2>
-                <p className="text-xs text-slate-400">
-                  {carregandoMembros ? '...' : `${membros?.length ?? 0} vinculado${membros?.length !== 1 ? 's' : ''}`}
-                </p>
-              </div>
-            </div>
-            {!formEquipeAberto && (
-              <button
-                onClick={() => setFormEquipeAberto(true)}
-                className="flex items-center gap-1.5 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-lg transition-colors"
-              >
-                <Plus size={14} />
-                Vincular engenheiro
-              </button>
-            )}
-          </div>
-
-          {/* Formulário de vínculo */}
-          {formEquipeAberto && (
-            <form onSubmit={handleAdicionarSubmit} className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-semibold text-slate-700">Vincular engenheiro a esta obra</p>
-                <button
-                  type="button"
-                  onClick={() => { setFormEquipeAberto(false); setErroEquipe(''); setEngenheiroSelecionado('') }}
-                  className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200 transition-colors"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-              <div className="flex items-center gap-3">
-                <select
-                  value={engenheiroSelecionado}
-                  onChange={(e) => setEngenheiroSelecionado(e.target.value)}
-                  className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                >
-                  <option value="">Selecione um engenheiro...</option>
-                  {engenheirosdisponiveis.map((eng) => (
-                    <option key={eng.id} value={eng.id}>{eng.nome}</option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  disabled={adicionando || !engenheiroSelecionado}
-                  className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-                >
-                  {adicionando ? 'Vinculando...' : 'Vincular'}
-                </button>
-              </div>
-              {engenheirosdisponiveis.length === 0 && todosEngenheiros && (
-                <p className="text-xs text-slate-400 mt-2">
-                  Todos os engenheiros já estão vinculados a esta obra.
-                </p>
-              )}
-              {erroEquipe && (
-                <p className="text-xs text-red-600 mt-2">{erroEquipe}</p>
-              )}
-            </form>
-          )}
-
-          {/* Lista de membros */}
-          {carregandoMembros && <LoadingSpinner />}
-
-          {!carregandoMembros && membros?.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-8 text-center">
-              <HardHat size={24} className="text-slate-200 mb-2" />
-              <p className="text-sm text-slate-400">Nenhum engenheiro vinculado.</p>
-              <p className="text-xs text-slate-400 mt-1">
-                Clique em "Vincular engenheiro" para dar acesso a esta obra.
-              </p>
-            </div>
-          )}
-
-          {membros && membros.length > 0 && (
-            <div className="divide-y divide-slate-100">
-              {membros.map((membro) => (
-                <div key={membro.id} className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                      <span className="text-xs font-bold text-blue-600">
-                        {membro.nome.charAt(0).toUpperCase()}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">{membro.nome}</p>
-                      {membro.token_acesso && (
-                        <p className="text-xs font-mono text-slate-400">{membro.token_acesso}</p>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => remover(membro.id)}
-                    title="Remover da obra"
-                    className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-2.5 py-1.5 rounded-lg transition-colors"
-                  >
-                    <Trash2 size={11} />
-                    Remover
-                  </button>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader title="Serviços executados" description="Quantidade aprovada × quantidade prevista." action={<Button asChild variant="ghost" size="sm"><Link href={`/obras/${params.id}/servicos`}>Ver serviços</Link></Button>} />
+          <ul className="space-y-4 p-5">
+            {(p?.servicos ?? []).slice(0, 6).map((s) => (
+              <li key={s.id}>
+                <div className="mb-1 flex items-baseline justify-between gap-3 text-[13px]">
+                  <span className="truncate font-medium text-zinc-800">{s.nome}</span>
+                  <span className="num shrink-0 text-zinc-600">
+                    {num(s.executado)} / {num(s.quantidade_prevista)} {UNIDADE_LABEL[s.unidade_medida]}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
+                <Progress value={s.percentual} tone="dark" label={`Execução de ${s.nome}`} />
+              </li>
+            ))}
+            {!p && <CardLoading altura="h-32" />}
+          </ul>
+        </Card>
+        <Card>
+          <CardHeader title="Equipe com maior produção" action={<Button asChild variant="ghost" size="sm"><Link href={`/obras/${params.id}/funcionarios`}>Ver equipe</Link></Button>} />
+          <DataTable
+            rows={p?.equipe.slice(0, 6)}
+            loading={carregandoPainel}
+            rowKey={(f) => f.id}
+            href={(f) => `/funcionarios/${f.id}`}
+            dense
+            columns={[
+              { key: 'nome', header: 'Funcionário', cell: (f) => <div><p className="font-medium text-zinc-900">{f.nome}</p><p className="text-xs text-zinc-500">{f.funcao}</p></div> },
+              { key: 'med', header: 'Medições', align: 'right', cell: (f) => <span className="num">{f.medicoes}</span> },
+              { key: 'prod', header: 'Produzido', align: 'right', cell: (f) => <span className="num font-semibold text-zinc-900">{brl(f.total_produzido)}</span> },
+            ]}
+          />
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader title="Últimas medições da obra" action={<Button asChild variant="ghost" size="sm"><Link href={`/obras/${params.id}/medicoes`}>Ver todas</Link></Button>} />
+        <div className="mt-3">
+          <DataTable rows={p?.ultimas} loading={carregandoPainel} rowKey={(m) => m.id} href={(m) => `/medicoes/${m.id}`} columns={colunasMedicao({ obra: false })} porPagina={8} />
         </div>
-      )}
+      </Card>
     </div>
   )
 }

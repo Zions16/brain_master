@@ -45,3 +45,10 @@ coverage/
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Vercel (link local do CLI)
+.vercel
+
+# Playwright (relatórios locais)
+test-results/
+playwright-report/
