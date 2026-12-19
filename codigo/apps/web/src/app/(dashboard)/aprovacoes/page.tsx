@@ -13,7 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CorrecaoDialog, MotivoDialog } from '@/components/domain/medicoes'
 import { ErroCarregar } from '@/components/domain/shared'
 import { useAprovacoes, useRepoMutation } from '@/data/hooks'
-import { repo } from '@/data'
+import { repo, MODO_DEMONSTRACAO } from '@/data'
+import { FilaApi } from '@/components/domain/FilaApi'
+import { useAuthStore } from '@/store/auth'
 import type { MedicaoView } from '@/data'
 import { brl, dataCurta, dataHora, qtd, relativo, contagem } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -79,6 +81,12 @@ function Revisao({ m, onDecidido }: { m: MedicaoView; onDecidido: () => void }) 
 }
 
 export default function AprovacoesPage() {
+  const u = useAuthStore(s => s.usuario)
+  if (!MODO_DEMONSTRACAO) return <FilaApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />
+  return <Demo />
+}
+
+function Demo() {
   const qc = useQueryClient()
   const { data, isLoading, error } = useAprovacoes()
   const [selId, setSelId] = React.useState<string | null>(null)

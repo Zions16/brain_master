@@ -238,6 +238,15 @@ export async function corrigirMedicao(
   return data as Medicao
 }
 
+async function decidir(id: string, obraId: string, empresaId: string, usuarioId: string, aprovar: boolean, motivo: string) {
+  const { data, error } = await supabase.rpc('bm_decidir_medicao', {
+    p_id: id, p_obra: obraId, p_empresa: empresaId, p_usuario: usuarioId, p_aprovar: aprovar, p_motivo: motivo,
+  })
+  if (error?.message === 'BM_DECISAO_CONFLITO') throw new AppError(409, 'CONFLITO', 'A medição já mudou. Atualize a fila.')
+  if (error || !data) throw { statusCode: 500, message: 'Erro ao registrar a decisão' }
+  return data as Medicao
+}
+
 export async function aprovarMedicao(
   id: string,
   obraId: string,
@@ -252,17 +261,7 @@ export async function aprovarMedicao(
   }
 
   const motivo = observacaoGestor ? `Medição aprovada. Obs: ${observacaoGestor}` : 'Medição aprovada'
-  await gravarHistorico(id, usuarioId, 'status', medicao.status, 'ativa', motivo)
-
-  const { data, error } = await supabase
-    .from('medicao')
-    .update({ status: 'ativa', aprovado_por: usuarioId })
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error || !data) throw { statusCode: 500, message: 'Erro ao aprovar medição' }
-  return data as Medicao
+  return decidir(id, obraId, empresaId, usuarioId, true, motivo)
 }
 
 export async function cancelarMedicao(
@@ -308,17 +307,8 @@ export async function rejeitarMedicao(
     throw { statusCode: 400, message: `Apenas medições pendentes de aprovação podem ser rejeitadas — status atual: ${medicao.status}` }
   }
 
-  await gravarHistorico(id, usuarioId, 'status', medicao.status, 'cancelada', `Medição rejeitada: ${motivo}`)
-
-  const { data, error } = await supabase
-    .from('medicao')
-    .update({ status: 'cancelada' })
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error || !data) throw { statusCode: 500, message: 'Erro ao rejeitar medição' }
-  return data as Medicao
+  if (motivo.trim().length < 10) throw { statusCode: 400, message: 'Descreva o motivo com pelo menos 10 caracteres' }
+  return decidir(id, obraId, empresaId, usuarioId, false, 'Medição rejeitada: ' + motivo.trim())
 }
 
 /**

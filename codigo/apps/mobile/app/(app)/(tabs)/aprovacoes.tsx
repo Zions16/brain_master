@@ -4,7 +4,9 @@ import { router } from 'expo-router'
 import { brl, dataCurta, qtd, relativo, type MedicaoView } from '@brain-master/demo'
 import { useAprovacoes, useRepoMutation } from '@/data/hooks'
 import { cor, esp } from '@/constants/theme'
-import { repo } from '@/data'
+import { repo, MODO_DEMONSTRACAO } from '@/data'
+import { FilaApi } from '@/components/domain/FilaApi'
+import { useSessao } from '@/lib/sessao'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import { Aviso, Avatar, Botao, Cabecalho, Carregando, Cartao, ErroEstado, Folha, Segmentado, T, Tela, Tocavel, Vazio } from '@/components/ui'
@@ -13,6 +15,12 @@ import { MotivoFolha } from '@/components/domain/acoes'
 import { Restrito } from '@/components/domain/acesso'
 
 export default function Aprovacoes() {
+  const u = useSessao(s => s.usuario)
+  if (!MODO_DEMONSTRACAO) return <FilaApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />
+  return <Demo />
+}
+
+function Demo() {
   return (
     <Restrito area="aprovacoes">
       <Fila />

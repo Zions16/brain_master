@@ -24,6 +24,16 @@ export function quantidadeMedida(v: string) {
 export function criarMedicoes(c: ClienteApi) {
   const base = (obra: string) => '/api/v1/obras/' + encodeURIComponent(obra) + '/medicoes'
   return {
+    pendentes: () =>
+      c.get<(Medida & { obra: { id: string; nome: string } })[]>('/api/v1/medicoes/pendentes'),
+    decidir: (obra: string, id: string, acao: 'aprovar' | 'rejeitar', motivo: string) => {
+      if (acao === 'rejeitar' && motivo.trim().length < 10)
+        throw new Error('Informe pelo menos 10 caracteres para rejeitar.')
+      return c.patch<Medida>(
+        base(obra) + '/' + encodeURIComponent(id) + '/' + acao,
+        acao === 'aprovar' ? {} : { motivo: motivo.trim() }
+      )
+    },
     equipe: (obra: string) =>
       c.get<{ id: string; nome: string; ativo: boolean }[]>(
         '/api/v1/funcionarios?obra_id=' + encodeURIComponent(obra)

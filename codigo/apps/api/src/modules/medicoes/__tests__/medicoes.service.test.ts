@@ -238,8 +238,7 @@ describe('aprovarMedicao', () => {
     mockFrom
       .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
       .mockReturnValueOnce(chain({ data: medicaoPendente, error: null }))
-      .mockReturnValueOnce(chain({ data: null, error: null }))        // historico
-      .mockReturnValueOnce(chain({ data: medicaoAprovada, error: null })) // update
+    mockRpc.mockResolvedValueOnce({ data: medicaoAprovada, error: null } as never)
 
     const result = await aprovarMedicao(IDS.med, IDS.obra, IDS.empresa, IDS.usuario)
 
@@ -334,8 +333,7 @@ describe('rejeitarMedicao', () => {
     mockFrom
       .mockReturnValueOnce(chain({ data: { id: IDS.obra }, error: null }))
       .mockReturnValueOnce(chain({ data: medicaoPendente, error: null }))
-      .mockReturnValueOnce(chain({ data: null, error: null }))            // historico
-      .mockReturnValueOnce(chain({ data: medicaoRejeitada, error: null })) // update
+    mockRpc.mockResolvedValueOnce({ data: medicaoRejeitada, error: null } as never)
 
     const result = await rejeitarMedicao(IDS.med, 'Quantidade não confere com o relatório', IDS.obra, IDS.empresa, IDS.usuario)
 

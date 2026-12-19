@@ -125,6 +125,21 @@ async function teste() {
             const caminho = new URL(r.url()).pathname
             if (caminho.startsWith('/api/')) console.log(r.method(), caminho)
           })
+          await pagina.goto(urlLocal + '/aprovacoes')
+          const decidirWeb = (name: string) => pagina.getByRole('button', { name, exact: true }).first().click()
+          await decidirWeb('Aprovar')
+          await decidirWeb('Confirmar aprovação')
+          await pagina.getByText('Medição aprovada.', { exact: true }).waitFor()
+          await decidirWeb('Rejeitar')
+          await decidirWeb('Confirmar rejeição')
+          await pagina.getByText(/Informe pelo menos 10 caracteres/).waitFor()
+          await pagina.getByLabel('Motivo da rejeição').fill('Quantidade diferente do relatório')
+          await decidirWeb('Confirmar rejeição')
+          await pagina.getByText('Medição rejeitada.', { exact: true }).waitFor()
+          await pagina.reload()
+          await pagina.getByText('Nenhuma medição pendente.', { exact: true }).waitFor()
+          console.log('OK aprovação, rejeição com motivo e fila persistente')
+          if (process.env.BM_SO_APROVACOES === '1') return
           await pagina.goto(urlLocal + '/funcionarios')
           await pagina.getByRole('link', { name: 'Novo funcionário' }).click()
           await pagina.getByLabel('Nome completo').fill('Pessoa navegador')
@@ -421,6 +436,20 @@ async function teste() {
       assert.equal(registroEng.json().data.status, 'pendente_aprovacao')
       assert.equal(registroEng.json().data.quantidade, 1.123456)
       assert(!('valor_cobranca_calculado' in registroEng.json().data))
+      const alvo = obras + '/' + norte + '/medicoes/' + registroEng.json().data.id
+      const decidir = (acao: string, auth = headers) => app.inject({
+        url: alvo + '/' + acao, headers: auth, method: 'PATCH', payload: { motivo: 'Quantidade inconsistente' },
+      })
+      assert.equal((await decidir('aprovar', eng)).statusCode, 403)
+      assert.equal((await decidir('rejeitar', headersBeta)).statusCode, 404)
+      const decisoes = await Promise.all([decidir('aprovar'), decidir('rejeitar')])
+      const aceita = decisoes.filter(r => r.statusCode === 200)
+      assert.equal(aceita.length, 1, decisoes.map(r => r.body).join(' '))
+      assert(decisoes.some(r => [400, 409].includes(r.statusCode)))
+      const audit = await app.inject({ url: alvo + '/historico', headers })
+      assert.equal(audit.statusCode, 200, audit.body)
+      assert.equal(audit.json().data.length, 1)
+      assert.equal(audit.json().data[0].valor_novo, aceita[0]?.json().data.status)
       const encerrar = (fim: string) =>
         app.inject({
           url: alocacoes + '/' + vinculo.id,
