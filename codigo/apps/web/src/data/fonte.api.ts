@@ -4,6 +4,7 @@
 // Sprint 2: a autenticação é real (lib/sessao.ts + BFF em src/app/api).
 import {
   criarClienteApi,
+  criarObras,
   criarServicos,
   criarEquipe,
   criarLeituraFolha,
@@ -19,6 +20,7 @@ export const fonte: FonteDados = {
   modo: 'api',
   repo: criarRepositorioApi(cliente),
   folha: criarLeituraFolha(cliente),
+  obras: criarObras(cliente),
   servicos: criarServicos(cliente),
   equipe: criarEquipe(cliente),
 }

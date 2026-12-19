@@ -18,7 +18,7 @@ import { MODO_DEMONSTRACAO } from '@/data'
 export default function ObraLayout({ children, params }: { children: React.ReactNode; params: { id: string } }) {
   const pathname = usePathname()
   if (!MODO_DEMONSTRACAO && pathname === '/obras/' + params.id + '/servicos') {
-    return <><Link className="mb-4 inline-block text-sm underline" href="/servicos">Todas as obras</Link>{children}</>
+    return <><Link className="mb-4 inline-block text-sm underline" href="/obras">Todas as obras</Link>{children}</>
   }
   return <ObraComPainel params={params}>{children}</ObraComPainel>
 }

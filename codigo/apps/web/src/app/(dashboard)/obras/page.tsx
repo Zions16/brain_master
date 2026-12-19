@@ -1,4 +1,6 @@
 'use client'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { AvancoApi } from '@/components/domain/AvancoApi'
 import * as React from 'react'
 import Link from 'next/link'
 import { Building2, CalendarClock, MapPin, Plus, Users } from 'lucide-react'
@@ -60,6 +62,11 @@ function ObraCard({ o, valores }: { o: ObraResumo; valores: boolean }) {
 }
 
 export default function ObrasPage() {
+  const u = useAuthStore((s) => s.usuario)
+  return !MODO_DEMONSTRACAO ? <AvancoApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} /> : <ObrasDemo />
+}
+
+function ObrasDemo() {
   const perfil = useAuthStore((s) => s.usuario?.perfil)
   const valores = perfil === 'GESTOR' || perfil === 'FINANCEIRO' || perfil === 'ENGENHEIRO'
   const { data, isLoading, error } = useObras()

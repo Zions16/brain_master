@@ -7,6 +7,7 @@
 import { Platform } from 'react-native'
 import {
   criarGestorSessao,
+  criarObras,
   criarServicos,
   criarEquipe,
   criarLeituraFolha,
@@ -36,6 +37,7 @@ export const fonte: FonteDados = {
   modo: 'api',
   repo: criarRepositorioApi(gestor.cliente),
   folha: criarLeituraFolha(gestor.cliente),
+  obras: criarObras(gestor.cliente),
   servicos: criarServicos(gestor.cliente),
   equipe: criarEquipe(gestor.cliente),
   preparar: async () => {

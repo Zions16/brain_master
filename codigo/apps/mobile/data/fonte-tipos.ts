@@ -17,6 +17,7 @@ export interface AutenticacaoApp {
 }
 
 export interface FonteDados {
+  obras?: ReturnType<typeof import('@brain-master/api-client').criarObras>
   servicos?: ReturnType<typeof import('@brain-master/api-client').criarServicos>
   equipe?: import('@brain-master/api-client').EquipeApi
   folha?: import('@brain-master/api-client').LeituraFolha

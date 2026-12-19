@@ -169,6 +169,25 @@ async function teste() {
           await pagina.goto(urlLocal + '/obras/' + obraCatalogo + '/servicos')
           await pintura.getByText(/18,1234567891.*31,50/).waitFor()
           await pagina.getByRole('link', { name: 'Todas as obras' }).waitFor()
+          await pagina.getByRole('link', { name: 'Todas as obras' }).click()
+          const cartao = pagina
+            .locator('article')
+            .filter({ has: pagina.locator('a[href="/obras/' + obraCatalogo + '/servicos"]') })
+          await cartao.getByText('Atualizar avanço').click()
+          const campoAvanco = cartao.getByLabel('Novo avanço (%)')
+          await campoAvanco.fill('101')
+          await cartao.getByText('Salvar avanço').click()
+          await cartao.getByRole('alert').waitFor()
+          await campoAvanco.fill('33,25')
+          await cartao.getByText('Salvar avanço').click()
+          await cartao.getByText('Avanço atualizado.').waitFor()
+          await pagina.reload()
+          await cartao.getByText('33,25%', { exact: true }).waitFor()
+          assert.equal(
+            await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            true
+          )
+          console.log('OK avanço físico persistente')
           console.log('OK catálogo, reajuste parcial e histórico persistente')
           console.log('OK navegador, BFF, API e banco descartável')
         } finally {

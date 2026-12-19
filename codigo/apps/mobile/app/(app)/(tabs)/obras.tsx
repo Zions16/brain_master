@@ -1,3 +1,6 @@
+import { MODO_DEMONSTRACAO } from '@/data'
+import { useSessao } from '@/lib/sessao'
+import { AvancoApi } from '@/components/domain/AvancoApi'
 import * as React from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
@@ -11,9 +14,10 @@ import { Restrito, usePerfil } from '@/components/domain/acesso'
 type Filtro = 'todas' | 'ativa' | 'pausada' | 'encerrada'
 
 export default function Obras() {
+  const u = useSessao((s) => s.usuario)
   return (
     <Restrito area="obras">
-      <ListaObras />
+      {!MODO_DEMONSTRACAO ? <AvancoApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} /> : <ListaObras />}
     </Restrito>
   )
 }
