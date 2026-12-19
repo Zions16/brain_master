@@ -6,6 +6,29 @@ export type Lancamento = {
   data: string
   observacao: string
 }
+export type EventoMedicao = {
+  id: string
+  campo_alterado: string
+  valor_anterior: string
+  valor_novo: string
+  motivo: string
+  data_alteracao: string
+  alterado_por_usuario?: { nome: string }
+}
+export function resumoEvento(e: EventoMedicao) {
+  const valor = (v: string) => v.replace('.', ',').replace(/_/g, ' ')
+  if (e.campo_alterado === 'substitui_id') return 'Nova versão criada'
+  if (e.campo_alterado === 'substituida_por') return 'Versão substituída'
+  const campo =
+    e.campo_alterado === 'valor_calculado'
+      ? 'Valor (R$)'
+      : e.campo_alterado === 'quantidade'
+        ? 'Quantidade'
+        : 'Situação'
+  return (
+    campo + ' · ' + (e.valor_anterior ? valor(e.valor_anterior) + ' → ' : '') + valor(e.valor_novo)
+  )
+}
 export type Medida = {
   id: string
   status: string
@@ -24,6 +47,19 @@ export function quantidadeMedida(v: string) {
 export function criarMedicoes(c: ClienteApi) {
   const base = (obra: string) => '/api/v1/obras/' + encodeURIComponent(obra) + '/medicoes'
   return {
+    historico: (obra: string, id: string) =>
+      c.get<EventoMedicao[]>(base(obra) + '/' + encodeURIComponent(id) + '/historico'),
+    corrigir: (obra: string, m: Medida, texto: string, motivo: string) => {
+      const quantidade = quantidadeMedida(texto)
+      if (quantidade === Number(m.quantidade))
+        throw new Error('Informe uma quantidade diferente da original.')
+      if (motivo.trim().length < 10)
+        throw new Error('Descreva o motivo com pelo menos 10 caracteres.')
+      return c.patch<Medida>(base(obra) + '/' + encodeURIComponent(m.id) + '/corrigir', {
+        quantidade,
+        motivo: motivo.trim(),
+      })
+    },
     pendentes: () =>
       c.get<(Medida & { obra: { id: string; nome: string } })[]>('/api/v1/medicoes/pendentes'),
     decidir: (obra: string, id: string, acao: 'aprovar' | 'rejeitar', motivo: string) => {

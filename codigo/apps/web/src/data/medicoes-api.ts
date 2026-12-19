@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fonte } from './fonte'
 import { useAuthStore as useUsuario } from '@/store/auth'
 const vazio = { funcionario_id: '', servico_id: '', quantidade: '', observacao: '' }
@@ -30,6 +30,38 @@ export function useMedidas(inicial = '') {
     enabled: !!obra,
     queryFn: () => api.listar(obra),
   })
+  const cache = useQueryClient()
+  const [id, abrir] = useState('')
+  const [quantidade, alterar] = useState('')
+  const [motivo, justificar] = useState('')
+  const item = lista.data?.find((m) => m.id === id)
+  const historico = useQuery({
+    ...op,
+    queryKey: ['historicoMedicao', ...chave, obra, id],
+    enabled: registrar && !!item,
+    queryFn: () => api.historico(obra, id),
+  })
+  const corrigir = useMutation({
+    mutationFn: () => api.corrigir(obra, item!, quantidade, motivo),
+    onSuccess: async (nova) => {
+      await Promise.all([
+        lista.refetch(),
+        cache.invalidateQueries({ queryKey: ['historicoMedicao', ...chave, obra] }),
+        cache.invalidateQueries({ queryKey: ['fila', u?.empresa_id] }),
+        cache.invalidateQueries({ predicate: (q) => q.queryKey[1] === 'contarPendencias' }),
+      ])
+      abrir(nova.id)
+      alterar('')
+      justificar('')
+    },
+  })
+  function selecionar(proximo: string) {
+    if (corrigir.isPending) return
+    corrigir.reset()
+    abrir(proximo)
+    alterar('')
+    justificar('')
+  }
   const equipe = useQuery({
     ...op,
     queryKey: [...chave, obra, 'equipe'],
@@ -68,6 +100,8 @@ export function useMedidas(inicial = '') {
     salvar.mutate()
   }
   function trocar(id: string) {
+    if (corrigir.isPending) return
+    selecionar('')
     escolher(id)
     salvar.reset()
     set({ ...vazio, data: campos.data })
@@ -82,6 +116,14 @@ export function useMedidas(inicial = '') {
       ? 'Medição enviada para aprovação.'
       : 'Medição registrada.'
   return {
+    id,
+    selecionar,
+    historico,
+    quantidade,
+    alterar,
+    motivo,
+    justificar,
+    corrigir,
     acesso,
     registrar,
     obras,

@@ -1,3 +1,4 @@
+import { resumoEvento } from '@brain-master/api-client'
 import { useMedidas } from '@/data/medicoes-api'
 import {
   Tela,
@@ -14,7 +15,7 @@ import {
 export function MedicoesApi({ inicial = '', nova = false }: { inicial?: string; nova?: boolean }) {
   const a = useMedidas(inicial)
   const c = a.campos
-  const ocupado = a.salvar.isPending
+  const ocupado = a.salvar.isPending || a.corrigir.isPending
   const desabilitado =
     ocupado ||
     !a.pessoas.some((p) => p.id === c.funcionario_id) ||
@@ -113,6 +114,73 @@ export function MedicoesApi({ inicial = '', nova = false }: { inicial?: string; 
                       : m.status.replace(/_/g, ' ')}{' '}
                     · R$ {Number(m.valor_calculado).toFixed(2).replace('.', ',')}
                   </T>
+                  {a.registrar &&
+                    (a.id !== m.id ? (
+                      <Botao
+                        titulo="Histórico e correção"
+                        desabilitado={ocupado}
+                        onPress={() => a.selecionar(m.id)}
+                      />
+                    ) : (
+                      <>
+                        {a.corrigir.isSuccess && <T>Correção enviada para aprovação.</T>}
+                        {a.historico.isLoading && <T>Carregando histórico…</T>}
+                        {a.historico.error && (
+                          <Botao
+                            titulo="Tentar carregar histórico"
+                            onPress={() => a.historico.refetch()}
+                          />
+                        )}
+                        {a.historico.data?.length === 0 && <T>Sem alterações anteriores.</T>}
+                        {a.historico.data?.map((e) => (
+                          <Cartao key={e.id}>
+                            <T>{resumoEvento(e)}</T>
+                            <T>{e.motivo}</T>
+                            <T>
+                              {e.alterado_por_usuario?.nome} ·{' '}
+                              {new Date(e.data_alteracao).toLocaleString('pt-BR')}
+                            </T>
+                          </Cartao>
+                        ))}
+                        {['ativa', 'pendente', 'pendente_aprovacao'].includes(m.status) && (
+                          <>
+                            <T>
+                              A versão atual será preservada. A nova quantidade precisará de
+                              aprovação.
+                            </T>
+                            <Campo rotulo="Quantidade corrigida">
+                              <Entrada
+                                accessibilityLabel="Quantidade corrigida"
+                                keyboardType="decimal-pad"
+                                editable={!ocupado}
+                                value={a.quantidade}
+                                onChangeText={a.alterar}
+                              />
+                            </Campo>
+                            <Campo rotulo="Motivo da correção">
+                              <Entrada
+                                accessibilityLabel="Motivo da correção"
+                                maxLength={500}
+                                editable={!ocupado}
+                                value={a.motivo}
+                                onChangeText={a.justificar}
+                              />
+                            </Campo>
+                            {a.corrigir.error && <T>{a.corrigir.error.message}</T>}
+                            <Botao
+                              titulo="Enviar correção"
+                              desabilitado={ocupado}
+                              onPress={() => a.corrigir.mutate()}
+                            />
+                          </>
+                        )}
+                        <Botao
+                          titulo="Fechar histórico"
+                          desabilitado={ocupado}
+                          onPress={() => a.selecionar('')}
+                        />
+                      </>
+                    ))}
                 </Cartao>
               ))}
             </>

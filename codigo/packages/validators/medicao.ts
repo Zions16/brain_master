@@ -24,6 +24,7 @@ export const corrigirMedicaoSchema = z.object({
     .max(99999),
   motivo: z
     .string({ required_error: 'Motivo é obrigatório' })
+    .trim()
     .min(10, { message: 'Descreva o motivo com pelo menos 10 caracteres' })
     .max(500),
 })
@@ -31,6 +32,7 @@ export const corrigirMedicaoSchema = z.object({
 export const cancelarMedicaoSchema = z.object({
   motivo: z
     .string({ required_error: 'Motivo é obrigatório' })
+    .trim()
     .min(10, { message: 'Descreva o motivo com pelo menos 10 caracteres' })
     .max(500),
 })

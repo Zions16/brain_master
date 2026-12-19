@@ -1,3 +1,4 @@
+import { resumoEvento } from '@brain-master/api-client'
 import { useMedidas } from '@/data/medicoes-api'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -5,7 +6,7 @@ import { Input } from '@/components/ui/form'
 export function MedicoesApi({ inicial = '' }: { inicial?: string; nova?: boolean }) {
   const a = useMedidas(inicial)
   const c = a.campos
-  const ocupado = a.salvar.isPending
+  const ocupado = a.salvar.isPending || a.corrigir.isPending
   const desabilitado =
     ocupado ||
     !a.pessoas.some((p) => p.id === c.funcionario_id) ||
@@ -115,6 +116,66 @@ export function MedicoesApi({ inicial = '' }: { inicial?: string; nova?: boolean
                       : m.status.replace(/_/g, ' ')}{' '}
                     · R$ {Number(m.valor_calculado).toFixed(2).replace('.', ',')}
                   </p>
+                  {a.registrar &&
+                    (a.id !== m.id ? (
+                      <Button disabled={ocupado} onClick={() => a.selecionar(m.id)}>
+                        Histórico e correção
+                      </Button>
+                    ) : (
+                      <>
+                        {a.corrigir.isSuccess && <p>Correção enviada para aprovação.</p>}
+                        {a.historico.isLoading && <p>Carregando histórico…</p>}
+                        {a.historico.error && (
+                          <Button onClick={() => a.historico.refetch()}>
+                            Tentar carregar histórico
+                          </Button>
+                        )}
+                        {a.historico.data?.length === 0 && <p>Sem alterações anteriores.</p>}
+                        {a.historico.data?.map((e) => (
+                          <div className="border-l-2 pl-3 text-sm break-words" key={e.id}>
+                            <p>{resumoEvento(e)}</p>
+                            <p>{e.motivo}</p>
+                            <p>
+                              {e.alterado_por_usuario?.nome} ·{' '}
+                              {new Date(e.data_alteracao).toLocaleString('pt-BR')}
+                            </p>
+                          </div>
+                        ))}
+                        {['ativa', 'pendente', 'pendente_aprovacao'].includes(m.status) && (
+                          <>
+                            <p>
+                              A versão atual será preservada. A nova quantidade precisará de
+                              aprovação.
+                            </p>
+                            <label className="block">
+                              Quantidade corrigida
+                              <Input
+                                inputMode="decimal"
+                                disabled={ocupado}
+                                value={a.quantidade}
+                                onChange={(e) => a.alterar(e.target.value)}
+                              />
+                            </label>
+                            <label className="block">
+                              Motivo da correção
+                              <Input
+                                maxLength={500}
+                                disabled={ocupado}
+                                value={a.motivo}
+                                onChange={(e) => a.justificar(e.target.value)}
+                              />
+                            </label>
+                            {a.corrigir.error && <p>{a.corrigir.error.message}</p>}
+                            <Button disabled={ocupado} onClick={() => a.corrigir.mutate()}>
+                              Enviar correção
+                            </Button>
+                          </>
+                        )}
+                        <Button disabled={ocupado} onClick={() => a.selecionar('')}>
+                          Fechar histórico
+                        </Button>
+                      </>
+                    ))}
                 </article>
               ))}
             </>
