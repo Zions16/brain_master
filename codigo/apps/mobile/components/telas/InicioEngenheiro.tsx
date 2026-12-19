@@ -1,3 +1,5 @@
+import { MODO_DEMONSTRACAO } from '@/data'
+import { PainelCampoApi } from '@/components/domain/PainelCampoApi'
 import * as React from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
@@ -11,6 +13,10 @@ import { SeloMedicao } from '@/components/domain/status'
 import { SinoNotificacoes, saudacao } from './InicioGestor'
 
 export function InicioEngenheiro() {
+  return MODO_DEMONSTRACAO ? <PainelDemo /> : <PainelCampoApi />
+}
+
+function PainelDemo() {
   const nome = useSessao((s) => s.usuario?.nome) ?? ''
   const { data: d, isLoading, error, refetch } = usePainelEngenheiro()
   return (

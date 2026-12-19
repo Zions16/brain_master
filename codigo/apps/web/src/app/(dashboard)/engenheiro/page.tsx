@@ -1,4 +1,6 @@
 'use client'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { PainelCampoApi } from '@/components/domain/PainelCampoApi'
 import Link from 'next/link'
 import { Building2, CheckCircle2, ClipboardList, Clock3, Plus, Ruler, ThumbsDown, Users } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -16,6 +18,10 @@ import { brl, primeiroNome, relativo, contagem } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 
 export default function EngenheiroPage() {
+  return MODO_DEMONSTRACAO ? <PainelDemo /> : <PainelCampoApi />
+}
+
+function PainelDemo() {
   const nome = useAuthStore((s) => s.usuario?.nome ?? '')
   const { data: d, isLoading, error } = usePainelEngenheiro()
   if (error) return <ErroCarregar erro={error} />

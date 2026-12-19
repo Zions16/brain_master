@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify'
+import { supabase } from '../../lib/supabase'
 import { autenticar } from '../../middlewares/autenticar'
 import { exigir } from '../../middlewares/autorizar'
 import { exigirObra } from '../../lib/acesso'
@@ -22,6 +23,14 @@ export async function obrasRoutes(app: FastifyInstance) {
   // Permissões: matriz única em @brain-master/permissoes. Escopo (empresa /
   // obras vinculadas / próprio) conferido por exigirObra antes do handler.
   app.get('/', { preHandler: [exigir('obras.listar')], handler: handleListarObras })
+  app.get('/painel-engenheiro', { preHandler: [exigir('painel.engenheiro')] }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const { data, error } = await supabase.rpc('bm_painel_engenheiro', {
+      p_usuario: request.usuario.id, p_empresa: request.usuario.empresa_id,
+    })
+    if (error || !data) return reply.code(500).send({ code: 'ERRO_INTERNO', message: 'Falha ao carregar o painel.' })
+    return { data }
+  })
   app.get('/minhas', { preHandler: [exigir('obras.listar_vinculadas')], handler: handleListarMinhasObras })
   app.get('/resumo', { preHandler: [exigir('obras.listar')], handler: handleResumoObras })
   app.post('/', { preHandler: [exigir('obras.gerenciar')], handler: handleCriarObra })

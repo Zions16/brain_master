@@ -46,6 +46,7 @@ export function useMedidas(inicial = '') {
     onSuccess: async (nova) => {
       await Promise.all([
         lista.refetch(),
+        cache.invalidateQueries({ queryKey: ['campo', u?.empresa_id] }),
         cache.invalidateQueries({ queryKey: ['historicoMedicao', ...chave, obra] }),
         cache.invalidateQueries({ queryKey: ['fila', u?.empresa_id] }),
         cache.invalidateQueries({ predicate: (q) => q.queryKey[1] === 'contarPendencias' }),
@@ -81,7 +82,7 @@ export function useMedidas(inicial = '') {
     mutationFn: () => api.registrar(obra, campos),
     onSuccess: async () => {
       set({ ...vazio, data: campos.data })
-      await lista.refetch()
+      await Promise.all([lista.refetch(), cache.invalidateQueries({ queryKey: ['campo', u?.empresa_id] })])
     },
     onSettled: () => {
       trava.current = false

@@ -125,6 +125,22 @@ async function teste() {
             const caminho = new URL(r.url()).pathname
             if (caminho.startsWith('/api/')) console.log(r.method(), caminho)
           })
+          if (process.env.BM_PAINEL_WEB === '1') {
+            const sub = id.slice(0, -2) + '12'
+            const sessao = await criarSessao({ tipo: 'usuario', id: sub, empresaId: empresa_id })
+            const value = app.jwt.sign({ sid: sessao.sessaoId, sub, empresa_id, tipo: 'usuario' })
+            await pagina.context().addCookies([{ name: 'bm_access', value, url: urlLocal, httpOnly: true }])
+            await pagina.goto(urlLocal + '/engenheiro')
+            await pagina.getByText('Obra Alfa Norte (TESTE)', { exact: true }).waitFor()
+            assert.equal(await pagina.getByText(/Alfa Sul|Beta/).count(), 0)
+            await pagina.getByText('Produção aprovada por semana').waitFor()
+            assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+            await pagina.getByRole('link', { name: 'Registrar medição' }).click()
+            await pagina.getByRole('combobox', { name: 'Funcionário' }).waitFor()
+            assert.equal(await pagina.getByRole('combobox', { name: 'Obra' }).inputValue(), id.slice(0, -2) + '21')
+            console.log('OK painel do engenheiro e nova medição na obra vinculada')
+            return
+          }
           await pagina.goto(urlLocal + '/aprovacoes')
           const decidirWeb = (name: string) => pagina.getByRole('button', { name, exact: true }).first().click()
           await decidirWeb('Aprovar')
@@ -411,6 +427,15 @@ async function teste() {
           'Bearer ' + app.jwt.sign({ sid: sessaoEng.sessaoId, sub: engenheiro, empresa_id, tipo: 'usuario' }),
       }
       const lerEng = (url: string) => app.inject({ url, headers: eng })
+      const painel = obras + '/painel-engenheiro'
+      assert.equal((await app.inject({ url: painel, headers })).statusCode, 403)
+      const dadosCampo = await lerEng(painel)
+      assert.equal(dadosCampo.statusCode, 200, dadosCampo.body)
+      const resumoCampo = dadosCampo.json().data
+      assert.deepEqual(resumoCampo.obras.map((o: { id: string }) => o.id), [norte])
+      assert.equal(resumoCampo.pendentes, 1)
+      assert.equal(resumoCampo.semanas.length, 6)
+      assert(!/cobranca|valor_contrato|Alfa Sul|Beta/.test(dadosCampo.body))
       const vincular = (obra_id: string, inicio: string) =>
         app.inject({
           url: alocacoes,
