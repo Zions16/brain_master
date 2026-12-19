@@ -175,6 +175,17 @@ async function teste() {
             assert.equal(await pagina.getByText('Confirmar aprovação da folha').count(), 0)
             assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
             console.log('OK desconto, adiantamento, revisão invalidada e aprovação persistente')
+            await botao('Reabrir conferência')
+            await botao('Confirmar reversão')
+            await pagina.getByText(/Descreva a reversão/).waitFor()
+            await pagina.getByLabel('Motivo da reversão').fill('Retificar desconto do vale')
+            await botao('Confirmar reversão')
+            await pagina.getByText(/Aprovação revertida em/).waitFor()
+            await pagina.reload()
+            await botao('Conferir lote')
+            await pagina.getByText(/Retificar desconto do vale/).waitFor()
+            await pagina.getByText('Conferir líquido').waitFor()
+            console.log('OK reabertura com motivo após recarga')
             return
           }
           if (process.env.BM_PESSOAL_WEB === '1') {
@@ -502,6 +513,25 @@ async function teste() {
       await post(lote + '/aprovar', { ...revisao, confirmacao })
       assert.deepEqual((await get(lote + '/aprovacao')).json().data.resumo, confirmacao)
       assert.equal((await app.inject({ url: prefix + lote + '/aprovacao', headers: headersBeta })).statusCode, 404)
+      const aprovado_em = (await get(lote)).json().data.aprovacao.criado_em
+      const reverter = (auth = headers, motivo = 'Revisar valor do adiantamento') => app.inject({
+        method: 'POST', url: prefix + lote + '/reverter', headers: auth, payload: { aprovado_em, motivo },
+      })
+      assert.equal((await reverter(headers, 'curto')).statusCode, 400)
+      assert.equal((await reverter(headersBeta)).statusCode, 409)
+      const reversoes = await Promise.all([reverter(), reverter()])
+      assert.deepEqual(reversoes.map(r => r.statusCode).sort(), [200, 409])
+      const reaberto = (await get(lote)).json().data
+      assert.equal(reaberto.aprovacao, null)
+      assert.equal(reaberto.reversoes.length, 1)
+      assert.equal(reaberto.reversoes[0].autor, id)
+      const antiga = await app.inject({ url: prefix + lote + '/aprovar', method: 'POST', headers, payload: { ...revisao, confirmacao } })
+      assert.equal(antiga.statusCode, 409)
+      const revisada = await post(lote + '/conferir', revisao)
+      await post(lote + '/aprovar', { ...revisao, confirmacao: revisada })
+      assert.equal((await reverter()).statusCode, 409)
+      assert.equal((await get(lote)).json().data.aprovacao.resumo.revisao, 1)
+      console.log('OK reversão concorrente, auditoria e bloqueio de confirmação antiga')
       const pessoa = id.slice(0, -2) + '33'
       const norte = id.slice(0, -2) + '21'
       const equipe = '/api/v1/funcionarios'

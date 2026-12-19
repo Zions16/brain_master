@@ -36,6 +36,14 @@ export type DetalheFolha = {
   previa: PreviaFolha
   banco_ispb: string | null
   inicio: string
+  reversoes: {
+    id: string
+    criado_em: string
+    motivo: string
+    aprovado_em: string
+    autor: string
+    aprovado_por: string
+  }[]
   aprovacao: { criado_em: string; resumo: ResumoFolha } | null
 }
 function centavos(v: string) {
@@ -91,6 +99,11 @@ export interface ContaMascarada {
 export function criarLeituraFolha(cliente: ClienteApi) {
   const base = '/api/v1/relatorios/folha'
   return {
+    reverter: (id: string, aprovado_em: string, motivo: string) =>
+      cliente.post<{ id: string }>(base + '/lotes/' + encodeURIComponent(id) + '/reverter', {
+        aprovado_em,
+        motivo,
+      }),
     detalhe: (id: string) => cliente.get<DetalheFolha>(base + '/lotes/' + encodeURIComponent(id)),
     conferir: (id: string, r: RevisaoFolha) =>
       cliente.post<ResumoFolha>(base + '/lotes/' + encodeURIComponent(id) + '/conferir', r),

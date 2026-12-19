@@ -60,6 +60,32 @@ export function useRevisao(id: string) {
     if (!pessoa) escolher(valor)
     else definir((ant) => ({ ...ant, [pessoa]: { ...(ant[pessoa] ?? vazio), [campo]: valor } }))
   }
+  const [motivo, justificar] = useState('')
+  const [reabrindo, reabrir] = useState(false)
+  async function reverter() {
+    if (!aprovado?.criado_em || trava.current) return
+    if (motivo.trim().length < 10) {
+      falha('Descreva a reversão com pelo menos 10 caracteres.')
+      return
+    }
+    trava.current = true
+    ocupar(true)
+    falha('')
+    try {
+      await api.reverter(id, aprovado.criado_em, motivo.trim())
+      definir({})
+      escolher('')
+      guardar(undefined)
+      justificar('')
+    } catch (e) {
+      falha(e instanceof Error ? e.message : 'Falha ao reabrir.')
+    } finally {
+      reabrir(false)
+      await consulta.refetch()
+      ocupar(false)
+      trava.current = false
+    }
+  }
   async function enviar(aprovar: boolean) {
     if (!dados || aprovado || trava.current || (aprovar && !conferencia)) return
     trava.current = true
@@ -91,6 +117,11 @@ export function useRevisao(id: string) {
     }
   }
   return {
+    motivo,
+    justificar,
+    reabrindo,
+    reabrir,
+    reverter,
     consulta,
     contas,
     origem,

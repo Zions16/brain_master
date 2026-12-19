@@ -103,6 +103,41 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
               <T>Líquido do lote · {reais(resumo.liquido)}</T>
             </Cartao>
           )}
+          {dados.lote.reversoes.map((r) => (
+            <T key={r.id}>
+              Aprovação revertida em {new Date(r.criado_em).toLocaleString('pt-BR')} · {r.motivo}
+            </T>
+          ))}
+          {a.aprovado?.criado_em &&
+            (a.reabrindo ? (
+              <>
+                <T>
+                  Reabrir exige conferir todas as contas e deduções novamente. Esta ação não estorna
+                  transferências.
+                </T>
+                <Campo rotulo="Motivo da reversão">
+                  <Entrada
+                    accessibilityLabel="Motivo da reversão"
+                    value={a.motivo}
+                    onChangeText={a.justificar}
+                    editable={!a.ocupado}
+                    maxLength={240}
+                  />
+                </Campo>
+                <Botao titulo="Confirmar reversão" desabilitado={a.ocupado} onPress={a.reverter} />
+                <Botao
+                  titulo="Cancelar"
+                  desabilitado={a.ocupado}
+                  onPress={() => a.reabrir(false)}
+                />
+              </>
+            ) : (
+              <Botao
+                titulo="Reabrir conferência"
+                desabilitado={a.ocupado}
+                onPress={() => a.reabrir(true)}
+              />
+            ))}
           {!a.aprovado &&
             (resumo ? (
               <Botao
