@@ -1,4 +1,6 @@
 'use client'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { MedicoesApi } from '@/components/domain/MedicoesApi'
 import Link from 'next/link'
 import { ShieldCheck, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -7,6 +9,12 @@ import { MedicoesExplorer } from '@/components/domain/medicoes-lista'
 import { useAuthStore } from '@/store/auth'
 
 export default function MedicoesPage() {
+  const u = useAuthStore(s => s.usuario)
+  if (!MODO_DEMONSTRACAO) return <MedicoesApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />
+  return <Demo />
+}
+
+function Demo() {
   const perfil = useAuthStore((s) => s.usuario?.perfil)
   const podeCriar = perfil === 'GESTOR' || perfil === 'ENGENHEIRO'
   return (

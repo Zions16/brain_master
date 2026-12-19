@@ -1,3 +1,6 @@
+import { MODO_DEMONSTRACAO } from '@/data'
+import { MedicoesApi } from '@/components/domain/MedicoesApi'
+import { useSessao } from '@/lib/sessao'
 import * as React from 'react'
 import { View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -9,9 +12,11 @@ import { lerNumero } from '@/components/domain/acoes'
 import { Restrito, usePerfil } from '@/components/domain/acesso'
 
 export default function NovaMedicao() {
+  const u = useSessao(s => s.usuario)
+  const { obra } = useLocalSearchParams<{ obra?: string }>()
   return (
     <Restrito area="medicaoNova">
-      <Formulario />
+      {MODO_DEMONSTRACAO ? <Formulario /> : <MedicoesApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} inicial={obra} nova />}
     </Restrito>
   )
 }

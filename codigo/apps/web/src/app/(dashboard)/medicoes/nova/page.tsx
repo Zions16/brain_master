@@ -1,4 +1,7 @@
 'use client'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { MedicoesApi } from '@/components/domain/MedicoesApi'
+import { useAuthStore } from '@/store/auth'
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -11,6 +14,13 @@ import type { MedicaoView } from '@/data'
 import { brl, qtd } from '@/lib/format'
 
 function Conteudo() {
+  const sp = useSearchParams()
+  const u = useAuthStore(s => s.usuario)
+  if (!MODO_DEMONSTRACAO) return <MedicoesApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} inicial={sp.get('obra') ?? ''} />
+  return <Demo />
+}
+
+function Demo() {
   const sp = useSearchParams()
   const obra = sp.get('obra') ?? undefined
   const [ultima, setUltima] = React.useState<MedicaoView | null>(null)

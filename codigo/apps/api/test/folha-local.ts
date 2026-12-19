@@ -188,6 +188,21 @@ async function teste() {
             true
           )
           console.log('OK avanço físico persistente')
+          await pagina.goto(urlLocal + '/medicoes/nova?obra=' + obraCatalogo)
+          await pagina.getByRole('combobox', { name: 'Funcionário' }).selectOption({ index: 1 })
+          await pagina.getByRole('combobox', { name: 'Serviço' }).selectOption({ label: 'Pintura de teste Web · M2' })
+          await pagina.getByLabel('Data da produção').fill('2026-12-05')
+          await pagina.getByLabel('Quantidade').fill('2,1234567')
+          await pagina.getByText('Registrar medição', { exact: true }).click()
+          await pagina.getByRole('alert').filter({ hasText: 'seis casas' }).waitFor()
+          await pagina.getByLabel('Quantidade').fill('2,123456')
+          await pagina.getByText('Registrar medição', { exact: true }).click()
+          await pagina.getByText('Medição registrada.').waitFor()
+          await pagina.goto(urlLocal + '/medicoes')
+          await pagina.getByRole('combobox', { name: 'Obra' }).selectOption(obraCatalogo)
+          await pagina.getByText('05/12/2026 · 2,123456 M2').waitFor()
+          assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+          console.log('OK medição persistente com seis casas')
           console.log('OK catálogo, reajuste parcial e histórico persistente')
           console.log('OK navegador, BFF, API e banco descartável')
         } finally {
@@ -396,6 +411,16 @@ async function teste() {
       assert.equal((await medir('2026-11-30')).statusCode, 409)
       const medida = await medir('2026-12-03')
       assert.equal(medida.statusCode, 201, medida.body)
+      const registroEng = await app.inject({
+        url: obras + '/' + norte + '/medicoes',
+        headers: eng,
+        method: 'POST',
+        payload: { funcionario_id: pessoa, servico_id: id.slice(0, -2) + '41', quantidade: 1.123456, data: '2026-12-03' },
+      })
+      assert.equal(registroEng.statusCode, 201, registroEng.body)
+      assert.equal(registroEng.json().data.status, 'pendente_aprovacao')
+      assert.equal(registroEng.json().data.quantidade, 1.123456)
+      assert(!('valor_cobranca_calculado' in registroEng.json().data))
       const encerrar = (fim: string) =>
         app.inject({
           url: alocacoes + '/' + vinculo.id,

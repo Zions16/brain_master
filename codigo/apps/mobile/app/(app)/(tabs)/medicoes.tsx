@@ -1,3 +1,5 @@
+import { MODO_DEMONSTRACAO } from '@/data'
+import { MedicoesApi } from '@/components/domain/MedicoesApi'
 import * as React from 'react'
 import { FlatList, RefreshControl, View } from 'react-native'
 import { router } from 'expo-router'
@@ -14,9 +16,10 @@ import { Restrito, usePerfil } from '@/components/domain/acesso'
 type Filtro = 'todas' | StatusMedicao
 
 export default function Medicoes() {
+  const u = useSessao(s => s.usuario)
   return (
     <Restrito area="medicoes">
-      <ListaMedicoes />
+      {MODO_DEMONSTRACAO ? <ListaMedicoes /> : <MedicoesApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />}
     </Restrito>
   )
 }

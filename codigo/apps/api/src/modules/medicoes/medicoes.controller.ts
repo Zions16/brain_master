@@ -74,7 +74,7 @@ export async function handleRegistrarMedicao(request: FastifyRequest<{ Params: O
       })
     }
 
-    return reply.status(201).send({ data: medicao })
+    return reply.status(201).send({ data: semCobranca(request.usuario, medicao) })
   } catch (err) {
     return responderErro(reply, err)
   }
@@ -93,7 +93,7 @@ export async function handleCorrigirMedicao(request: FastifyRequest<{ Params: Me
       request.usuario.empresa_id,
       request.usuario.id,
     )
-    return reply.send({ data: medicao })
+    return reply.send({ data: semCobranca(request.usuario, medicao) })
   } catch (err) {
     return responderErro(reply, err)
   }
@@ -112,7 +112,7 @@ export async function handleAprovarMedicao(request: FastifyRequest<{ Params: Med
       request.usuario.id,
       body.data.observacao_gestor,
     )
-    return reply.send({ data: medicao })
+    return reply.send({ data: semCobranca(request.usuario, medicao) })
   } catch (err) {
     return responderErro(reply, err)
   }
@@ -131,7 +131,7 @@ export async function handleCancelarMedicao(request: FastifyRequest<{ Params: Me
       request.usuario.empresa_id,
       request.usuario.id,
     )
-    return reply.send({ data: medicao })
+    return reply.send({ data: semCobranca(request.usuario, medicao) })
   } catch (err) {
     return responderErro(reply, err)
   }
@@ -150,7 +150,7 @@ export async function handleRejeitarMedicao(request: FastifyRequest<{ Params: Me
       request.usuario.empresa_id,
       request.usuario.id,
     )
-    return reply.send({ data: medicao })
+    return reply.send({ data: semCobranca(request.usuario, medicao) })
   } catch (err) {
     return responderErro(reply, err)
   }

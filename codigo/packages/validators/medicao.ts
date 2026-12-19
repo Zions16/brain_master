@@ -9,6 +9,7 @@ export const criarMedicaoSchema = z.object({
   quantidade: z
     .number({ required_error: 'Quantidade é obrigatória' })
     .positive({ message: 'Quantidade deve ser maior que zero' })
+    .multipleOf(0.000001, 'Use até seis casas decimais')
     .max(99999, { message: 'Quantidade muito alta — verifique o valor' }),
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Data inválida — use YYYY-MM-DD' }).optional(),
   observacao: z.string().max(500).optional(),
@@ -19,6 +20,7 @@ export const corrigirMedicaoSchema = z.object({
   quantidade: z
     .number({ required_error: 'Nova quantidade é obrigatória' })
     .positive({ message: 'Quantidade deve ser maior que zero' })
+    .multipleOf(0.000001, 'Use até seis casas decimais')
     .max(99999),
   motivo: z
     .string({ required_error: 'Motivo é obrigatório' })
