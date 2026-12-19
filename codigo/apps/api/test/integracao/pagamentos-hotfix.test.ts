@@ -291,7 +291,7 @@ describe('D1 — correção gera nova versão; só a versão aprovada é paga (A
       'nova:status:>pendente_aprovacao',
       'nova:status:pendente_aprovacao>ativa',
       `nova:substitui_id:${ABR.m05}>${nova.id}`,
-      'original:quantidade:10.00>12',
+      'original:quantidade:10.000000>12',
       'original:status:ativa>corrigida',
       `original:substituida_por:${ABR.m05}>${nova.id}`,
       'original:valor_calculado:280.00>336.00',
