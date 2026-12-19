@@ -1,3 +1,4 @@
+import { documentoFolha } from '@brain-master/api-client'
 import { useState, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -62,6 +63,34 @@ export function useRevisao(id: string) {
   }
   const [motivo, justificar] = useState('')
   const [reabrindo, reabrir] = useState(false)
+  async function emitir(pessoa?: string) {
+    if (!aprovado || trava.current) return
+    trava.current = true
+    ocupar(true)
+    falha('')
+    try {
+      const atual = await consulta.refetch({ throwOnError: true })
+      if (!atual.data?.lote.aprovacao || atual.data.lote.aprovacao.criado_em !== aprovado.criado_em)
+        throw new Error('A aprovação mudou. Confira o lote novamente.')
+      const texto = documentoFolha(atual.data.lote, pessoa)
+      const seguro = texto.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      const html =
+        '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Brain Master · Folha</title><style>body{max-width:760px;margin:3rem auto;padding:0 2rem;color:#17293a;font:16px/1.6 system-ui}header{border-bottom:3px solid #008768;font-weight:700;letter-spacing:.12em}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}pre:first-line{font-size:1.5rem;font-weight:700}@media print{body{margin:0;padding:0}}</style><header>BRAIN MASTER</header><pre>' +
+        seguro +
+        '</pre></html>'
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = (pessoa ? 'demonstrativo-' : 'folha-') + id.slice(0, 8) + '.html'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+    } catch (e) {
+      falha(e instanceof Error ? e.message : 'Falha ao gerar documento.')
+    } finally {
+      trava.current = false
+      ocupar(false)
+    }
+  }
   async function reverter() {
     if (!aprovado?.criado_em || trava.current) return
     if (motivo.trim().length < 10) {
@@ -122,6 +151,7 @@ export function useRevisao(id: string) {
     reabrindo,
     reabrir,
     reverter,
+    emitir,
     consulta,
     contas,
     origem,

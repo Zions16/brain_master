@@ -107,6 +107,11 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
                     </p>
                     {!!item.motivo && <p>{item.motivo}</p>}
                     <p>Líquido individual · {reais(item.liquido)}</p>
+                    {a.aprovado?.criado_em && (
+                      <Button disabled={a.ocupado} onClick={() => a.emitir(pessoa)}>
+                        Baixar demonstrativo
+                      </Button>
+                    )}
                   </>
                 )}
               </section>
@@ -119,6 +124,11 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
               <p>Deduções · {reais(resumo.descontos)}</p>
               <p>Líquido do lote · {reais(resumo.liquido)}</p>
             </section>
+          )}
+          {a.aprovado?.criado_em && (
+            <Button disabled={a.ocupado} onClick={() => a.emitir()}>
+              Baixar relatório
+            </Button>
           )}
           {dados.lote.reversoes.map((r) => (
             <p key={r.id}>

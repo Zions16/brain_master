@@ -175,6 +175,17 @@ async function teste() {
             assert.equal(await pagina.getByText('Confirmar aprovação da folha').count(), 0)
             assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
             console.log('OK desconto, adiantamento, revisão invalidada e aprovação persistente')
+            const baixar = async (name: string) => {
+              const [arquivo] = await Promise.all([pagina.waitForEvent('download'), pagina.getByRole('button', { name }).first().click()])
+              return readFileSync(await arquivo.path(), 'utf8')
+            }
+            const relatorio = await baixar('Baixar relatório')
+            assert(relatorio.includes('Líquido R$ 399,69'))
+            assert(!relatorio.includes('0000456'))
+            const individual = await baixar('Baixar demonstrativo')
+            assert(individual.includes(pessoas[0].nome))
+            assert(!individual.includes(pessoas[1].nome))
+            console.log('OK relatório e demonstrativo individual')
             await botao('Reabrir conferência')
             await botao('Confirmar reversão')
             await pagina.getByText(/Descreva a reversão/).waitFor()

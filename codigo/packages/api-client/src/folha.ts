@@ -1,3 +1,4 @@
+import { reaisPessoais as reais } from './medicoes'
 import type { ClienteApi } from './cliente'
 
 export type PreviaFolha = {
@@ -132,3 +133,49 @@ export function criarLeituraFolha(cliente: ClienteApi) {
   }
 }
 export type LeituraFolha = ReturnType<typeof criarLeituraFolha>
+
+/** Exportação deliberadamente sem contas, identificadores bancários ou dados de outros funcionários. */
+export function documentoFolha(lote: DetalheFolha, pessoa?: string) {
+  const aprovacao = lote.aprovacao
+  if (!aprovacao?.criado_em) throw new Error('Confira a aprovação antes de emitir o documento.')
+  const r = aprovacao.resumo
+  const linhas = [
+    pessoa ? 'Demonstrativo individual' : 'Relatório de folha aprovada',
+    'Competência ' + lote.inicio.slice(0, 7).split('-').reverse().join('/'),
+    'Lote ' + r.lote_id,
+    'Aprovação em ' +
+      new Date(aprovacao.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Recife' }) +
+      ' (Recife)',
+    'Este documento não comprova transferência bancária.',
+  ]
+  const pessoas = lote.previa.funcionarios.filter(
+    (p) => pessoa === undefined || p.funcionario_id === pessoa
+  )
+  if (!pessoas.length) throw new Error('Funcionário não encontrado neste lote.')
+  for (const p of pessoas) {
+    const i = r.itens.find((v) => v.funcionario_id === p.funcionario_id)
+    if (!i) throw new Error('Confira os itens da folha.')
+    linhas.push(
+      '',
+      p.nome,
+      ...p.obras.map((o) => o.nome + ' · Medições ' + o.medicoes + ' · ' + reais(o.bruto)),
+      'Bruto ' + reais(i.bruto),
+      'Deduções ' +
+        reais(i.desconto) +
+        ' (adiantamento incluído ' +
+        reais(i.adiantamento ?? '0.00') +
+        ')'
+    )
+    if (i.motivo) linhas.push('Motivo · ' + i.motivo)
+    linhas.push('Líquido ' + reais(i.liquido))
+  }
+  if (pessoa === undefined)
+    linhas.push(
+      '',
+      'Totais do lote',
+      'Bruto ' + reais(r.bruto),
+      'Deduções ' + reais(r.descontos),
+      'Líquido ' + reais(r.liquido)
+    )
+  return linhas.join('\n')
+}

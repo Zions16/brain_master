@@ -1,3 +1,5 @@
+import { documentoFolha } from '@brain-master/api-client'
+import { Share } from 'react-native'
 import { useState, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -62,6 +64,24 @@ export function useRevisao(id: string) {
   }
   const [motivo, justificar] = useState('')
   const [reabrindo, reabrir] = useState(false)
+  async function emitir(pessoa?: string) {
+    if (!aprovado || trava.current) return
+    trava.current = true
+    ocupar(true)
+    falha('')
+    try {
+      const atual = await consulta.refetch({ throwOnError: true })
+      if (!atual.data?.lote.aprovacao || atual.data.lote.aprovacao.criado_em !== aprovado.criado_em)
+        throw new Error('A aprovação mudou. Confira o lote novamente.')
+      const texto = documentoFolha(atual.data.lote, pessoa)
+      await Share.share({ message: texto })
+    } catch (e) {
+      falha(e instanceof Error ? e.message : 'Falha ao gerar documento.')
+    } finally {
+      trava.current = false
+      ocupar(false)
+    }
+  }
   async function reverter() {
     if (!aprovado?.criado_em || trava.current) return
     if (motivo.trim().length < 10) {
@@ -122,6 +142,7 @@ export function useRevisao(id: string) {
     reabrindo,
     reabrir,
     reverter,
+    emitir,
     consulta,
     contas,
     origem,
