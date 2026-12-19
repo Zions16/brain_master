@@ -8,10 +8,15 @@ import { Botao, BotaoIcone, Busca, Campo, Carregando, Cartao, Chips, Entrada, Er
 import { lerNumero } from '@/components/domain/acoes'
 import { Restrito, usePerfil } from '@/components/domain/acesso'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { useSessao } from '@/lib/sessao'
+import { CatalogoApi } from '@/components/domain/CatalogoApi'
+
 export default function Servicos() {
+  const u=useSessao(s=>s.usuario)
   return (
     <Restrito area="servicos">
-      <Lista />
+      {MODO_DEMONSTRACAO ? <Lista/> : <CatalogoApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil}/>}
     </Restrito>
   )
 }

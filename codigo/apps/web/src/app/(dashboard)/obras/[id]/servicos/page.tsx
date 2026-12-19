@@ -11,7 +11,13 @@ import { useObraPainel } from '@/data/hooks'
 import { brl, num, UNIDADE_LABEL } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { CatalogoApi } from '@/components/domain/CatalogoApi'
 export default function ObraServicosPage({ params }: { params: { id: string } }) {
+ const u=useAuthStore(s=>s.usuario)
+ return MODO_DEMONSTRACAO ? <Demo params={params}/> : <CatalogoApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil+params.id} fixa={params.id}/>
+}
+function Demo({ params }: { params: { id: string } }) {
   const perfil = useAuthStore((s) => s.usuario?.perfil)
   const { data: p, isLoading } = useObraPainel(params.id)
   const [novo, setNovo] = React.useState(false)

@@ -14,7 +14,13 @@ import { useServicos } from '@/data/hooks'
 import { brl, num, UNIDADE_LABEL } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 
+import { MODO_DEMONSTRACAO } from '@/data'
+import { CatalogoApi } from '@/components/domain/CatalogoApi'
 export default function ServicosPage() {
+ const u=useAuthStore(s=>s.usuario)
+ return MODO_DEMONSTRACAO ? <Demo /> : <CatalogoApi key={u?.empresa_id+':'+u?.id+':'+u?.perfil} />
+}
+function Demo() {
   const perfil = useAuthStore((s) => s.usuario?.perfil)
   const { data, isLoading, error } = useServicos()
   const [busca, setBusca] = React.useState('')
