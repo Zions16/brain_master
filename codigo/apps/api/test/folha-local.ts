@@ -97,6 +97,7 @@ async function teste() {
         return http(target.replace('/rest/v1/', '/'), options)
       }
       process.env.NODE_ENV = 'test'
+      process.env.FOLHA_CHAVE_V1 = randomBytes(32).toString('hex')
       const { buildApp } = await import('../src/app')
       const { criarSessao, revogarSessao } = await import('../src/lib/sessao')
       const app = await buildApp()
@@ -402,6 +403,9 @@ async function teste() {
       assert.equal(resposta.statusCode, 201)
       assert.equal(resposta.json().data.final_conta, '34')
       assert(!resposta.body.includes('00001234'))
+      const armazenado = docker('exec',db,'psql','-U','postgres','-d',base,'-Atc','select row_to_json(c) from public.folha_conta c')
+      assert(!armazenado.includes('00001234'))
+      assert(armazenado.includes('v1.'))
       const lista = await get('/contas')
       assert.equal(lista.statusCode, 200)
       assert(lista.body.includes(resposta.json().data.id))

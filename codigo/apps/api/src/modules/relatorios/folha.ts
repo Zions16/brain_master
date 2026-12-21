@@ -1,3 +1,4 @@
+import { proteger } from './cofre'
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { exigir } from '../../middlewares/autorizar'
@@ -75,8 +76,15 @@ export function rotasFolha(app: FastifyInstance) {
     reply.header('Cache-Control', 'no-store')
     const input = conta.safeParse(req.body)
     if (!input.success) return reply.code(400).send({ code: 'CONTA_INVALIDA' })
+    const { agencia, numero, digito, funcionario_id, banco_ispb, tipo } = input.data
+    let cofre
+    try {
+      cofre = proteger(JSON.stringify([req.usuario.empresa_id, funcionario_id, banco_ispb, tipo]), JSON.stringify([agencia, numero, digito]))
+    } catch {
+      return reply.code(503).send({ code: 'COFRE_INDISPONIVEL' })
+    }
     const { data, error } = await supabase.from('folha_conta').insert({
-      ...input.data, empresa_id: req.usuario.empresa_id, autor: req.usuario.id,
+      ...cofre, funcionario_id, banco_ispb, tipo, final_conta: numero.slice(-2), empresa_id: req.usuario.empresa_id, autor: req.usuario.id,
     }).select(campos).single()
     if (error?.code === '23505') return reply.code(409).send({ code: 'CONTA_DUPLICADA' })
     if (error?.code === '23503' || error?.code === 'P0001') return reply.code(400).send({ code: 'CONTA_INVALIDA' })
