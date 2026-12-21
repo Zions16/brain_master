@@ -69,6 +69,15 @@ export function percentual(texto: string) {
     throw new Error('Informe de 0 a 100 com até duas casas decimais.')
   return Number(n)
 }
+export type ResumoObra = ObraAvanco & {
+  total_pago: number
+  total_pendente: number
+  total_medicoes: number
+  total_funcionarios: number
+  total_custo_producao: number
+  total_cobranca_producao: number
+  progresso_pct: number | null
+}
 export function criarObras(c: ClienteApi) {
   const base = '/api/v1/obras'
   return {
@@ -76,6 +85,7 @@ export function criarObras(c: ClienteApi) {
       id
         ? c.patch<ObraAvanco>(base + '/' + encodeURIComponent(id), validarObra(d))
         : c.post<ObraAvanco>(base, validarObra(d)),
+    resumo: () => c.get<ResumoObra[]>(base + '/resumo'),
     painel: () => c.get<PainelCampo>(base + '/painel-engenheiro'),
     listar: (vinculadas: boolean) => c.get<ObraAvanco[]>(base + (vinculadas ? '/minhas' : '')),
     atualizar: (id: string, texto: string) =>

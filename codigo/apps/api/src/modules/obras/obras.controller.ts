@@ -77,6 +77,7 @@ export async function handleMudarStatusObra(request: FastifyRequest<{ Params: { 
 
 export async function handleResumoObras(request: FastifyRequest, reply: FastifyReply) {
   try {
+    reply.header('Cache-Control', 'no-store')
     const resumo = await obrasService.resumoTodasObras(request.usuario.empresa_id)
     return reply.send({ data: resumo })
   } catch (err) {

@@ -1,4 +1,6 @@
 'use client'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { FinanceiroApi } from '@/components/domain/FinanceiroApi'
 import * as React from 'react'
 import Link from 'next/link'
 import { Banknote, CalendarRange, TrendingUp, ClipboardCheck, FileSpreadsheet, ListChecks, Lock, Wallet } from 'lucide-react'
@@ -17,6 +19,9 @@ import { brl, dataCurta, rotuloCurtoPeriodo } from '@/lib/format'
 const PER = { semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal' }
 
 export default function FinanceiroPage() {
+  return MODO_DEMONSTRACAO ? <FinanceiroDemo /> : <FinanceiroApi />
+}
+function FinanceiroDemo() {
   const [per, setPer] = React.useState<Periodicidade>('quinzenal')
   const { data: d, isLoading, error } = useFinanceiro(per)
   if (error) return <ErroCarregar erro={error} />

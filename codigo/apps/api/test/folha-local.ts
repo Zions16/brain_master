@@ -286,6 +286,12 @@ async function teste() {
             await obra.getByText('Ver detalhes').click()
             await obra.getByText('Cidade · Olinda').waitFor()
             assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            await pagina.goto(urlLocal+'/financeiro')
+            const norteWeb=pagina.locator('article').filter({hasText:'Alfa Norte'})
+            await norteWeb.getByText('R$ 420,00',{exact:true}).waitFor()
+            await norteWeb.getByText('R$ 675,00',{exact:true}).waitFor()
+            assert.equal(await pagina.getByText(/Obra Beta/).count(),0)
+            assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
             console.log('OK criação, datas, edição e detalhe após recarga')
             return
           }
@@ -488,6 +494,27 @@ async function teste() {
           'Bearer ' + app.jwt.sign({ sid: outra.sessaoId, sub: beta, empresa_id: empresaBeta, tipo: 'usuario' }),
       }
       const obras = '/api/v1/obras'
+      const consultarResumo=async(auth=headers)=>app.inject({url:obras+'/resumo',headers:auth})
+      const resumoObras=(await consultarResumo()).json().data
+      const obraNorte=resumoObras.find((o:{nome:string})=>o.nome.includes('Alfa Norte'))
+      assert.equal(obraNorte.total_medicoes,2)
+      assert.equal(obraNorte.total_funcionarios,2)
+      assert.equal(obraNorte.total_pago,500)
+      assert.equal(obraNorte.total_pendente,300)
+      assert.equal(obraNorte.total_custo_producao,420)
+      assert.equal(obraNorte.total_cobranca_producao,675)
+      assert(!JSON.stringify(resumoObras).includes('Beta'))
+      assert(!(await consultarResumo(headersBeta)).body.includes('Alfa'))
+      const volume=docker('exec',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',base,'-c',`
+        begin;
+        insert into public.pagamento(obra_id,funcionario_id,periodo_inicio,periodo_fim,valor_total)
+          select p.obra_id,p.funcionario_id,date '2010-01-01'+i,date '2010-01-01'+i,0.01
+          from public.pagamento p cross join generate_series(1,1001) i
+          where p.obra_id='${obraNorte.id}' and p.status='pendente';
+        select item->>'total_pendente' from jsonb_array_elements(public.bm_resumo_obras('${empresa_id}')) item where item->>'id'='${obraNorte.id}';
+        rollback;`)
+      assert.equal(volume,'310.01')
+      console.log('OK resumo financeiro e isolamento por empresa')
       const nova = await app.inject({
         url: obras + '/',
         method: 'POST',
@@ -525,6 +552,7 @@ async function teste() {
         const consultar = (url: string) => app.inject({ url, headers: credencial })
         assert.equal((await consultar(url)).statusCode, 403)
         const financeiro = sufixo === '14'
+        assert.equal((await consultar(obras+'/resumo')).statusCode,financeiro?200:403)
         for (const caminho of ['/contas', '/lotes', '/instituicoes', '/previa?mes=' + mes]) {
           assert.equal((await consultar(prefix + caminho)).statusCode, financeiro ? 200 : 403, caminho)
         }
