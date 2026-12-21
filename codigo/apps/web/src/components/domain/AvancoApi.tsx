@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/form'
 import { Progress } from '@/components/ui/misc'
 import { PageHeader } from '@/components/layout/PageHeader'
 export function AvancoApi() {
-  const { gestor, acesso, obras, salvar, catalogo } = useAvanco()
+  const a = useAvanco()
+  const { gestor, acesso, obras, salvar, catalogo } = a
   const [id, editar] = useState('')
   const [valor, definir] = useState('')
   function abrir(obra: string, n: number | null) {
@@ -22,6 +23,52 @@ export function AvancoApi() {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <PageHeader title="Obras" description="Acompanhe o avanço físico de cada obra." />
+      {gestor && !a.form && (
+        <Button disabled={a.gravar.isPending} onClick={() => a.iniciar()}>
+          {'Cadastrar obra'}
+        </Button>
+      )}
+      {a.gravar.isSuccess && !a.form && <p>Obra salva.</p>}
+      {gestor && a.form && (
+        <section className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2">
+          <p>{a.alvo ? 'Editar obra' : 'Nova obra'}</p>
+          {a.campos.map((k) => (
+            <label className="block text-sm" key={k}>
+              {a.camposObra[k]}
+              <Input
+                disabled={a.gravar.isPending}
+                value={a.form?.[k] ?? ''}
+                onChange={(e) => a.definir({ ...a.form, [k]: e.target.value })}
+              />
+            </label>
+          ))}
+          <label className="text-sm">
+            Periodicidade da folha
+            <select
+              className="block w-full rounded-md border p-2"
+              disabled={a.gravar.isPending}
+              value={a.form.periodicidade}
+              onChange={(e) => a.definir({ ...a.form, periodicidade: e.target.value })}
+            >
+              <option value="" disabled>
+                Sem definição
+              </option>
+              {a.frequencias.map((p) => (
+                <option key={p.valor} value={p.valor}>
+                  {p.rotulo}
+                </option>
+              ))}
+            </select>
+          </label>
+          {a.gravar.error && <p>{a.gravar.error.message}</p>}
+          <Button disabled={a.gravar.isPending} onClick={() => a.form && a.gravar.mutate(a.form)}>
+            {'Salvar obra'}
+          </Button>
+          <Button disabled={a.gravar.isPending} onClick={() => a.definir(undefined)}>
+            {'Cancelar cadastro'}
+          </Button>
+        </section>
+      )}
       {obras.isLoading && <p>Carregando obras…</p>}
       {obras.error && (
         <Button onClick={() => obras.refetch()}>Falha ao carregar. Tentar novamente</Button>
@@ -42,6 +89,30 @@ export function AvancoApi() {
               <strong>{texto}</strong>
             </div>
             {n != null && <Progress value={n} tone="brand" label={'Avanço físico de ' + o.nome} />}
+            <Button
+              disabled={a.gravar.isPending}
+              onClick={() => a.mostrar(a.detalhe === o.id ? '' : o.id)}
+            >
+              {a.detalhe === o.id ? 'Ocultar detalhes' : 'Ver detalhes'}
+            </Button>
+            {a.detalhe === o.id && (
+              <>
+                <p>Código · {o.codigo ?? '—'}</p>
+                {a.campos
+                  .filter((k) => k !== 'nome')
+                  .map((k) => (
+                    <p key={k}>
+                      {a.camposObra[k]} · {o[k] || '—'}
+                    </p>
+                  ))}
+                <p>Folha · {o.periodicidade || 'Sem definição'}</p>
+              </>
+            )}
+            {gestor && !a.form && (
+              <Button disabled={a.gravar.isPending} onClick={() => a.iniciar(o)}>
+                {'Editar obra'}
+              </Button>
+            )}
             {salvo && <p role="status">Avanço atualizado.</p>}
             {gestor &&
               (id === o.id ? (

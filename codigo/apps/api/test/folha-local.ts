@@ -265,6 +265,30 @@ async function teste() {
             console.log('OK painel do engenheiro e nova medição na obra vinculada')
             return
           }
+          if(process.env.BM_OBRAS_WEB==='1'){
+            await pagina.goto(urlLocal+'/obras')
+            const clicar=(name:string)=>pagina.getByRole('button',{name,exact:true}).click()
+            await clicar('Cadastrar obra')
+            await pagina.getByLabel('Nome da obra').fill('Residencial das Flores')
+            await pagina.getByLabel('Cidade', {exact:true}).fill('Recife')
+            await pagina.getByLabel('Início (AAAA-MM-DD)').fill('2026-03-01')
+            await pagina.getByLabel('Término previsto (AAAA-MM-DD)').fill('2026-02-01')
+            await clicar('Salvar obra')
+            await pagina.getByText('O término não pode ser anterior ao início.').waitFor()
+            await pagina.getByLabel('Término previsto (AAAA-MM-DD)').fill('2026-04-01')
+            await clicar('Salvar obra')
+            const obra=pagina.locator('article').filter({hasText:'Residencial das Flores'})
+            await obra.getByText('Editar obra').click()
+            await pagina.getByLabel('Cidade', {exact:true}).fill('Olinda')
+            await clicar('Salvar obra')
+            await pagina.getByText('Obra salva.').waitFor()
+            await pagina.reload()
+            await obra.getByText('Ver detalhes').click()
+            await obra.getByText('Cidade · Olinda').waitFor()
+            assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            console.log('OK criação, datas, edição e detalhe após recarga')
+            return
+          }
           await pagina.goto(urlLocal + '/aprovacoes')
           const decidirWeb = (name: string) => pagina.getByRole('button', { name, exact: true }).first().click()
           await decidirWeb('Aprovar')
