@@ -111,6 +111,32 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
               onChange={(e) => a.editarConta({ ...c, digito: e.target.value })}
             />
           </label>
+          <label className="block">
+            Tipo de chave Pix
+            <select
+              className="block w-full rounded-lg border p-2"
+              disabled={a.ocupado}
+              value={c.tipoPix}
+              onChange={(e) => a.editarConta({ ...c, tipoPix: e.target.value, pix: '' })}
+            >
+              {a.tiposPix.map((o) => (
+                <option key={o.valor}>{o.valor}</option>
+              ))}
+            </select>
+          </label>
+          {c.tipoPix !== 'Sem Pix' && (
+            <label className="block">
+              Chave Pix
+              <input
+                className="block w-full rounded-lg border p-2"
+                autoComplete="off"
+                disabled={a.ocupado}
+                value={c.pix}
+                placeholder={c.tipoPix === 'Telefone' ? '+55 com DDD' : 'Sem espaços ou máscara'}
+                onChange={(e) => a.editarConta({ ...c, pix: e.target.value })}
+              />
+            </label>
+          )}
           {a.erroConta && <p>{a.erroConta}</p>}
           <Button disabled={a.ocupado} onClick={a.salvarConta}>
             {'Salvar conta'}

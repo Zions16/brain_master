@@ -40,6 +40,8 @@ export function useRevisao(id: string) {
   const aprovado = dados?.lote.aprovacao
   const [cadastro, editarConta] = useState<{
     pessoa: string | null
+    pix: string
+    tipoPix: string
     busca: string
     banco_ispb: string
     agencia: string
@@ -53,6 +55,8 @@ export function useRevisao(id: string) {
     avisar('')
     editarConta({
       pessoa,
+      pix: '',
+      tipoPix: 'Sem Pix',
       busca: '',
       banco_ispb: (!pessoa && dados?.lote.banco_ispb) || '',
       agencia: '',
@@ -87,6 +91,9 @@ export function useRevisao(id: string) {
     trava.current = true
     try {
       const nova = await api.cadastrarConta({
+        ...(cadastro.tipoPix === 'Sem Pix'
+          ? {}
+          : { pix: { tipo: cadastro.tipoPix, valor: cadastro.pix.trim() } }),
         funcionario_id: pessoa,
         banco_ispb,
         agencia,
@@ -105,8 +112,8 @@ export function useRevisao(id: string) {
     } catch (e) {
       avisar(
         (e as { statusCode?: number }).statusCode === 409
-          ? 'Conta já cadastrada.'
-          : 'Falha ao cadastrar a conta. Confira os dados.'
+          ? 'Conta ou chave Pix já cadastrada.'
+          : 'Falha ao cadastrar a conta. Confira os dados e o formato da chave Pix.'
       )
     } finally {
       trava.current = false
@@ -128,6 +135,7 @@ export function useRevisao(id: string) {
           c.tipo +
           ' · final ' +
           c.final_conta +
+          (c.pix_tipo ? ' · Pix ' + c.pix_tipo : '') +
           ' · ref. ' +
           c.id.slice(0, 8),
       }))
@@ -214,6 +222,10 @@ export function useRevisao(id: string) {
     }
   }
   return {
+    tiposPix: ['Sem Pix', 'CPF', 'CNPJ', 'Telefone', 'E-mail', 'Aleatória'].map((valor) => ({
+      valor,
+      rotulo: valor,
+    })),
     cadastro,
     editarConta,
     abrirConta,

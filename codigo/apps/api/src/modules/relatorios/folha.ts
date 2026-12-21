@@ -1,3 +1,4 @@
+import { pix } from './pix'
 import { proteger } from './cofre'
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -7,6 +8,7 @@ import { instituicoes } from './instituicoes'
 
 const id = z.string().uuid()
 const conta = z.object({
+  pix: pix.optional(),
   funcionario_id: id.nullable(),
   banco_ispb: z.string().refine(v => instituicoes.some(i => i.ispb === v)),
   agencia: z.string().regex(/^\d{1,8}$/),
@@ -24,7 +26,7 @@ const revisao = z.object({
   }).strict().refine(i => !i.adiantamento || Number(i.adiantamento.replace('.', '')) <= Number(i.desconto.replace('.', '')))
     .refine(i => i.desconto === '0.00' || Boolean(i.motivo))).min(1),
 }).strict()
-const campos = 'id,funcionario_id,banco_ispb,tipo,final_conta'
+const campos = 'id,funcionario_id,banco_ispb,tipo,final_conta,pix_tipo'
 const ver = { preHandler: [exigir('pagamentos.ver')] }
 const gerir = { preHandler: [exigir('pagamentos.gerenciar')] }
 
@@ -77,14 +79,20 @@ export function rotasFolha(app: FastifyInstance) {
     const input = conta.safeParse(req.body)
     if (!input.success) return reply.code(400).send({ code: 'CONTA_INVALIDA' })
     const { agencia, numero, digito, funcionario_id, banco_ispb, tipo } = input.data
+    let chavePix
     let cofre
     try {
       cofre = proteger(JSON.stringify([req.usuario.empresa_id, funcionario_id, banco_ispb, tipo]), JSON.stringify([agencia, numero, digito]))
+      if (input.data.pix) {
+        const { tipo: pix_tipo, valor } = input.data.pix
+        const chave = proteger(JSON.stringify(['pix', req.usuario.empresa_id, pix_tipo]), valor)
+        chavePix = { pix_tipo, pix_protegido: chave.protegido, pix_indice: chave.indice_conta }
+      }
     } catch {
       return reply.code(503).send({ code: 'COFRE_INDISPONIVEL' })
     }
     const { data, error } = await supabase.from('folha_conta').insert({
-      ...cofre, funcionario_id, banco_ispb, tipo, final_conta: numero.slice(-2), empresa_id: req.usuario.empresa_id, autor: req.usuario.id,
+      ...cofre, ...chavePix, funcionario_id, banco_ispb, tipo, final_conta: numero.slice(-2), empresa_id: req.usuario.empresa_id, autor: req.usuario.id,
     }).select(campos).single()
     if (error?.code === '23505') return reply.code(409).send({ code: 'CONTA_DUPLICADA' })
     if (error?.code === '23503' || error?.code === 'P0001') return reply.code(400).send({ code: 'CONTA_INVALIDA' })

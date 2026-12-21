@@ -130,6 +130,7 @@ export interface ContaMascarada {
   funcionario_id: string | null
   banco_ispb: string
   tipo: 'corrente' | 'poupanca'
+  pix_tipo?: string | null
   final_conta: string
 }
 export function criarLeituraFolha(cliente: ClienteApi) {
@@ -156,7 +157,8 @@ export function criarLeituraFolha(cliente: ClienteApi) {
         query: { pagina, mes },
       }),
     cadastrarConta: (
-      dados: Omit<ContaMascarada, 'id' | 'final_conta'> & {
+      dados: Omit<ContaMascarada, 'id' | 'final_conta' | 'pix_tipo'> & {
+        pix?: { tipo: string; valor: string }
         agencia: string
         numero: string
         digito: string

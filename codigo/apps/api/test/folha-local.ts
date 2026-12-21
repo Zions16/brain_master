@@ -155,9 +155,13 @@ async function teste() {
               await pagina.getByLabel('Agência').fill('0001')
               await pagina.getByLabel('Número da conta').fill(numero)
               await pagina.getByLabel('Dígito').fill('0')
+              if(numero==='00004560'){
+                await pagina.getByRole('combobox',{name:'Tipo de chave Pix'}).selectOption('E-mail')
+                await pagina.getByLabel('Chave Pix',{exact:true}).fill('teste@example.org')
+              }
               await botao('Salvar conta')
               if(duplicada){
-                await pagina.getByText('Conta já cadastrada.').waitFor()
+                await pagina.getByText('Conta ou chave Pix já cadastrada.').waitFor()
                 await botao('Cancelar cadastro')
               }
               const campo=pagina.getByRole('combobox',{name:titulo,exact:true})
@@ -396,6 +400,7 @@ async function teste() {
           banco_ispb: '00000000',
           agencia: '0001',
           numero: '00001234',
+          pix: {tipo:'E-mail',valor:'teste@example.org'},
           digito: '0',
           tipo: 'corrente',
         },
@@ -406,6 +411,9 @@ async function teste() {
       const armazenado = docker('exec',db,'psql','-U','postgres','-d',base,'-Atc','select row_to_json(c) from public.folha_conta c')
       assert(!armazenado.includes('00001234'))
       assert(armazenado.includes('v1.'))
+      assert(!armazenado.includes('teste@example.org'))
+      assert(!resposta.body.includes('teste@example.org'))
+      assert.equal(resposta.json().data.pix_tipo,'E-mail')
       const lista = await get('/contas')
       assert.equal(lista.statusCode, 200)
       assert(lista.body.includes(resposta.json().data.id))

@@ -91,6 +91,27 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
               onChangeText={(v) => a.editarConta({ ...c, digito: v })}
             />
           </Campo>
+          <Campo rotulo="Tipo de chave Pix">
+            <Seletor
+              titulo="Tipo de chave Pix"
+              valor={c.tipoPix}
+              opcoes={a.tiposPix}
+              desabilitado={a.ocupado}
+              aoMudar={(tipoPix) => a.editarConta({ ...c, tipoPix, pix: '' })}
+            />
+          </Campo>
+          {c.tipoPix !== 'Sem Pix' && (
+            <Campo rotulo="Chave Pix">
+              <Entrada
+                autoComplete="off"
+                autoCapitalize="none"
+                editable={!a.ocupado}
+                value={c.pix}
+                placeholder={c.tipoPix === 'Telefone' ? '+55 com DDD' : 'Sem espaços ou máscara'}
+                onChangeText={(pix) => a.editarConta({ ...c, pix })}
+              />
+            </Campo>
+          )}
           {a.erroConta && <T>{a.erroConta}</T>}
           <Botao titulo={'Salvar conta'} desabilitado={a.ocupado} onPress={a.salvarConta} />
           <Botao
