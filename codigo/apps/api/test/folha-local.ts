@@ -204,6 +204,19 @@ async function teste() {
             assert(individual.includes(pessoas[0].nome))
             assert(!individual.includes(pessoas[1].nome))
             console.log('OK relatório e demonstrativo individual')
+            await pagina.route('**/simulacao', async route => {
+              await route.fetch()
+              await route.abort()
+            }, { times: 1 })
+            await botao('Simular remessa')
+            await pagina.getByText(/Não foi possível atualizar a simulação/).waitFor()
+            await pagina.reload()
+            await botao('Conferir lote')
+            await pagina.getByText(/Retorno simulado · pendente/).first().waitFor()
+            await pagina.getByRole('button',{name:'Simular aceite'}).first().click()
+            await pagina.getByText(/Retorno simulado · aceito/).waitFor()
+            await botao('Simular rejeição')
+            await pagina.getByText(/Retorno simulado · rejeitado/).waitFor()
             await botao('Reabrir conferência')
             await botao('Confirmar reversão')
             await pagina.getByText(/Descreva a reversão/).waitFor()
@@ -571,6 +584,21 @@ async function teste() {
       assert.deepEqual((await get(lote + '/aprovacao')).json().data.resumo, confirmacao)
       assert.equal((await app.inject({ url: prefix + lote + '/aprovacao', headers: headersBeta })).statusCode, 404)
       const aprovado_em = (await get(lote)).json().data.aprovacao.criado_em
+      const rotaSim = lote + '/simulacao'
+      const simular = (retorno?:object,auth=headers)=>app.inject({method:'POST',headers:auth,url:prefix+rotaSim,payload:{aprovado_em,retorno}})
+      assert.equal((await simular(undefined,headersBeta)).statusCode,409)
+      const remessa = await post(rotaSim,{aprovado_em})
+      assert.deepEqual(await post(rotaSim,{aprovado_em}),remessa)
+      const primeiro={...remessa[0],estado:'aceito'}
+      assert.equal((await simular({...primeiro,liquido:'0.00'})).statusCode,409)
+      assert.equal((await simular({...primeiro,referencia:randomUUID()})).statusCode,409)
+      const parcial = await post(rotaSim,{aprovado_em,retorno:primeiro})
+      assert.equal(parcial[1].estado,'pendente')
+      assert.deepEqual(await post(rotaSim,{aprovado_em,retorno:primeiro}),parcial)
+      assert.equal((await simular({...primeiro,estado:'rejeitado'})).statusCode,409)
+      const fimSim = await post(rotaSim,{aprovado_em,retorno:{...remessa[1],estado:'rejeitado'}})
+      assert.deepEqual(fimSim.map((x:{estado:string})=>x.estado),['aceito','rejeitado'])
+      assert.deepEqual((await get(lote)).json().data.simulacao,fimSim)
       const reverter = (auth = headers, motivo = 'Revisar valor do adiantamento') => app.inject({
         method: 'POST', url: prefix + lote + '/reverter', headers: auth, payload: { aprovado_em, motivo },
       })
@@ -580,6 +608,8 @@ async function teste() {
       assert.deepEqual(reversoes.map(r => r.statusCode).sort(), [200, 409])
       const reaberto = (await get(lote)).json().data
       assert.equal(reaberto.aprovacao, null)
+      assert.equal((await simular()).statusCode,409)
+      console.log('OK remessa, retorno parcial, rejeição, repetição e invalidação')
       assert.equal(reaberto.reversoes.length, 1)
       assert.equal(reaberto.reversoes[0].autor, id)
       const antiga = await app.inject({ url: prefix + lote + '/aprovar', method: 'POST', headers, payload: { ...revisao, confirmacao } })

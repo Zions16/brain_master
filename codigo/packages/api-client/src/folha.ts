@@ -64,7 +64,17 @@ export type ResumoFolha = {
   descontos: string
   liquido: string
 }
+export type RetornoSimulado = {
+  referencia: string
+  funcionario_id: string
+  liquido: string
+  estado: 'aceito' | 'rejeitado'
+}
+export type ItemSimulado = Omit<RetornoSimulado, 'estado'> & {
+  estado: RetornoSimulado['estado'] | 'pendente'
+}
 export type DetalheFolha = {
+  simulacao?: ItemSimulado[] | null
   previa: PreviaFolha
   banco_ispb: string | null
   inicio: string
@@ -136,6 +146,11 @@ export interface ContaMascarada {
 export function criarLeituraFolha(cliente: ClienteApi) {
   const base = '/api/v1/relatorios/folha'
   return {
+    simular: (id: string, aprovado_em: string, retorno?: RetornoSimulado) =>
+      cliente.post<ItemSimulado[]>(base + '/lotes/' + encodeURIComponent(id) + '/simulacao', {
+        aprovado_em,
+        retorno,
+      }),
     reverter: (id: string, aprovado_em: string, motivo: string) =>
       cliente.post<{ id: string }>(base + '/lotes/' + encodeURIComponent(id) + '/reverter', {
         aprovado_em,

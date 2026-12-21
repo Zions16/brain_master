@@ -31,6 +31,25 @@ const ver = { preHandler: [exigir('pagamentos.ver')] }
 const gerir = { preHandler: [exigir('pagamentos.gerenciar')] }
 
 export function rotasFolha(app: FastifyInstance) {
+  app.post<{ Params: { lote: string } }>('/folha/lotes/:lote/simulacao', gerir, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const input = z.object({
+      aprovado_em: z.string().datetime({offset:true}),
+      retorno: z.object({
+        referencia:id, funcionario_id:id, liquido:z.string().regex(/^\d{1,15}\.\d{2}$/),
+        estado:z.enum(['aceito','rejeitado']),
+      }).strict().optional(),
+    }).strict().safeParse(req.body)
+    if (!input.success || !id.safeParse(req.params.lote).success) return reply.code(400).send({code:'SIMULACAO_INVALIDA'})
+    const {data,error}=await supabase.rpc('bm_simular_folha',{
+      p_empresa:req.usuario.empresa_id,p_autor:req.usuario.id,p_lote:req.params.lote,
+      p_aprovado:input.data.aprovado_em,p_retorno:input.data.retorno??null,
+    })
+    if (error?.code==='42501') return reply.code(403).send({code:'SEM_PERMISSAO'})
+    if (error?.code==='P0001') return reply.code(409).send({code:'SIMULACAO_DIVERGENTE'})
+    if (error || !data) return reply.code(503).send({code:'SIMULACAO_INDISPONIVEL'})
+    return {data}
+  })
   app.get<{ Params: { lote: string } }>('/folha/lotes/:lote', ver, async (req, reply) => {
     reply.header('Cache-Control', 'no-store')
     if (!id.safeParse(req.params.lote).success) return reply.code(400).send({ code: 'LOTE_INVALIDO' })
@@ -40,7 +59,11 @@ export function rotasFolha(app: FastifyInstance) {
     if (error) return reply.code(500).send({ code: 'FOLHA_INDISPONIVEL' })
     if (!data) return reply.code(404).send({ code: 'LOTE_NAO_ENCONTRADO' })
     const aprovacao = Array.isArray(data.aprovacao) ? data.aprovacao[0] ?? null : data.aprovacao
-    return { data: { ...data, aprovacao } }
+    if (!aprovacao) return { data: { ...data, aprovacao } }
+    const sim = await supabase.from('folha_simulacao').select('itens')
+      .eq('empresa_id',req.usuario.empresa_id).eq('lote_id',req.params.lote).eq('aprovado_em',aprovacao.criado_em).maybeSingle()
+    if (sim.error) return reply.code(500).send({code:'FOLHA_INDISPONIVEL'})
+    return { data: { ...data, aprovacao, simulacao:sim.data?.itens ?? null } }
   })
   app.get<{ Params: { lote: string } }>('/folha/lotes/:lote/aprovacao', ver, async (req, reply) => {
     reply.header('Cache-Control', 'no-store')

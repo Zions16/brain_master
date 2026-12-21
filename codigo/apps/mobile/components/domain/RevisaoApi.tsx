@@ -224,6 +224,50 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
               <T>Líquido do lote · {reais(resumo.liquido)}</T>
             </Cartao>
           )}
+          {a.aprovado && (
+            <Cartao>
+              <T>Simulação bancária · Nenhum envio ou pagamento real.</T>
+              {!dados.lote.simulacao ? (
+                <Botao
+                  titulo="Simular remessa"
+                  desabilitado={a.ocupado}
+                  onPress={() => a.simular()}
+                />
+              ) : (
+                dados.lote.simulacao.map(({ referencia, funcionario_id, liquido, estado }) => (
+                  <Cartao key={referencia}>
+                    <T>
+                      {
+                        dados.lote.previa.funcionarios.find(
+                          (p) => p.funcionario_id === funcionario_id
+                        )?.nome
+                      }{' '}
+                      · {reais(liquido)} · Ref. {referencia.slice(0, 8)}
+                    </T>
+                    <T>Retorno simulado · {estado}</T>
+                    {estado === 'pendente' && (
+                      <>
+                        <Botao
+                          titulo="Simular aceite"
+                          desabilitado={a.ocupado}
+                          onPress={() =>
+                            a.simular({ referencia, funcionario_id, liquido, estado: 'aceito' })
+                          }
+                        />
+                        <Botao
+                          titulo="Simular rejeição"
+                          desabilitado={a.ocupado}
+                          onPress={() =>
+                            a.simular({ referencia, funcionario_id, liquido, estado: 'rejeitado' })
+                          }
+                        />
+                      </>
+                    )}
+                  </Cartao>
+                ))
+              )}
+            </Cartao>
+          )}
           {a.aprovado?.criado_em && (
             <Botao
               titulo="Compartilhar relatório"

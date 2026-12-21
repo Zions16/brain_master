@@ -263,6 +263,50 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
               <p>Líquido do lote · {reais(resumo.liquido)}</p>
             </section>
           )}
+          {a.aprovado && (
+            <section className="space-y-3 rounded-xl border bg-slate-50 p-3">
+              <p>Simulação bancária · Nenhum envio ou pagamento real.</p>
+              {!dados.lote.simulacao ? (
+                <Button disabled={a.ocupado} onClick={() => a.simular()}>
+                  Simular remessa
+                </Button>
+              ) : (
+                dados.lote.simulacao.map(({ referencia, funcionario_id, liquido, estado }) => (
+                  <section key={referencia}>
+                    <p>
+                      {
+                        dados.lote.previa.funcionarios.find(
+                          (p) => p.funcionario_id === funcionario_id
+                        )?.nome
+                      }{' '}
+                      · {reais(liquido)} · Ref. {referencia.slice(0, 8)}
+                    </p>
+                    <p>Retorno simulado · {estado}</p>
+                    {estado === 'pendente' && (
+                      <>
+                        <Button
+                          disabled={a.ocupado}
+                          onClick={() =>
+                            a.simular({ referencia, funcionario_id, liquido, estado: 'aceito' })
+                          }
+                        >
+                          Simular aceite
+                        </Button>
+                        <Button
+                          disabled={a.ocupado}
+                          onClick={() =>
+                            a.simular({ referencia, funcionario_id, liquido, estado: 'rejeitado' })
+                          }
+                        >
+                          Simular rejeição
+                        </Button>
+                      </>
+                    )}
+                  </section>
+                ))
+              )}
+            </section>
+          )}
           {a.aprovado?.criado_em && (
             <Button disabled={a.ocupado || !!a.cadastro} onClick={() => a.emitir()}>
               Baixar relatório

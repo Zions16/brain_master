@@ -167,6 +167,23 @@ export function useRevisao(id: string) {
       ocupar(false)
     }
   }
+  async function simular(retorno?: import('@brain-master/api-client').RetornoSimulado) {
+    if (!aprovado || trava.current) return
+    ocupar(true)
+    trava.current = true
+    falha('')
+    try {
+      await api.simular(id, aprovado.criado_em, retorno)
+      await consulta.refetch({ throwOnError: true })
+    } catch {
+      falha(
+        'Não foi possível atualizar a simulação. Reabra o lote e confira a aprovação e o retorno.'
+      )
+    } finally {
+      ocupar(false)
+      trava.current = false
+    }
+  }
   async function reverter() {
     if (!aprovado?.criado_em || trava.current) return
     if (motivo.trim().length < 10) {
@@ -237,6 +254,7 @@ export function useRevisao(id: string) {
     justificar,
     reabrindo,
     reabrir,
+    simular,
     reverter,
     emitir,
     consulta,
