@@ -132,6 +132,7 @@ async function teste() {
             await botao('Consultar prévia')
             await pagina.getByText('Nenhuma medição disponível para fechar.').waitFor()
             await botao('Mês anterior')
+            await pagina.getByLabel('Periodicidade',{exact:true}).selectOption('semanal')
             await botao('Consultar prévia')
             await pagina.getByText('Bruto do lote · R$ 420,00').waitFor()
             await botao('Confirmar fechamento')
@@ -139,6 +140,7 @@ async function teste() {
             await pagina.reload()
             await pagina.getByText('R$ 420,00', { exact: true }).waitFor()
             assert.equal(await pagina.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+            await pagina.getByText('02/11/2026 a 08/11/2026', {exact:true}).waitFor()
             console.log('OK prévia vazia, lote de novembro e histórico persistente')
             const baseFolha = '/api/v1/relatorios/folha'
             const fechado = (await app.inject({ headers, url: baseFolha + '/lotes' })).json().data.lotes[0]
@@ -392,6 +394,27 @@ async function teste() {
       const lista = await get('/contas')
       assert.equal(lista.statusCode, 200)
       assert(lista.body.includes(resposta.json().data.id))
+      if (process.env.BM_PERIODOS === '1') {
+        const preparar = async (tipo: string, inicio: string) => get('/previa?preparar=1&tipo='+tipo+'&mes='+inicio.slice(0,7)+'&inicio='+inicio)
+        assert.equal((await preparar('semanal','2026-11-03')).statusCode,400)
+        assert.equal((await preparar('quinzenal','2026-11-02')).statusCode,400)
+        assert.equal((await preparar('semanal','2026-02-30')).statusCode,400)
+        const semana = (await preparar('semanal','2026-11-02')).json().data
+        const quinzena = (await preparar('quinzenal','2026-11-01')).json().data
+        assert.equal(semana.previa.total_bruto,'420.00')
+        const concorrentes = await Promise.all([semana,quinzena].map(payload=>app.inject({method:'POST',url:prefix+'/lotes',headers,payload})))
+        assert.deepEqual(concorrentes.map(x=>x.statusCode).sort(),[200,409])
+        const vencedor = concorrentes[0]?.statusCode===200 ? semana : quinzena
+        const repetido = await post('/lotes',vencedor)
+        const lotes = (await get('/lotes?mes=2026-11')).json().data.lotes
+        assert.equal(lotes.length,1)
+        assert.equal(lotes[0].id,repetido.lote_id)
+        assert.equal(lotes[0].fim,vencedor===semana?'2026-11-08':'2026-11-15')
+        assert.equal((await get('/previa?mes=2026-11')).json().data.funcionarios.length,0)
+        console.log('OK semana e quinzena concorrentes, repetição e mês sem duplicidade')
+        await app.close()
+        return
+      }
       const { mes, ...previa } = (await get('/previa?mes=2026-11')).json().data
       assert(previa.funcionarios.length > 0)
       const body = { mes, previa, chave: randomUUID() }

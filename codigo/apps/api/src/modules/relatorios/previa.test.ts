@@ -35,13 +35,16 @@ it('isola o histórico, valida filtros e pagina sem devolver o registro extra', 
   }
   expect(from).not.toHaveBeenCalled()
   const consulta = {
+    gte: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(),
     select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
     range: vi.fn().mockResolvedValueOnce({ data: Array(26).fill({ total_bruto: '123.45' }) })
       .mockResolvedValueOnce({ error: { message: 'interno' } }),
   }
   from.mockReturnValue(consulta)
   const resposta = await get('FINANCEIRO', 'mes=2026-12&pagina=2')
-  expect(consulta.eq.mock.calls).toEqual([['empresa_id', 'A'], ['inicio', '2026-12-01']])
+  expect(consulta.eq.mock.calls).toEqual([['empresa_id', 'A']])
+  expect(consulta.gte).toHaveBeenCalledWith('inicio', '2026-12-01')
+  expect(consulta.lte).toHaveBeenCalledWith('inicio', '2026-12-31')
   expect(consulta.range).toHaveBeenCalledWith(25, 50)
   expect(resposta.headers['cache-control']).toBe('no-store')
   expect(resposta.json().data.lotes).toHaveLength(25)

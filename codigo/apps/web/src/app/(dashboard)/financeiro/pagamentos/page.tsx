@@ -1,4 +1,5 @@
 'use client'
+import { periodoLote } from '@brain-master/api-client'
 import { RevisaoApi } from '@/components/domain/RevisaoApi'
 import { FechamentoApi } from '@/components/domain/FechamentoApi'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -27,7 +28,7 @@ function Historico() {
     {data && <section className="divide-y rounded-xl border bg-white">
       {!data.lotes.length && <p className="p-5">Nenhum lote encontrado neste período.</p>}
       {data.lotes.map(l => <article key={l.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div><strong>{l.inicio.slice(0, 7).split('-').reverse().join('/')}</strong>
+        <div><strong>{periodoLote(l)}</strong>
           <p className="text-sm text-zinc-600">Lote {l.id.slice(0, 8)} · {l.banco_ispb ? 'ISPB ' + l.banco_ispb : 'Banco não selecionado'}</p></div>
         <div className="text-right"><span className="text-sm">Total bruto</span><p className="num font-semibold">{brl(Number(l.total_bruto))}</p></div>
         <RevisaoApi id={l.id} />

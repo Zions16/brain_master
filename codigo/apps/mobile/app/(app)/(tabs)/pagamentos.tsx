@@ -1,3 +1,4 @@
+import { periodoLote } from '@brain-master/api-client'
 import { RevisaoApi } from '@/components/domain/RevisaoApi'
 import { FechamentoApi } from '@/components/domain/FechamentoApi'
 import { PessoalApi } from '@/components/domain/PessoalApi'
@@ -28,7 +29,7 @@ function Historico() {
     {error && <ErroEstado erro={error} aoTentar={refetch} />}
     {data?.lotes.length === 0 && <Vazio icone="credit-card" titulo="Nenhum lote encontrado" />}
     {data?.lotes.map(l => <Cartao key={l.id}>
-      <T>{l.inicio.slice(0, 7).split('-').reverse().join('/')} · Lote {l.id.slice(0, 8)}</T>
+      <T>{periodoLote(l)} · Lote {l.id.slice(0, 8)}</T>
       <T v="legenda">{l.banco_ispb ? 'ISPB ' + l.banco_ispb : 'Banco não selecionado'}</T>
       <T>Total bruto {brl(Number(l.total_bruto))}</T>
       <RevisaoApi id={l.id} />

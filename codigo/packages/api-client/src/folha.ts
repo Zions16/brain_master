@@ -10,7 +10,38 @@ export type PreviaFolha = {
     obras: { obra_id: string; nome: string; medicoes: number; bruto: string; versao: string }[]
   }[]
 }
-export type FechamentoMensal = { mes: string; chave: string; previa: PreviaFolha }
+export type TipoFolha = 'mensal' | 'quinzenal' | 'semanal'
+type Periodo = { mes: string; tipo: TipoFolha; inicio: string }
+export const frequencias = (['quinzenal', 'semanal', 'mensal'] as const).map((valor) => ({
+  valor,
+  rotulo: valor[0]!.toUpperCase() + valor.slice(1),
+}))
+const br = (iso: string) => iso.split('-').reverse().join('/')
+export function periodoLote(l: { inicio: string; fim?: string; periodicidade?: TipoFolha }) {
+  return l.fim && l.periodicidade && l.periodicidade !== 'mensal'
+    ? br(l.inicio) + ' a ' + br(l.fim)
+    : l.inicio.slice(0, 7).split('-').reverse().join('/')
+}
+export function periodosFolha(mes: string, tipo: TipoFolha) {
+  const d = new Date(mes + '-01T00:00:00Z')
+  const ultimo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+  const dias =
+    tipo === 'mensal'
+      ? [1]
+      : tipo === 'quinzenal'
+        ? [1, 16]
+        : Array.from({ length: 5 }, (_, i) => 1 + ((8 - d.getUTCDay()) % 7) + i * 7).filter(
+            (v) => v <= ultimo
+          )
+  return dias.map((dia) => {
+    const data = (n: number) =>
+      new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), n)).toISOString().split('T')[0]!
+    const valor = data(dia)
+    const fim = data(tipo === 'semanal' ? dia + 6 : tipo === 'quinzenal' && dia === 1 ? 15 : ultimo)
+    return { valor, fim, rotulo: br(valor) + ' a ' + br(fim) }
+  })
+}
+export type FechamentoPeriodo = Periodo & { chave: string; previa: PreviaFolha }
 export type AjusteFolha = {
   desconto: string
   adiantamento: string
@@ -37,6 +68,8 @@ export type DetalheFolha = {
   previa: PreviaFolha
   banco_ispb: string | null
   inicio: string
+  fim?: string
+  periodicidade?: TipoFolha
   reversoes: {
     id: string
     criado_em: string
@@ -86,6 +119,8 @@ export function prepararRevisao(
 export interface LoteFolha {
   id: string
   inicio: string
+  fim?: string
+  periodicidade?: TipoFolha
   criado_em: string
   banco_ispb: string | null
   total_bruto: string
@@ -113,9 +148,9 @@ export function criarLeituraFolha(cliente: ClienteApi) {
         ...r,
         confirmacao,
       }),
-    preparar: (mes: string) =>
-      cliente.get<FechamentoMensal>(base + '/previa', { query: { mes, preparar: '1' } }),
-    fechar: (dados: FechamentoMensal) => cliente.post<{ lote_id: string }>(base + '/lotes', dados),
+    preparar: (p: Periodo) =>
+      cliente.get<FechamentoPeriodo>(base + '/previa', { query: { ...p, preparar: '1' } }),
+    fechar: (dados: FechamentoPeriodo) => cliente.post<{ lote_id: string }>(base + '/lotes', dados),
     historico: (pagina = 1, mes?: string) =>
       cliente.get<{ lotes: LoteFolha[]; pagina: number; tem_mais: boolean }>(base + '/lotes', {
         query: { pagina, mes },
@@ -141,7 +176,7 @@ export function documentoFolha(lote: DetalheFolha, pessoa?: string) {
   const r = aprovacao.resumo
   const linhas = [
     pessoa ? 'Demonstrativo individual' : 'Relatório de folha aprovada',
-    'Competência ' + lote.inicio.slice(0, 7).split('-').reverse().join('/'),
+    'Competência ' + periodoLote(lote),
     'Lote ' + r.lote_id,
     'Aprovação em ' +
       new Date(aprovacao.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Recife' }) +

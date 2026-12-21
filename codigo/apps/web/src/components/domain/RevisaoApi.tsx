@@ -1,3 +1,4 @@
+import { periodoLote } from '@brain-master/api-client'
 import { useState } from 'react'
 import { useRevisao } from '@/data/revisao-api'
 import { reaisPessoais as reais } from '@brain-master/api-client'
@@ -76,7 +77,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
         <>
           <p>
             {a.aprovado ? 'Folha aprovada' : 'Conferência da folha'} ·{' '}
-            {dados.lote.inicio.slice(0, 7).split('-').reverse().join('/')}
+            {periodoLote(dados.lote)}
           </p>
           <p>A aprovação registra os valores e não realiza transferências.</p>
           {conta(null, resumo?.origem ?? a.origem, 'Conta da empresa')}

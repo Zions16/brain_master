@@ -32,7 +32,7 @@ export function rotasFolha(app: FastifyInstance) {
     reply.header('Cache-Control', 'no-store')
     if (!id.safeParse(req.params.lote).success) return reply.code(400).send({ code: 'LOTE_INVALIDO' })
     const { data, error } = await supabase.from('folha_lote')
-      .select('inicio,banco_ispb,previa,aprovacao:folha_aprovacao(criado_em,resumo),reversoes:folha_reversao(id,criado_em,motivo,aprovado_em,autor,aprovado_por)')
+      .select('inicio,fim,periodicidade,banco_ispb,previa,aprovacao:folha_aprovacao(criado_em,resumo),reversoes:folha_reversao(id,criado_em,motivo,aprovado_em,autor,aprovado_por)')
       .eq('empresa_id', req.usuario.empresa_id).eq('id', req.params.lote).maybeSingle()
     if (error) return reply.code(500).send({ code: 'FOLHA_INDISPONIVEL' })
     if (!data) return reply.code(404).send({ code: 'LOTE_NAO_ENCONTRADO' })

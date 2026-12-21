@@ -5,7 +5,7 @@ export function FechamentoApi({ aoFechar }: { aoFechar: () => void }) {
   const a = useFechamento(aoFechar)
   return (
     <section className="space-y-3 break-words rounded-xl border bg-white p-4 text-sm [&>p:first-child]:font-semibold">
-      <p>Fechamento mensal</p>
+      <p>Fechamento da folha</p>
       <p>
         Somente medições aprovadas e ainda sem pagamento entram no lote. Fechar não envia dinheiro
         ao banco.
@@ -24,6 +24,39 @@ export function FechamentoApi({ aoFechar }: { aoFechar: () => void }) {
         >
           Próximo mês
         </Button>
+        <label className="grid gap-1">
+          Periodicidade
+          <select
+            aria-label="Periodicidade"
+            className="rounded-md border p-2"
+            disabled={a.ocupado}
+            value={a.tipo}
+            onChange={(e) => a.mudarTipo(e.target.value)}
+          >
+            {a.frequencias.map((p) => (
+              <option key={p.valor} value={p.valor}>
+                {p.rotulo}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          Período
+          <select
+            aria-label="Período"
+            className="rounded-md border p-2"
+            disabled={a.ocupado}
+            value={a.inicio}
+            onChange={(e) => a.mudarInicio(e.target.value)}
+          >
+            {a.periodos.map((p) => (
+              <option key={p.valor} value={p.valor}>
+                {p.rotulo}
+              </option>
+            ))}
+          </select>
+        </label>
+        {a.tipo === 'semanal' && <p>A semana aparece no mês da segunda-feira.</p>}{' '}
         <Button disabled={a.ocupado} onClick={a.consultar}>
           Consultar prévia
         </Button>

@@ -1,11 +1,11 @@
 import { useFechamento } from '@/data/fechamento-api'
 import { mesVizinho, reaisPessoais as reais } from '@brain-master/api-client'
-import { Cartao, T, Botao } from '@/components/ui'
+import { Cartao, T, Botao, Campo, Seletor } from '@/components/ui'
 export function FechamentoApi({ aoFechar }: { aoFechar: () => void }) {
   const a = useFechamento(aoFechar)
   return (
     <Cartao>
-      <T>Fechamento mensal</T>
+      <T>Fechamento da folha</T>
       <T>
         Somente medições aprovadas e ainda sem pagamento entram no lote. Fechar não envia dinheiro
         ao banco.
@@ -21,6 +21,25 @@ export function FechamentoApi({ aoFechar }: { aoFechar: () => void }) {
         desabilitado={a.ocupado || a.mes === '9999-12'}
         onPress={() => a.mudar(mesVizinho(a.mes, 1))}
       />
+      <Campo rotulo="Periodicidade">
+        <Seletor
+          titulo="Periodicidade"
+          valor={a.tipo}
+          opcoes={a.frequencias}
+          desabilitado={a.ocupado}
+          aoMudar={a.mudarTipo}
+        />
+      </Campo>
+      <Campo rotulo="Período">
+        <Seletor
+          titulo="Período"
+          valor={a.inicio}
+          opcoes={a.periodos}
+          desabilitado={a.ocupado}
+          aoMudar={a.mudarInicio}
+        />
+      </Campo>
+      {a.tipo === 'semanal' && <T>A semana aparece no mês da segunda-feira.</T>}{' '}
       <Botao titulo="Consultar prévia" desabilitado={a.ocupado} onPress={a.consultar} />
       {a.erro && <T>{a.erro.message}</T>}
       {a.lote && <T>Lote fechado · {a.lote.slice(0, 8)}</T>}
