@@ -26,25 +26,133 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
           {titulo} · {opcoes.find((o) => o.valor === valor)?.rotulo ?? 'Conta indisponível'}
         </p>
       )
-    if (!opcoes.length) return <p>{titulo} · Nenhuma conta cadastrada.</p>
+    const c = a.cadastro
+    if (c && c.pessoa === pessoa)
+      return (
+        <>
+          <p>{titulo} · Use apenas dados de teste. O cadastro não habilita transferências.</p>
+          {!a.fixo && (
+            <label className="block">
+              Buscar instituição por nome, código ou ISPB
+              <input
+                autoComplete="off"
+                className="block w-full rounded-lg border p-2"
+                disabled={a.ocupado}
+                maxLength={80}
+                value={c.busca}
+                onChange={(e) => a.editarConta({ ...c, busca: e.target.value, banco_ispb: '' })}
+              />
+            </label>
+          )}
+          <label className="block">
+            Instituição
+            <select
+              className="block w-full rounded-lg border bg-white p-2"
+              disabled={a.ocupado}
+              value={c.banco_ispb}
+              onChange={(e) => a.editarConta({ ...c, banco_ispb: e.target.value })}
+            >
+              <option value="">Selecione</option>
+              {a.bancos.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  {o.rotulo}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            Tipo de conta
+            <select
+              className="block w-full rounded-lg border bg-white p-2"
+              disabled={a.ocupado}
+              value={c.tipo}
+              onChange={(e) => a.editarConta({ ...c, tipo: e.target.value as typeof c.tipo })}
+            >
+              {[
+                { valor: 'corrente' as const, rotulo: 'Corrente' },
+                { valor: 'poupanca' as const, rotulo: 'Poupança' },
+              ].map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  {o.rotulo}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            Agência
+            <input
+              autoComplete="off"
+              className="block w-full rounded-lg border p-2"
+              disabled={a.ocupado}
+              maxLength={8}
+              value={c.agencia}
+              onChange={(e) => a.editarConta({ ...c, agencia: e.target.value })}
+            />
+          </label>
+          <label className="block">
+            Número da conta
+            <input
+              autoComplete="off"
+              className="block w-full rounded-lg border p-2"
+              disabled={a.ocupado}
+              maxLength={20}
+              value={c.numero}
+              onChange={(e) => a.editarConta({ ...c, numero: e.target.value })}
+            />
+          </label>
+          <label className="block">
+            Dígito
+            <input
+              autoComplete="off"
+              className="block w-full rounded-lg border p-2"
+              disabled={a.ocupado}
+              maxLength={1}
+              value={c.digito}
+              onChange={(e) => a.editarConta({ ...c, digito: e.target.value })}
+            />
+          </label>
+          {a.erroConta && <p>{a.erroConta}</p>}
+          <Button disabled={a.ocupado} onClick={a.salvarConta}>
+            {'Salvar conta'}
+          </Button>
+          <Button disabled={a.ocupado} onClick={() => a.editarConta(undefined)}>
+            {'Cancelar cadastro'}
+          </Button>
+        </>
+      )
+    const adicionar = (
+      <Button disabled={a.ocupado || !!c} onClick={() => a.abrirConta(pessoa)}>
+        {'Cadastrar ' + titulo.toLowerCase()}
+      </Button>
+    )
+    if (!opcoes.length)
+      return (
+        <>
+          <p>{titulo} · Nenhuma conta cadastrada.</p>
+          {adicionar}
+        </>
+      )
     const mudar = (v: string) => a.atualizar(pessoa ?? '', 'conta_id', v)
     return (
-      <label className="block min-w-0">
-        {titulo}
-        <select
-          className="block w-full rounded-lg border bg-white p-2"
-          disabled={a.ocupado}
-          value={valor}
-          onChange={(e) => mudar(e.target.value)}
-        >
-          <option value="">Selecione</option>
-          {opcoes.map((o) => (
-            <option key={o.valor} value={o.valor}>
-              {o.rotulo}
-            </option>
-          ))}
-        </select>
-      </label>
+      <>
+        <label className="block min-w-0">
+          {titulo}
+          <select
+            className="block w-full rounded-lg border bg-white p-2"
+            disabled={a.ocupado || !!a.cadastro}
+            value={valor}
+            onChange={(e) => mudar(e.target.value)}
+          >
+            <option value="">Selecione</option>
+            {opcoes.map((o) => (
+              <option key={o.valor} value={o.valor}>
+                {o.rotulo}
+              </option>
+            ))}
+          </select>
+        </label>
+        {adicionar}
+      </>
     )
   }
   function campo(pessoa: string, k: 'desconto' | 'adiantamento' | 'motivo', titulo: string) {
@@ -53,7 +161,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
       <label className="block">
         {titulo}
         <Input
-          disabled={a.ocupado}
+          disabled={a.ocupado || !!a.cadastro}
           maxLength={k === 'motivo' ? 240 : 16}
           inputMode={k === 'motivo' ? 'text' : 'decimal'}
           value={a.ajuste(pessoa)[k]}
@@ -64,7 +172,11 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
   }
   return (
     <section className="w-full min-w-0 space-y-3 rounded-xl border bg-white p-3 text-sm break-words [&>p:first-child]:font-semibold">
-      <Button className="max-w-full whitespace-normal" disabled={a.ocupado} onClick={sair}>
+      <Button
+        className="max-w-full whitespace-normal"
+        disabled={a.ocupado || !!a.cadastro}
+        onClick={sair}
+      >
         Fechar detalhes
       </Button>
       {a.consulta.error ? (
@@ -76,8 +188,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
       ) : (
         <>
           <p>
-            {a.aprovado ? 'Folha aprovada' : 'Conferência da folha'} ·{' '}
-            {periodoLote(dados.lote)}
+            {a.aprovado ? 'Folha aprovada' : 'Conferência da folha'} · {periodoLote(dados.lote)}
           </p>
           <p>A aprovação registra os valores e não realiza transferências.</p>
           {conta(null, resumo?.origem ?? a.origem, 'Conta da empresa')}
@@ -109,7 +220,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
                     {!!item.motivo && <p>{item.motivo}</p>}
                     <p>Líquido individual · {reais(item.liquido)}</p>
                     {a.aprovado?.criado_em && (
-                      <Button disabled={a.ocupado} onClick={() => a.emitir(pessoa)}>
+                      <Button disabled={a.ocupado || !!a.cadastro} onClick={() => a.emitir(pessoa)}>
                         Baixar demonstrativo
                       </Button>
                     )}
@@ -127,7 +238,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
             </section>
           )}
           {a.aprovado?.criado_em && (
-            <Button disabled={a.ocupado} onClick={() => a.emitir()}>
+            <Button disabled={a.ocupado || !!a.cadastro} onClick={() => a.emitir()}>
               Baixar relatório
             </Button>
           )}
@@ -148,19 +259,19 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
                   <Input
                     value={a.motivo}
                     onChange={(e) => a.justificar(e.target.value)}
-                    disabled={a.ocupado}
+                    disabled={a.ocupado || !!a.cadastro}
                     maxLength={240}
                   />
                 </label>
-                <Button disabled={a.ocupado} onClick={a.reverter}>
+                <Button disabled={a.ocupado || !!a.cadastro} onClick={a.reverter}>
                   Confirmar reversão
                 </Button>
-                <Button disabled={a.ocupado} onClick={() => a.reabrir(false)}>
+                <Button disabled={a.ocupado || !!a.cadastro} onClick={() => a.reabrir(false)}>
                   Cancelar
                 </Button>
               </>
             ) : (
-              <Button disabled={a.ocupado} onClick={() => a.reabrir(true)}>
+              <Button disabled={a.ocupado || !!a.cadastro} onClick={() => a.reabrir(true)}>
                 Reabrir conferência
               </Button>
             ))}
@@ -168,7 +279,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
             (resumo ? (
               <Button
                 className="max-w-full whitespace-normal"
-                disabled={a.ocupado}
+                disabled={a.ocupado || !!a.cadastro}
                 onClick={() => a.enviar(true)}
               >
                 Confirmar aprovação da folha
@@ -176,7 +287,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
             ) : (
               <Button
                 className="max-w-full whitespace-normal"
-                disabled={a.ocupado}
+                disabled={a.ocupado || !!a.cadastro}
                 onClick={() => a.enviar(false)}
               >
                 Conferir líquido

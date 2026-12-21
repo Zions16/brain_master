@@ -38,6 +38,81 @@ export function useRevisao(id: string) {
   const trava = useRef(false)
   const dados = consulta.data
   const aprovado = dados?.lote.aprovacao
+  const [cadastro, editarConta] = useState<{
+    pessoa: string | null
+    busca: string
+    banco_ispb: string
+    agencia: string
+    numero: string
+    digito: string
+    tipo: 'corrente' | 'poupanca'
+  }>()
+  const [erroConta, avisar] = useState('')
+  function abrirConta(pessoa: string | null) {
+    guardar(undefined)
+    avisar('')
+    editarConta({
+      pessoa,
+      busca: '',
+      banco_ispb: (!pessoa && dados?.lote.banco_ispb) || '',
+      agencia: '',
+      numero: '',
+      digito: '',
+      tipo: 'corrente',
+    })
+  }
+  const fixo = !cadastro?.pessoa && dados?.lote.banco_ispb
+  const bancos = cadastro
+    ? (dados?.bancos ?? [])
+        .filter((b) => !fixo || b.ispb === fixo)
+        .map((b) => ({
+          valor: b.ispb,
+          rotulo: [b.codigo, b.nome, b.ispb].filter(Boolean).join(' · '),
+        }))
+        .filter((b) => b.rotulo.toLowerCase().includes(cadastro.busca.trim().toLowerCase()))
+    : []
+  async function salvarConta() {
+    if (!cadastro || trava.current || aprovado) return
+    const { pessoa, banco_ispb, agencia, numero, digito, tipo } = cadastro
+    if (
+      !banco_ispb ||
+      !/^\d{1,8}$/.test(agencia) ||
+      !/^\d{4,20}$/.test(numero) ||
+      !/^[0-9X]$/i.test(digito)
+    )
+      return avisar(
+        'Selecione o banco e confira agência (1 a 8 números), conta (4 a 20 números) e dígito (número ou X).'
+      )
+    ocupar(true)
+    trava.current = true
+    try {
+      const nova = await api.cadastrarConta({
+        funcionario_id: pessoa,
+        banco_ispb,
+        agencia,
+        numero,
+        digito: digito.toUpperCase(),
+        tipo,
+      })
+      cache.setQueryData<typeof dados>(chave, (atual) =>
+        atual
+          ? { ...atual, contas: [...atual.contas.filter((c) => c.id !== nova.id), nova] }
+          : atual
+      )
+      editarConta(undefined)
+      trava.current = false
+      atualizar(pessoa ?? '', 'conta_id', nova.id)
+    } catch (e) {
+      avisar(
+        (e as { statusCode?: number }).statusCode === 409
+          ? 'Conta já cadastrada.'
+          : 'Falha ao cadastrar a conta. Confira os dados.'
+      )
+    } finally {
+      trava.current = false
+      ocupar(false)
+    }
+  }
   function contas(pessoa: string | null) {
     return (dados?.contas ?? [])
       .filter(
@@ -52,7 +127,9 @@ export function useRevisao(id: string) {
           ' · ' +
           c.tipo +
           ' · final ' +
-          c.final_conta,
+          c.final_conta +
+          ' · ref. ' +
+          c.id.slice(0, 8),
       }))
   }
   function atualizar(pessoa: string, campo: keyof AjusteFolha, valor: string) {
@@ -137,6 +214,13 @@ export function useRevisao(id: string) {
     }
   }
   return {
+    cadastro,
+    editarConta,
+    abrirConta,
+    fixo,
+    bancos,
+    salvarConta,
+    erroConta,
     motivo,
     justificar,
     reabrindo,

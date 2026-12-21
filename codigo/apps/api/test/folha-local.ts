@@ -146,17 +146,28 @@ async function teste() {
             const fechado = (await app.inject({ headers, url: baseFolha + '/lotes' })).json().data.lotes[0]
             const detalhe = (await app.inject({ headers, url: baseFolha + '/lotes/' + fechado.id })).json().data
             const pessoas = detalhe.previa.funcionarios
-            for (const [i, funcionario_id] of [null, ...pessoas.map((p: { funcionario_id: string }) => p.funcionario_id)].entries()) {
-              const r = await app.inject({ headers, method: 'POST', url: baseFolha + '/contas',
-                payload: { funcionario_id, banco_ispb: '00000000', agencia: '0001', numero: '0000456' + i, digito: '0', tipo: 'corrente' } })
-              assert.equal(r.statusCode, 201)
-            }
             await botao('Conferir lote')
-            const selecionar = async (name: string) => {
-              await pagina.getByRole('combobox', { name, exact: true }).selectOption({ index: 1 })
+            const cadastrar = async (titulo:string, numero:string, duplicada=false) => {
+              await botao('Cadastrar '+titulo.toLowerCase())
+              await pagina.getByLabel('Buscar instituição por nome, código ou ISPB').fill('00000000')
+              await pagina.getByRole('combobox',{name:'Instituição',exact:true}).selectOption('00000000',{timeout:8000})
+              await pagina.getByLabel('Agência').fill('0001')
+              await pagina.getByLabel('Número da conta').fill(numero)
+              await pagina.getByLabel('Dígito').fill('0')
+              await botao('Salvar conta')
+              if(duplicada){
+                await pagina.getByText('Conta já cadastrada.').waitFor()
+                await botao('Cancelar cadastro')
+              }
+              const campo=pagina.getByRole('combobox',{name:titulo,exact:true})
+              await campo.waitFor()
+              assert.ok((await campo.locator('option:checked').innerText()).includes('final '+numero.slice(-2)))
+              assert.ok(!(await campo.innerText()).includes(numero))
             }
-            await selecionar('Conta da empresa')
-            for (const p of pessoas) await selecionar('Conta de ' + p.nome)
+            await cadastrar('Conta da empresa','00004560')
+            await cadastrar('Conta da empresa','00004560',true)
+            await cadastrar('Conta da empresa','00005560')
+            for (const [i,p] of pessoas.entries()) await cadastrar('Conta de '+p.nome,'0000456'+(i+1))
             await pagina.getByLabel('Outros descontos (R$)').first().fill('0,10')
             await pagina.getByLabel('Adiantamento (R$)').first().fill('20,20')
             await botao('Conferir líquido')

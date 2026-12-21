@@ -155,6 +155,13 @@ export function criarLeituraFolha(cliente: ClienteApi) {
       cliente.get<{ lotes: LoteFolha[]; pagina: number; tem_mais: boolean }>(base + '/lotes', {
         query: { pagina, mes },
       }),
+    cadastrarConta: (
+      dados: Omit<ContaMascarada, 'id' | 'final_conta'> & {
+        agencia: string
+        numero: string
+        digito: string
+      }
+    ) => cliente.post<ContaMascarada>(base + '/contas', dados),
     contas: () => cliente.get<ContaMascarada[]>(base + '/contas'),
     instituicoes: () =>
       cliente.get<

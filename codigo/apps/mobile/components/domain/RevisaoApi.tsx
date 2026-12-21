@@ -23,18 +23,111 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
           {titulo} · {opcoes.find((o) => o.valor === valor)?.rotulo ?? 'Conta indisponível'}
         </T>
       )
-    if (!opcoes.length) return <T>{titulo} · Nenhuma conta cadastrada.</T>
+    const c = a.cadastro
+    if (c && c.pessoa === pessoa)
+      return (
+        <>
+          <T>{titulo} · Use apenas dados de teste. O cadastro não habilita transferências.</T>
+          {!a.fixo && (
+            <Campo rotulo="Buscar instituição por nome, código ou ISPB">
+              <Entrada
+                accessibilityLabel="Buscar instituição por nome, código ou ISPB"
+                autoComplete="off"
+                editable={!a.ocupado}
+                maxLength={80}
+                value={c.busca}
+                onChangeText={(v) => a.editarConta({ ...c, busca: v, banco_ispb: '' })}
+              />
+            </Campo>
+          )}
+          <Campo rotulo="Instituição">
+            <Seletor
+              titulo="Instituição"
+              valor={c.banco_ispb}
+              opcoes={a.bancos}
+              desabilitado={a.ocupado}
+              aoMudar={(v) => a.editarConta({ ...c, banco_ispb: v })}
+            />
+          </Campo>
+          <Campo rotulo="Tipo de conta">
+            <Seletor
+              titulo="Tipo de conta"
+              valor={c.tipo}
+              opcoes={[
+                { valor: 'corrente' as const, rotulo: 'Corrente' },
+                { valor: 'poupanca' as const, rotulo: 'Poupança' },
+              ]}
+              desabilitado={a.ocupado}
+              aoMudar={(v) => a.editarConta({ ...c, tipo: v })}
+            />
+          </Campo>
+          <Campo rotulo="Agência">
+            <Entrada
+              accessibilityLabel="Agência"
+              autoComplete="off"
+              editable={!a.ocupado}
+              maxLength={8}
+              value={c.agencia}
+              onChangeText={(v) => a.editarConta({ ...c, agencia: v })}
+            />
+          </Campo>
+          <Campo rotulo="Número da conta">
+            <Entrada
+              accessibilityLabel="Número da conta"
+              autoComplete="off"
+              editable={!a.ocupado}
+              maxLength={20}
+              value={c.numero}
+              onChangeText={(v) => a.editarConta({ ...c, numero: v })}
+            />
+          </Campo>
+          <Campo rotulo="Dígito">
+            <Entrada
+              accessibilityLabel="Dígito"
+              autoComplete="off"
+              editable={!a.ocupado}
+              maxLength={1}
+              value={c.digito}
+              onChangeText={(v) => a.editarConta({ ...c, digito: v })}
+            />
+          </Campo>
+          {a.erroConta && <T>{a.erroConta}</T>}
+          <Botao titulo={'Salvar conta'} desabilitado={a.ocupado} onPress={a.salvarConta} />
+          <Botao
+            titulo={'Cancelar cadastro'}
+            desabilitado={a.ocupado}
+            onPress={() => a.editarConta(undefined)}
+          />
+        </>
+      )
+    const adicionar = (
+      <Botao
+        titulo={'Cadastrar ' + titulo.toLowerCase()}
+        desabilitado={a.ocupado || !!c}
+        onPress={() => a.abrirConta(pessoa)}
+      />
+    )
+    if (!opcoes.length)
+      return (
+        <>
+          <T>{titulo} · Nenhuma conta cadastrada.</T>
+          {adicionar}
+        </>
+      )
     const mudar = (v: string) => a.atualizar(pessoa ?? '', 'conta_id', v)
     return (
-      <Campo rotulo={titulo}>
-        <Seletor
-          titulo={titulo}
-          opcoes={opcoes}
-          desabilitado={a.ocupado}
-          valor={valor}
-          aoMudar={mudar}
-        />
-      </Campo>
+      <>
+        <Campo rotulo={titulo}>
+          <Seletor
+            titulo={titulo}
+            opcoes={opcoes}
+            desabilitado={a.ocupado || !!a.cadastro}
+            valor={valor}
+            aoMudar={mudar}
+          />
+        </Campo>
+        {adicionar}
+      </>
     )
   }
   function campo(pessoa: string, k: 'desconto' | 'adiantamento' | 'motivo', titulo: string) {
@@ -54,7 +147,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
   }
   return (
     <Cartao>
-      <Botao titulo="Fechar detalhes" desabilitado={a.ocupado} onPress={sair} />
+      <Botao titulo="Fechar detalhes" desabilitado={a.ocupado || !!a.cadastro} onPress={sair} />
       {a.consulta.error ? (
         <Botao titulo="Tentar carregar novamente" onPress={() => a.consulta.refetch()} />
       ) : !dados ? (
@@ -62,8 +155,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
       ) : (
         <>
           <T>
-            {a.aprovado ? 'Folha aprovada' : 'Conferência da folha'} ·{' '}
-            {periodoLote(dados.lote)}
+            {a.aprovado ? 'Folha aprovada' : 'Conferência da folha'} · {periodoLote(dados.lote)}
           </T>
           <T>A aprovação registra os valores e não realiza transferências.</T>
           {conta(null, resumo?.origem ?? a.origem, 'Conta da empresa')}
@@ -94,7 +186,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
                     {a.aprovado?.criado_em && (
                       <Botao
                         titulo="Compartilhar demonstrativo"
-                        desabilitado={a.ocupado}
+                        desabilitado={a.ocupado || !!a.cadastro}
                         onPress={() => a.emitir(pessoa)}
                       />
                     )}
@@ -114,7 +206,7 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
           {a.aprovado?.criado_em && (
             <Botao
               titulo="Compartilhar relatório"
-              desabilitado={a.ocupado}
+              desabilitado={a.ocupado || !!a.cadastro}
               onPress={() => a.emitir()}
             />
           )}
@@ -139,17 +231,21 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
                     maxLength={240}
                   />
                 </Campo>
-                <Botao titulo="Confirmar reversão" desabilitado={a.ocupado} onPress={a.reverter} />
+                <Botao
+                  titulo="Confirmar reversão"
+                  desabilitado={a.ocupado || !!a.cadastro}
+                  onPress={a.reverter}
+                />
                 <Botao
                   titulo="Cancelar"
-                  desabilitado={a.ocupado}
+                  desabilitado={a.ocupado || !!a.cadastro}
                   onPress={() => a.reabrir(false)}
                 />
               </>
             ) : (
               <Botao
                 titulo="Reabrir conferência"
-                desabilitado={a.ocupado}
+                desabilitado={a.ocupado || !!a.cadastro}
                 onPress={() => a.reabrir(true)}
               />
             ))}
@@ -157,13 +253,13 @@ function Conferencia({ id, sair }: { id: string; sair: () => void }) {
             (resumo ? (
               <Botao
                 titulo="Confirmar aprovação da folha"
-                desabilitado={a.ocupado}
+                desabilitado={a.ocupado || !!a.cadastro}
                 onPress={() => a.enviar(true)}
               />
             ) : (
               <Botao
                 titulo="Conferir líquido"
-                desabilitado={a.ocupado}
+                desabilitado={a.ocupado || !!a.cadastro}
                 onPress={() => a.enviar(false)}
               />
             ))}
