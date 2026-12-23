@@ -84,6 +84,7 @@ export const categorias = {
   material: 'Material',
   outro: 'Outro custo direto',
   fatura: 'Fatura a receber',
+  imposto: 'Imposto informado',
 }
 export type LancamentoFinanceiro = {
   id: string

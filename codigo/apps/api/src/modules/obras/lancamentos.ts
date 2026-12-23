@@ -5,7 +5,7 @@ import { exigir } from '../../middlewares/autorizar'
 
 const entrada = z
   .object({
-    categoria: z.enum(['administrativa', 'operacional', 'material', 'outro', 'fatura']),
+    categoria: z.enum(['administrativa', 'operacional', 'material', 'outro', 'fatura', 'imposto']),
     descricao: z.string().trim().min(2).max(160),
     centavos: z.number().int().positive().max(999999999999),
     obra_id: z.string().uuid().nullable(),
@@ -13,7 +13,7 @@ const entrada = z
     vencimento: z.string().date(),
   })
   .strict()
-  .refine((x) => x.obra_id || ['administrativa', 'operacional'].includes(x.categoria))
+  .refine((x) => x.obra_id || ['administrativa', 'operacional', 'imposto'].includes(x.categoria))
 
 export function lancamentos(app: FastifyInstance) {
   const base = '/lancamentos'

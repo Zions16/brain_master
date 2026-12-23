@@ -37,6 +37,7 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
           {!!a.q.data?.sem_data && <p>Pagamentos sem data fora do caixa · {a.q.data.sem_data}</p>}
           {r.meses.map(([mes, x]) => (
             <section key={mes} className="rounded-lg border bg-white p-3">
+              {x.impostos > BigInt(0) && <p>Impostos por competência · {moeda(x.impostos)}</p>}
               <p>Lançamentos de {mes.split('-').reverse().join('/')}</p>
               <p>
                 Emissão · {moeda(x.emitido)} · Despesas e custos por competência ·{' '}
@@ -50,10 +51,17 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
               </p>
             </section>
           ))}
-          <p>
-            Resultado acumulado por obra · Despesas gerais rateadas pela receita medida. Impostos
-            não lançados.
-          </p>
+          <p>Resultado acumulado por obra · Despesas gerais rateadas pela receita medida.</p>
+          <p>Empresa antes dos impostos · {moeda(r.resultadoEmpresa)}</p>
+          {r.impostos === null ? (
+            <p>Impostos — não lançados</p>
+          ) : (
+            <>
+              <p>Impostos informados · {moeda(r.impostos)}</p>
+              <p>Da empresa, sem rateio · {moeda(r.impostoEmpresa)}</p>
+              <p>Resultado após impostos informados · {moeda(r.resultadoEmpresa - r.impostos)}</p>
+            </>
+          )}
           {Number(r.semRateio) > 0 && <p>Sem receita para ratear · {moeda(r.semRateio)}</p>}
           {r.obras.map((x, i) => (
             <section key={x.id} className="rounded-lg border bg-white p-3">
@@ -68,6 +76,7 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
               <p>
                 Lucro bruto · {moeda(x.bruto)} · Margem bruta · {x.margem}
               </p>
+              {x.imposto > BigInt(0) && <p>Imposto da obra · {moeda(x.imposto)}</p>}
               <p>Resultado antes dos impostos · {moeda(x.resultado)}</p>
             </section>
           ))}

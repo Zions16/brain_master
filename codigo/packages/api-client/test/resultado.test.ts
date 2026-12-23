@@ -51,3 +51,17 @@ it('lança pagamentos em caixa sem repetir mão de obra no resultado', () => {
   expect(Number(r.meses[0]![1].saidas)).toBe(12445)
   expect(r.obras).toEqual(resultadoObras(obras, [item]).obras)
 })
+it('não estima impostos e distingue competência e pagamento', () => {
+  expect(resultadoObras(obras, []).impostos).toBeNull()
+  const r = resultadoObras(obras, [
+    { ...item, categoria: 'imposto' },
+    { ...item, id: '2', obra_id: 'a', categoria: 'imposto', baixa: null },
+  ])
+  expect(Number(r.impostos)).toBe(200)
+  expect(Number(r.impostoEmpresa)).toBe(100)
+  expect(Number(r.obras[0]!.imposto)).toBe(100)
+  expect(Number(r.resultadoEmpresa)).toBe(1800)
+  expect(Number(r.meses[1]![1].impostos)).toBe(200)
+  expect(Number(r.saidas)).toBe(100)
+  expect(Number(r.pagar)).toBe(100)
+})

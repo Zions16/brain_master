@@ -15,18 +15,29 @@ export function resultadoObras(
     outro: BigInt(0),
     administrativa: BigInt(0),
     operacional: BigInt(0),
+    imposto: BigInt(0),
     fatura: BigInt(0),
   }))
   const porId = new Map(linhas.map((l) => [l.id, l]))
   const geral = { administrativa: BigInt(0), operacional: BigInt(0) }
+  let impostos: bigint | null = null
+  let impostoEmpresa = BigInt(0)
   let faturado = BigInt(0)
   const meses = new Map<
     string,
-    { folha: bigint; entradas: bigint; saidas: bigint; emitido: bigint; despesas: bigint }
+    {
+      impostos: bigint
+      folha: bigint
+      entradas: bigint
+      saidas: bigint
+      emitido: bigint
+      despesas: bigint
+    }
   >()
   function mes(d: string) {
     const k = d.slice(0, 7)
     const linha = meses.get(k) ?? {
+      impostos: BigInt(0),
       folha: BigInt(0),
       entradas: BigInt(0),
       saidas: BigInt(0),
@@ -54,6 +65,7 @@ export function resultadoObras(
     if (obra) obra[x.categoria] += valor
     else if (!x.obra_id && (x.categoria === 'administrativa' || x.categoria === 'operacional'))
       geral[x.categoria] += valor
+    else if (!x.obra_id && x.categoria === 'imposto') impostoEmpresa += valor
     else continue
     if (x.categoria === 'fatura') {
       faturado += valor
@@ -62,7 +74,10 @@ export function resultadoObras(
       if (x.baixa) recebido += valor
       else receber += valor
     } else {
-      mes(x.competencia).despesas += valor
+      if (x.categoria === 'imposto') {
+        impostos = (impostos ?? BigInt(0)) + valor
+        mes(x.competencia).impostos += valor
+      } else mes(x.competencia).despesas += valor
       if (x.baixa) {
         pago += valor
         mes(x.baixa).saidas += valor
@@ -91,6 +106,13 @@ export function resultadoObras(
     }
   }
   return {
+    impostos,
+    impostoEmpresa,
+    resultadoEmpresa:
+      linhas.reduce(
+        (s, l) => s + l.receita - l.mao - l.material - l.outro - l.administrativa - l.operacional,
+        BigInt(0)
+      ) - (total > BigInt(0) ? BigInt(0) : geral.administrativa + geral.operacional),
     folhaPaga,
     saidas: pago + folhaPaga,
     saldo: recebido - pago - folhaPaga,

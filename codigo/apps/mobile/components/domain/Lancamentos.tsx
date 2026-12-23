@@ -37,6 +37,7 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
           {!!a.q.data?.sem_data && <T>Pagamentos sem data fora do caixa · {a.q.data.sem_data}</T>}
           {r.meses.map(([mes, x]) => (
             <Cartao key={mes}>
+              {x.impostos > BigInt(0) && <T>Impostos por competência · {moeda(x.impostos)}</T>}
               <T>Lançamentos de {mes.split('-').reverse().join('/')}</T>
               <T>
                 Emissão · {moeda(x.emitido)} · Despesas e custos por competência ·{' '}
@@ -50,10 +51,17 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
               </T>
             </Cartao>
           ))}
-          <T>
-            Resultado acumulado por obra · Despesas gerais rateadas pela receita medida. Impostos
-            não lançados.
-          </T>
+          <T>Resultado acumulado por obra · Despesas gerais rateadas pela receita medida.</T>
+          <T>Empresa antes dos impostos · {moeda(r.resultadoEmpresa)}</T>
+          {r.impostos === null ? (
+            <T>Impostos — não lançados</T>
+          ) : (
+            <>
+              <T>Impostos informados · {moeda(r.impostos)}</T>
+              <T>Da empresa, sem rateio · {moeda(r.impostoEmpresa)}</T>
+              <T>Resultado após impostos informados · {moeda(r.resultadoEmpresa - r.impostos)}</T>
+            </>
+          )}
           {Number(r.semRateio) > 0 && <T>Sem receita para ratear · {moeda(r.semRateio)}</T>}
           {r.obras.map((x, i) => (
             <Cartao key={x.id}>
@@ -68,6 +76,7 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
               <T>
                 Lucro bruto · {moeda(x.bruto)} · Margem bruta · {x.margem}
               </T>
+              {x.imposto > BigInt(0) && <T>Imposto da obra · {moeda(x.imposto)}</T>}
               <T>Resultado antes dos impostos · {moeda(x.resultado)}</T>
             </Cartao>
           ))}

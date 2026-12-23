@@ -307,6 +307,14 @@ async function teste() {
             await pagina.getByText('Pagos · R$ 12,34',{exact:true}).waitFor()
             await pagina.getByText('Resultado antes dos impostos · R$ 242,66',{exact:true}).waitFor()
             assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            await pagina.getByText('Impostos — não lançados',{exact:true}).waitFor()
+            await clicar('Novo lançamento')
+            await pagina.getByRole('combobox',{name:'Categoria',exact:true}).selectOption('imposto')
+            await pagina.getByLabel('Descrição',{exact:true}).fill('Tributo de teste')
+            await pagina.getByLabel('Valor (R$)',{exact:true}).fill('10,00')
+            await clicar('Salvar lançamento')
+            await pagina.getByText('Resultado após impostos informados · R$ 232,66',{exact:true}).waitFor()
+            await pagina.getByText('Saídas consolidadas · R$ 512,34',{exact:true}).waitFor()
             console.log('OK lançamento, baixa persistente')
             console.log('OK criação, datas, edição e detalhe após recarga')
             return
@@ -542,6 +550,8 @@ async function teste() {
       assert.equal((await incluir({...dado,obra_id:null})).statusCode,400)
       assert.equal((await incluir({...dado,centavos:-10})).statusCode,400)
       for(const categoria of ['administrativa','operacional','outro','fatura'])assert.equal((await incluir({...dado,categoria,obra_id:categoria==='administrativa'?null:dado.obra_id})).statusCode,201)
+      assert.equal((await incluir({...dado,categoria:'imposto',obra_id:null})).statusCode,201)
+      assert.equal((await incluir({...dado,categoria:'imposto'})).statusCode,201)
       const contaTeste=(await incluir(dado)).json().data.id
       const baixa=(auth=headers,baixa='2026-11-16')=>app.inject({method:'PATCH',url:lanc+'/'+contaTeste,headers:auth,payload:{baixa}})
       assert.equal((await baixa(headersBeta)).statusCode,409)

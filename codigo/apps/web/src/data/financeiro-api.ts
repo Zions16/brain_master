@@ -41,7 +41,7 @@ export function useLancamentos(escopo: string) {
       if (id) await api.baixar(id, data)
       else {
         const { valor, obra_id, ...resto } = form
-        if (!obra_id && !['administrativa', 'operacional'].includes(form.categoria))
+        if (!obra_id && !['administrativa', 'operacional', 'imposto'].includes(form.categoria))
           throw new Error('Selecione a obra.')
         await api.lancar({ ...resto, obra_id: obra_id || null, centavos: valorEmCentavos(valor) })
       }
