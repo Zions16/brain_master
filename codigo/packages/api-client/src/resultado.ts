@@ -2,7 +2,11 @@ import type { LancamentoFinanceiro, ResumoObra } from './obras'
 
 type Parcela = Pick<ResumoObra, 'id' | 'total_cobranca_producao' | 'total_custo_producao'>
 const centavos = (valor: number) => BigInt(Math.round(valor * 100))
-export function resultadoObras(obras: Parcela[], itens: LancamentoFinanceiro[]) {
+export function resultadoObras(
+  obras: Parcela[],
+  itens: LancamentoFinanceiro[],
+  folha: { dia: string; centavos: string }[] = []
+) {
   const linhas = obras.map((o) => ({
     id: o.id,
     receita: centavos(o.total_cobranca_producao),
@@ -18,11 +22,12 @@ export function resultadoObras(obras: Parcela[], itens: LancamentoFinanceiro[]) 
   let faturado = BigInt(0)
   const meses = new Map<
     string,
-    { entradas: bigint; saidas: bigint; emitido: bigint; despesas: bigint }
+    { folha: bigint; entradas: bigint; saidas: bigint; emitido: bigint; despesas: bigint }
   >()
   function mes(d: string) {
     const k = d.slice(0, 7)
     const linha = meses.get(k) ?? {
+      folha: BigInt(0),
       entradas: BigInt(0),
       saidas: BigInt(0),
       emitido: BigInt(0),
@@ -30,6 +35,14 @@ export function resultadoObras(obras: Parcela[], itens: LancamentoFinanceiro[]) 
     }
     meses.set(k, linha)
     return linha
+  }
+  let folhaPaga = BigInt(0)
+  for (const p of folha) {
+    const valor = BigInt(p.centavos)
+    const linha = mes(p.dia)
+    linha.folha += valor
+    linha.saidas += valor
+    folhaPaga += valor
   }
   let pagar = BigInt(0),
     receber = BigInt(0),
@@ -78,6 +91,9 @@ export function resultadoObras(obras: Parcela[], itens: LancamentoFinanceiro[]) 
     }
   }
   return {
+    folhaPaga,
+    saidas: pago + folhaPaga,
+    saldo: recebido - pago - folhaPaga,
     faturado,
     meses: Array.from(meses.entries()).sort(([a], [b]) => b.localeCompare(a)),
     pagar,

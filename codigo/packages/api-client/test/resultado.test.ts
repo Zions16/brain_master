@@ -45,3 +45,9 @@ it('separa competência, faturamento e caixa sem repetir baixas', () => {
   expect(valorEmCentavos('10,01')).toBe(1001)
   for (const v of ['0', '1,234', '-1', '1e2']) expect(() => valorEmCentavos(v)).toThrow()
 })
+it('lança pagamentos em caixa sem repetir mão de obra no resultado', () => {
+  const r = resultadoObras(obras, [item], [{ dia: '2026-02-15', centavos: '12345' }])
+  expect(moeda(r.saldo)).toBe('−R$ 124,45')
+  expect(Number(r.meses[0]![1].saidas)).toBe(12445)
+  expect(r.obras).toEqual(resultadoObras(obras, [item]).obras)
+})

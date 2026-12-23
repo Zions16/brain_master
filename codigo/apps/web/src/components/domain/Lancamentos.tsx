@@ -11,7 +11,7 @@ import { useLancamentos } from '@/data/financeiro-api'
 
 export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: string }) {
   const a = useLancamentos(escopo)
-  const r = a.q.data && !a.q.error ? resultadoObras(obras, a.q.data) : null
+  const r = a.q.data && !a.q.error ? resultadoObras(obras, a.q.data.itens, a.q.data.folha) : null
   const opcoes = [
     { valor: '', rotulo: 'Empresa inteira' },
     ...obras.map((o) => ({ valor: o.id, rotulo: o.nome })),
@@ -20,8 +20,8 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
     <section className="space-y-3 rounded-xl border bg-slate-50 p-4 text-sm break-words">
       <p>Contas a pagar e receber</p>
       <p>
-        Lançamentos manuais separados da folha. A baixa registra o valor integral e não movimenta
-        dinheiro.
+        A folha realizada entra automaticamente pela data do pagamento. Não a lance de novo. A baixa
+        manual não movimenta dinheiro.
       </p>
       {r && (
         <>
@@ -30,6 +30,11 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
           <p>Faturado · {moeda(r.faturado)}</p>
           <p>Recebidos · {moeda(r.recebido)}</p>
           <p>Pagos · {moeda(r.pago)}</p>
+          <p>Folha realizada · {moeda(r.folhaPaga)}</p>
+          <p>Saídas consolidadas · {moeda(r.saidas)}</p>
+          <p>Saldo consolidado · {moeda(r.saldo)}</p>
+          {!!a.q.data?.duplicados && <p>Duplicados ignorados · {a.q.data.duplicados}</p>}
+          {!!a.q.data?.sem_data && <p>Pagamentos sem data fora do caixa · {a.q.data.sem_data}</p>}
           {r.meses.map(([mes, x]) => (
             <section key={mes} className="rounded-lg border bg-white p-3">
               <p>Lançamentos de {mes.split('-').reverse().join('/')}</p>
@@ -40,7 +45,9 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
               <p>
                 Entradas · {moeda(x.entradas)} · Saídas · {moeda(x.saidas)}
               </p>
-              <p>Saldo das baixas · {moeda(x.entradas - x.saidas)}</p>
+              <p>
+                Folha · {moeda(x.folha)} · Saldo do mês · {moeda(x.entradas - x.saidas)}
+              </p>
             </section>
           ))}
           <p>
@@ -203,8 +210,8 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
           </button>
         </>
       )}
-      {a.q.data?.length === 0 && <p>Nenhum lançamento.</p>}
-      {a.q.data?.map((x) => (
+      {a.q.data?.itens.length === 0 && <p>Nenhum lançamento.</p>}
+      {a.q.data?.itens.map((x) => (
         <section key={x.id} className="space-y-2 rounded-lg border bg-white p-3">
           <p>
             {x.descricao} · {reaisPessoais((x.centavos / 100).toFixed(2))}

@@ -3,12 +3,17 @@ import { fonte } from './fonte'
 export const consultarResumoFinanceiro = () => fonte.obras!.resumo()
 import { useState, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { categorias, hojeRecife, valorEmCentavos, type LancamentoFinanceiro } from '@brain-master/api-client'
+import {
+  categorias,
+  hojeRecife,
+  valorEmCentavos,
+  type LancamentoFinanceiro,
+} from '@brain-master/api-client'
 export function useLancamentos(escopo: string) {
   const api = fonte.obras!
   const q = useQuery({
     queryKey: ['lancamentos', escopo],
-    queryFn: api.lancamentos,
+    queryFn: api.caixa,
     gcTime: 0,
     retry: false,
   })

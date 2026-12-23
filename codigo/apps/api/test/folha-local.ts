@@ -303,6 +303,7 @@ async function teste() {
             await pagina.reload()
             await pagina.getByText(/^Paga 20/).waitFor()
             assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            await pagina.getByText('Saídas consolidadas · R$ 512,34',{exact:true}).waitFor()
             await pagina.getByText('Pagos · R$ 12,34',{exact:true}).waitFor()
             await pagina.getByText('Resultado antes dos impostos · R$ 242,66',{exact:true}).waitFor()
             assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
@@ -520,6 +521,20 @@ async function teste() {
       assert.equal(obraNorte.total_cobranca_producao,675)
       assert(!JSON.stringify(resumoObras).includes('Beta'))
       assert(!(await consultarResumo(headersBeta)).body.includes('Alfa'))
+      const caixa=obras+'/caixa'
+      const fluxo=(await app.inject({url:caixa,headers})).json().data
+      assert.deepEqual(fluxo.folha,[{dia:'2026-11-01',centavos:'50000'}])
+      assert.equal(fluxo.duplicados,0)
+      assert.deepEqual((await app.inject({url:caixa,headers:headersBeta})).json().data.folha,[{dia:'2026-11-01',centavos:'70000'}])
+      const repeticao=docker('exec',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',base,'-c',`
+        begin;
+        insert into public.pagamento(obra_id,funcionario_id,periodo_inicio,periodo_fim,valor_total,status,data_pagamento,pago_por)
+        select obra_id,funcionario_id,periodo_inicio,periodo_fim,valor_total,status,data_pagamento,pago_por from public.pagamento
+        where obra_id='${obraNorte.id}' and status='realizado';
+        select public.bm_caixa('${empresa_id}');
+        rollback;`)
+      assert.equal(JSON.parse(repeticao).duplicados,1)
+      assert.deepEqual(JSON.parse(repeticao).folha,fluxo.folha)
       const lanc=obras+'/lancamentos'
       const dado={categoria:'material',descricao:'Teste aço',obra_id:obraNorte.id,centavos:1234,competencia:'2026-11-01',vencimento:'2026-11-15'}
       const incluir=(payload:object,auth=headers)=>app.inject({method:'POST',url:lanc,headers:auth,payload})
@@ -581,6 +596,7 @@ async function teste() {
         const consultar = (url: string) => app.inject({ url, headers: credencial })
         assert.equal((await consultar(url)).statusCode, 403)
         const financeiro = sufixo === '14'
+        assert.equal((await consultar(caixa)).statusCode,financeiro?200:403)
         assert.equal((await consultar(lanc)).statusCode,financeiro?200:403)
         assert.equal((await incluir(dado,credencial)).statusCode,financeiro?201:403)
         assert.equal((await consultar(obras+'/resumo')).statusCode,financeiro?200:403)
@@ -680,6 +696,7 @@ async function teste() {
       assert.deepEqual(await post(rotaSim,{aprovado_em,retorno:primeiro}),parcial)
       assert.equal((await simular({...primeiro,estado:'rejeitado'})).statusCode,409)
       const fimSim = await post(rotaSim,{aprovado_em,retorno:{...remessa[1],estado:'rejeitado'}})
+      assert.deepEqual((await app.inject({url:caixa,headers})).json().data.folha,fluxo.folha)
       assert.deepEqual(fimSim.map((x:{estado:string})=>x.estado),['aceito','rejeitado'])
       assert.deepEqual((await get(lote)).json().data.simulacao,fimSim)
       const reverter = (auth = headers, motivo = 'Revisar valor do adiantamento') => app.inject({
