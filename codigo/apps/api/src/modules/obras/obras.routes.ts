@@ -1,3 +1,4 @@
+import { lancamentos } from './lancamentos'
 import { FastifyInstance } from 'fastify'
 import { supabase } from '../../lib/supabase'
 import { autenticar } from '../../middlewares/autenticar'
@@ -19,6 +20,7 @@ import {
 
 export async function obrasRoutes(app: FastifyInstance) {
   app.addHook('preHandler', autenticar)
+  lancamentos(app)
 
   // Permissões: matriz única em @brain-master/permissoes. Escopo (empresa /
   // obras vinculadas / próprio) conferido por exigirObra antes do handler.

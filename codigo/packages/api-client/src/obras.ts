@@ -78,6 +78,37 @@ export type ResumoObra = ObraAvanco & {
   total_cobranca_producao: number
   progresso_pct: number | null
 }
+export const categorias = {
+  administrativa: 'Despesa administrativa',
+  operacional: 'Despesa operacional',
+  material: 'Material',
+  outro: 'Outro custo direto',
+  fatura: 'Fatura a receber',
+}
+export type LancamentoFinanceiro = {
+  id: string
+  categoria: keyof typeof categorias
+  descricao: string
+  obra_id: string | null
+  centavos: number
+  competencia: string
+  vencimento: string
+  baixa: string | null
+}
+export const hojeRecife = () => new Date(Date.now() - 10800000).toISOString().slice(0, 10)
+export function valorEmCentavos(valor: string) {
+  const m = /^(\d{1,10})(?:[,.](\d{1,2}))?$/.exec(valor.trim())
+  const n = m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : 0
+  if (!n)
+    throw new Error('Informe um valor positivo sem separador de milhar e com até dois decimais.')
+  return n
+}
+export function situacao(x: LancamentoFinanceiro, hoje: string) {
+  const receita = x.categoria === 'fatura'
+  if (x.baixa) return receita ? 'Recebida' : 'Paga'
+  return (receita ? 'A receber' : 'A pagar') + (x.vencimento < hoje ? ' · vencida' : '')
+}
+
 export function criarObras(c: ClienteApi) {
   const base = '/api/v1/obras'
   return {
@@ -85,6 +116,11 @@ export function criarObras(c: ClienteApi) {
       id
         ? c.patch<ObraAvanco>(base + '/' + encodeURIComponent(id), validarObra(d))
         : c.post<ObraAvanco>(base, validarObra(d)),
+    lancamentos: () => c.get<LancamentoFinanceiro[]>(base + '/lancamentos'),
+    lancar: (dados: Omit<LancamentoFinanceiro, 'id' | 'baixa'>) =>
+      c.post<{ id: string }>(base + '/lancamentos', dados),
+    baixar: (id: string, baixa: string) =>
+      c.patch<{ id: string }>(base + '/lancamentos/' + encodeURIComponent(id), { baixa }),
     resumo: () => c.get<ResumoObra[]>(base + '/resumo'),
     painel: () => c.get<PainelCampo>(base + '/painel-engenheiro'),
     listar: (vinculadas: boolean) => c.get<ObraAvanco[]>(base + (vinculadas ? '/minhas' : '')),

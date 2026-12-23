@@ -292,6 +292,18 @@ async function teste() {
             await norteWeb.getByText('R$ 675,00',{exact:true}).waitFor()
             assert.equal(await pagina.getByText(/Obra Beta/).count(),0)
             assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            await clicar('Novo lançamento')
+            await pagina.getByLabel('Descrição',{exact:true}).fill('Escritório teste')
+            await pagina.getByLabel('Valor (R$)',{exact:true}).fill('12,34')
+            await clicar('Salvar lançamento')
+            await pagina.getByText('Escritório teste · R$ 12,34').waitFor()
+            await clicar('Registrar baixa')
+            await clicar('Confirmar baixa')
+            await pagina.getByText(/^Paga 20/).waitFor()
+            await pagina.reload()
+            await pagina.getByText(/^Paga 20/).waitFor()
+            assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            console.log('OK lançamento, baixa persistente')
             console.log('OK criação, datas, edição e detalhe após recarga')
             return
           }
@@ -505,6 +517,20 @@ async function teste() {
       assert.equal(obraNorte.total_cobranca_producao,675)
       assert(!JSON.stringify(resumoObras).includes('Beta'))
       assert(!(await consultarResumo(headersBeta)).body.includes('Alfa'))
+      const lanc=obras+'/lancamentos'
+      const dado={categoria:'material',descricao:'Teste aço',obra_id:obraNorte.id,centavos:1234,competencia:'2026-11-01',vencimento:'2026-11-15'}
+      const incluir=(payload:object,auth=headers)=>app.inject({method:'POST',url:lanc,headers:auth,payload})
+      assert.equal((await incluir(dado,headersBeta)).statusCode,400)
+      assert.equal((await incluir({...dado,obra_id:null})).statusCode,400)
+      assert.equal((await incluir({...dado,centavos:-10})).statusCode,400)
+      for(const categoria of ['administrativa','operacional','outro','fatura'])assert.equal((await incluir({...dado,categoria,obra_id:categoria==='administrativa'?null:dado.obra_id})).statusCode,201)
+      const contaTeste=(await incluir(dado)).json().data.id
+      const baixa=(auth=headers,baixa='2026-11-16')=>app.inject({method:'PATCH',url:lanc+'/'+contaTeste,headers:auth,payload:{baixa}})
+      assert.equal((await baixa(headersBeta)).statusCode,409)
+      assert.equal((await baixa(headers,'2999-01-01')).statusCode,400)
+      assert.deepEqual((await Promise.all([baixa(),baixa()])).map(x=>x.statusCode).sort(),[200,409])
+      assert.deepEqual((await app.inject({url:lanc,headers:headersBeta})).json().data,[])
+      console.log('OK contas, isolamento, baixa concorrente e datas')
       const volume=docker('exec',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',base,'-c',`
         begin;
         insert into public.pagamento(obra_id,funcionario_id,periodo_inicio,periodo_fim,valor_total)
@@ -552,6 +578,8 @@ async function teste() {
         const consultar = (url: string) => app.inject({ url, headers: credencial })
         assert.equal((await consultar(url)).statusCode, 403)
         const financeiro = sufixo === '14'
+        assert.equal((await consultar(lanc)).statusCode,financeiro?200:403)
+        assert.equal((await incluir(dado,credencial)).statusCode,financeiro?201:403)
         assert.equal((await consultar(obras+'/resumo')).statusCode,financeiro?200:403)
         for (const caminho of ['/contas', '/lotes', '/instituicoes', '/previa?mes=' + mes]) {
           assert.equal((await consultar(prefix + caminho)).statusCode, financeiro ? 200 : 403, caminho)

@@ -1,3 +1,4 @@
+import { Lancamentos } from './Lancamentos'
 import { useQuery } from '@tanstack/react-query'
 import { consultarResumoFinanceiro } from '@/data/financeiro-api'
 import { reaisPessoais } from '@brain-master/api-client'
@@ -22,6 +23,13 @@ export function FinanceiroApi() {
         recebimento. Pagamentos são valores brutos registrados.
       </T>
       <Botao titulo="Atualizar resumo" desabilitado={q.isFetching} onPress={() => q.refetch()} />
+      {q.data && (
+        <Lancamentos
+          key={u?.id + ':' + u?.empresa_id}
+          escopo={u?.id + ':' + u?.empresa_id}
+          obras={q.data}
+        />
+      )}
       {q.isLoading && <T>Consultando obras…</T>}
       {q.error && <T>Não foi possível atualizar os dados. Tente novamente.</T>}
       {!q.error && q.data?.length === 0 && <T>Nenhuma obra cadastrada.</T>}
