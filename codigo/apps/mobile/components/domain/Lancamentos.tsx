@@ -1,3 +1,4 @@
+import { CompararCaixa } from './CompararCaixa'
 import {
   categorias,
   moeda,
@@ -25,6 +26,8 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
       </T>
       {r && (
         <>
+          {a.q.data && <CompararCaixa dados={a.q.data} />}
+          <T>Acumulado de todos os períodos</T>
           <T>A pagar · {moeda(r.pagar)}</T>
           <T>A receber · {moeda(r.receber)}</T>
           <T>Faturado · {moeda(r.faturado)}</T>

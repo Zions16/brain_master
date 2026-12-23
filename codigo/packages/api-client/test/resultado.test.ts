@@ -1,3 +1,4 @@
+import { periodoCaixa, movimentoCaixa } from '../src'
 import { expect, it } from 'vitest'
 import { resultadoObras, moeda, valorEmCentavos, type LancamentoFinanceiro } from '../src'
 const obras = ['a', 'b', 'c'].map((id) => ({
@@ -64,4 +65,24 @@ it('não estima impostos e distingue competência e pagamento', () => {
   expect(Number(r.meses[1]![1].impostos)).toBe(200)
   expect(Number(r.saidas)).toBe(100)
   expect(Number(r.pagar)).toBe(100)
+})
+it('compara períodos inclusivos, trata ano bissexto e datas inválidas', () => {
+  const p = periodoCaixa('2026-05-02', '2026-02-30', '2026-05-02', false)
+  expect([p.de, p.ate, p.anteriorDe, p.anteriorAte]).toEqual([
+    '2026-04-01',
+    '2026-05-02',
+    '2026-02-28',
+    '2026-03-31',
+  ])
+  expect(periodoCaixa('2024-03-01', '2024-02-29', '2024-02-29', true).anteriorDe).toBe('2023-02-28')
+  const x = movimentoCaixa(
+    [item, { ...item, baixa: null }],
+    [
+      { dia: '2026-02-01', centavos: '200' },
+      { dia: '2026-02-06', centavos: '1000' },
+    ],
+    '2026-02-01',
+    '2026-02-05'
+  )
+  expect(Number(x.saldo)).toBe(-300)
 })
