@@ -1,5 +1,7 @@
 import {
   categorias,
+  moeda,
+  resultadoObras,
   hojeRecife,
   situacao,
   reaisPessoais,
@@ -9,6 +11,7 @@ import { useLancamentos } from '@/data/financeiro-api'
 
 export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: string }) {
   const a = useLancamentos(escopo)
+  const r = a.q.data && !a.q.error ? resultadoObras(obras, a.q.data) : null
   const opcoes = [
     { valor: '', rotulo: 'Empresa inteira' },
     ...obras.map((o) => ({ valor: o.id, rotulo: o.nome })),
@@ -20,6 +23,49 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
         Lançamentos manuais separados da folha. A baixa registra o valor integral e não movimenta
         dinheiro.
       </p>
+      {r && (
+        <>
+          <p>A pagar · {moeda(r.pagar)}</p>
+          <p>A receber · {moeda(r.receber)}</p>
+          <p>Faturado · {moeda(r.faturado)}</p>
+          <p>Recebidos · {moeda(r.recebido)}</p>
+          <p>Pagos · {moeda(r.pago)}</p>
+          {r.meses.map(([mes, x]) => (
+            <section key={mes} className="rounded-lg border bg-white p-3">
+              <p>Lançamentos de {mes.split('-').reverse().join('/')}</p>
+              <p>
+                Emissão · {moeda(x.emitido)} · Despesas e custos por competência ·{' '}
+                {moeda(x.despesas)}
+              </p>
+              <p>
+                Entradas · {moeda(x.entradas)} · Saídas · {moeda(x.saidas)}
+              </p>
+              <p>Saldo das baixas · {moeda(x.entradas - x.saidas)}</p>
+            </section>
+          ))}
+          <p>
+            Resultado acumulado por obra · Despesas gerais rateadas pela receita medida. Impostos
+            não lançados.
+          </p>
+          {Number(r.semRateio) > 0 && <p>Sem receita para ratear · {moeda(r.semRateio)}</p>}
+          {r.obras.map((x, i) => (
+            <section key={x.id} className="rounded-lg border bg-white p-3">
+              <p>{obras[i]?.nome}</p>
+              <p>
+                Materiais · {moeda(x.material)} · Outros custos diretos · {moeda(x.outro)}
+              </p>
+              <p>Custos diretos com mão de obra · {moeda(x.custo)}</p>
+              <p>
+                Administrativas · {moeda(x.administrativa)} · Operacionais · {moeda(x.operacional)}
+              </p>
+              <p>
+                Lucro bruto · {moeda(x.bruto)} · Margem bruta · {x.margem}
+              </p>
+              <p>Resultado antes dos impostos · {moeda(x.resultado)}</p>
+            </section>
+          ))}
+        </>
+      )}
       {a.erro && <p>{a.erro}</p>}
       {a.q.error && (
         <button

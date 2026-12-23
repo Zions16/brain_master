@@ -303,6 +303,9 @@ async function teste() {
             await pagina.reload()
             await pagina.getByText(/^Paga 20/).waitFor()
             assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            await pagina.getByText('Pagos · R$ 12,34',{exact:true}).waitFor()
+            await pagina.getByText('Resultado antes dos impostos · R$ 242,66',{exact:true}).waitFor()
+            assert(await pagina.evaluate('document.documentElement.scrollWidth<=innerWidth'))
             console.log('OK lançamento, baixa persistente')
             console.log('OK criação, datas, edição e detalhe após recarga')
             return

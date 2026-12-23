@@ -1,5 +1,5 @@
 import { Lancamentos } from './Lancamentos'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { consultarResumoFinanceiro } from '@/data/financeiro-api'
 import { reaisPessoais } from '@brain-master/api-client'
 import { useAuthStore as useUsuario } from '@/store/auth'
@@ -7,6 +7,12 @@ import Link from 'next/link'
 export function FinanceiroApi() {
   const u = useUsuario((s) => s.usuario)
   const acesso = u?.perfil === 'GESTOR' || u?.perfil === 'FINANCEIRO'
+  const cache = useQueryClient()
+  const atualizar = () =>
+    Promise.all([
+      q.refetch(),
+      cache.invalidateQueries({ queryKey: ['lancamentos', u?.id + ':' + u?.empresa_id] }),
+    ])
   const q = useQuery({
     queryKey: ['financeiroObras', u?.empresa_id, u?.id, u?.perfil],
     enabled: acesso,
@@ -28,11 +34,11 @@ export function FinanceiroApi() {
       <button
         className="block rounded-lg border bg-white px-3 py-2 text-sm"
         disabled={q.isFetching}
-        onClick={() => q.refetch()}
+        onClick={atualizar}
       >
         Atualizar resumo
       </button>
-      {q.data && (
+      {!q.error && q.data && (
         <Lancamentos
           key={u?.id + ':' + u?.empresa_id}
           escopo={u?.id + ':' + u?.empresa_id}

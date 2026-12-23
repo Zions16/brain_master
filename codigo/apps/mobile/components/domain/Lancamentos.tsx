@@ -1,5 +1,7 @@
 import {
   categorias,
+  moeda,
+  resultadoObras,
   hojeRecife,
   situacao,
   reaisPessoais,
@@ -9,6 +11,7 @@ import { useLancamentos } from '@/data/financeiro-api'
 import { T, Campo, Entrada, Seletor, Botao, Cartao } from '@/components/ui'
 export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: string }) {
   const a = useLancamentos(escopo)
+  const r = a.q.data && !a.q.error ? resultadoObras(obras, a.q.data) : null
   const opcoes = [
     { valor: '', rotulo: 'Empresa inteira' },
     ...obras.map((o) => ({ valor: o.id, rotulo: o.nome })),
@@ -20,6 +23,49 @@ export function Lancamentos({ obras, escopo }: { obras: ResumoObra[]; escopo: st
         Lançamentos manuais separados da folha. A baixa registra o valor integral e não movimenta
         dinheiro.
       </T>
+      {r && (
+        <>
+          <T>A pagar · {moeda(r.pagar)}</T>
+          <T>A receber · {moeda(r.receber)}</T>
+          <T>Faturado · {moeda(r.faturado)}</T>
+          <T>Recebidos · {moeda(r.recebido)}</T>
+          <T>Pagos · {moeda(r.pago)}</T>
+          {r.meses.map(([mes, x]) => (
+            <Cartao key={mes}>
+              <T>Lançamentos de {mes.split('-').reverse().join('/')}</T>
+              <T>
+                Emissão · {moeda(x.emitido)} · Despesas e custos por competência ·{' '}
+                {moeda(x.despesas)}
+              </T>
+              <T>
+                Entradas · {moeda(x.entradas)} · Saídas · {moeda(x.saidas)}
+              </T>
+              <T>Saldo das baixas · {moeda(x.entradas - x.saidas)}</T>
+            </Cartao>
+          ))}
+          <T>
+            Resultado acumulado por obra · Despesas gerais rateadas pela receita medida. Impostos
+            não lançados.
+          </T>
+          {Number(r.semRateio) > 0 && <T>Sem receita para ratear · {moeda(r.semRateio)}</T>}
+          {r.obras.map((x, i) => (
+            <Cartao key={x.id}>
+              <T>{obras[i]?.nome}</T>
+              <T>
+                Materiais · {moeda(x.material)} · Outros custos diretos · {moeda(x.outro)}
+              </T>
+              <T>Custos diretos com mão de obra · {moeda(x.custo)}</T>
+              <T>
+                Administrativas · {moeda(x.administrativa)} · Operacionais · {moeda(x.operacional)}
+              </T>
+              <T>
+                Lucro bruto · {moeda(x.bruto)} · Margem bruta · {x.margem}
+              </T>
+              <T>Resultado antes dos impostos · {moeda(x.resultado)}</T>
+            </Cartao>
+          ))}
+        </>
+      )}
       {a.erro && <T>{a.erro}</T>}
       {a.q.error && (
         <Botao

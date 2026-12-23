@@ -1,0 +1,47 @@
+import { expect, it } from 'vitest'
+import { resultadoObras, moeda, valorEmCentavos, type LancamentoFinanceiro } from '../src'
+const obras = ['a', 'b', 'c'].map((id) => ({
+  id,
+  total_cobranca_producao: 10,
+  total_custo_producao: 4,
+}))
+const item: LancamentoFinanceiro = {
+  id: '1',
+  obra_id: null,
+  categoria: 'administrativa',
+  centavos: 100,
+  competencia: '2026-01-01',
+  vencimento: '2026-02-01',
+  baixa: '2026-02-05',
+  descricao: 'Teste',
+}
+it('rateia por categoria e fecha os centavos mesmo com empate', () => {
+  const r = resultadoObras(obras, [item])
+  expect(r.obras.map((o) => Number(o.administrativa))).toEqual([34, 33, 33])
+  expect(moeda(r.obras[0]!.resultado)).toBe('R$ 5,66')
+  expect(r.obras[0]!.margem).toBe('60,0%')
+  expect(Number(resultadoObras([], [item]).semRateio)).toBe(100)
+})
+it('separa competência, faturamento e caixa sem repetir baixas', () => {
+  const r = resultadoObras(obras, [
+    item,
+    { ...item, id: '2', obra_id: 'b', categoria: 'material', baixa: null },
+    { ...item, id: '3', obra_id: 'a', categoria: 'fatura', centavos: 220 },
+  ])
+  expect(Number(r.pagar)).toBe(100)
+  expect(Number(r.recebido)).toBe(220)
+  expect(Number(r.obras[1]!.custo)).toBe(500)
+  expect(
+    r.meses.map(([k, m]) => [
+      k,
+      Number(m.entradas - m.saidas),
+      Number(m.despesas),
+      Number(m.emitido),
+    ])
+  ).toEqual([
+    ['2026-02', 120, 0, 0],
+    ['2026-01', 0, 200, 220],
+  ])
+  expect(valorEmCentavos('10,01')).toBe(1001)
+  for (const v of ['0', '1,234', '-1', '1e2']) expect(() => valorEmCentavos(v)).toThrow()
+})

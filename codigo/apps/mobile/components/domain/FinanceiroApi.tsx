@@ -1,5 +1,5 @@
 import { Lancamentos } from './Lancamentos'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { consultarResumoFinanceiro } from '@/data/financeiro-api'
 import { reaisPessoais } from '@brain-master/api-client'
 import { useSessao as useUsuario } from '@/lib/sessao'
@@ -7,6 +7,12 @@ import { Tela, Cabecalho, T, Botao, Cartao } from '@/components/ui'
 export function FinanceiroApi() {
   const u = useUsuario((s) => s.usuario)
   const acesso = u?.perfil === 'GESTOR' || u?.perfil === 'FINANCEIRO'
+  const cache = useQueryClient()
+  const atualizar = () =>
+    Promise.all([
+      q.refetch(),
+      cache.invalidateQueries({ queryKey: ['lancamentos', u?.id + ':' + u?.empresa_id] }),
+    ])
   const q = useQuery({
     queryKey: ['financeiroObras', u?.empresa_id, u?.id, u?.perfil],
     enabled: acesso,
@@ -22,8 +28,8 @@ export function FinanceiroApi() {
         Acumulado de todas as datas. A cobrança calculada pelas medições ativas não confirma
         recebimento. Pagamentos são valores brutos registrados.
       </T>
-      <Botao titulo="Atualizar resumo" desabilitado={q.isFetching} onPress={() => q.refetch()} />
-      {q.data && (
+      <Botao titulo="Atualizar resumo" desabilitado={q.isFetching} onPress={atualizar} />
+      {!q.error && q.data && (
         <Lancamentos
           key={u?.id + ':' + u?.empresa_id}
           escopo={u?.id + ':' + u?.empresa_id}
