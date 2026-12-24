@@ -1,3 +1,4 @@
+import { Rentabilidade } from './Rentabilidade'
 import { useState } from 'react'
 import {
   periodoCaixa,
@@ -139,6 +140,7 @@ function Painel({
         </Cartao>
       ))}
       <T>Variação do saldo · {moeda(atual.saldo - ant.saldo)}</T>
+      <Rentabilidade dados={dados} p={p} obra={obra} />
     </Cartao>
   )
 }

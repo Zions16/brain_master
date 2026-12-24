@@ -99,3 +99,60 @@ export function indicadores(d: BaseFinanceira, de: string, ate: string, obra = '
     indiretas: soma('administrativa') + soma('operacional') + (obra ? BigInt(0) : r.semRateio),
   }
 }
+
+export function rentabilidade(dados: BaseFinanceira, inicio: string, fim: string, obra: string) {
+  const dentro = (dia: string) => dia >= inicio && dia <= fim
+  const pessoas = new Map(
+    dados.pessoas.map((p) => [
+      p.id,
+      {
+        ...p,
+        funcao: p.funcao?.trim() || 'Função não informada',
+        receita: BigInt(0),
+        custo: BigInt(0),
+        pago: BigInt(0),
+        pendente: BigInt(0),
+        aberto: BigInt(0),
+        realizado: BigInt(0),
+        temMovimento: false,
+      },
+    ])
+  )
+  for (const medicao of dados.producao) {
+    if (!dentro(medicao.data) || (obra && medicao.obra_id !== obra)) continue
+    const pessoa = pessoas.get(medicao.funcionario_id)
+    if (!pessoa) continue
+    const custo = BigInt(medicao.custo)
+    pessoa.receita += BigInt(medicao.receita)
+    pessoa.custo += custo
+    pessoa[medicao.situacao] += custo
+    pessoa.temMovimento = true
+  }
+  for (const pagamento of dados.pagamentos) {
+    if (
+      pagamento.status !== 'realizado' ||
+      !pagamento.data_pagamento ||
+      !dentro(pagamento.data_pagamento) ||
+      (obra && pagamento.obra_id !== obra)
+    )
+      continue
+    const pessoa = pessoas.get(pagamento.funcionario_id)
+    if (!pessoa) continue
+    pessoa.pago += BigInt(pagamento.centavos)
+    pessoa.temMovimento = true
+  }
+  return Array.from(pessoas.values())
+    .filter((p) => p.temMovimento)
+    .map((p) => {
+      const contribuicao = p.receita - p.custo
+      const margem =
+        p.receita > BigInt(0)
+          ? ((100 * Number(contribuicao)) / Number(p.receita)).toFixed(1).replace('.', ',') + '%'
+          : '—'
+      const retorno =
+        p.custo > BigInt(0)
+          ? (Number(p.receita) / Number(p.custo)).toFixed(2).replace('.', ',') + '×'
+          : '—'
+      return { ...p, contribuicao, margem, retorno }
+    })
+}
