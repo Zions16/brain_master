@@ -117,13 +117,7 @@ export function criarObras(c: ClienteApi) {
       id
         ? c.patch<ObraAvanco>(base + '/' + encodeURIComponent(id), validarObra(d))
         : c.post<ObraAvanco>(base, validarObra(d)),
-    caixa: () =>
-      c.get<{
-        itens: LancamentoFinanceiro[]
-        folha: { dia: string; centavos: string }[]
-        duplicados: number
-        sem_data: number
-      }>(base + '/caixa'),
+    caixa: () => c.get<import('./indicadores').BaseFinanceira>(base + '/caixa'),
     lancamentos: () => c.get<LancamentoFinanceiro[]>(base + '/lancamentos'),
     lancar: (dados: Omit<LancamentoFinanceiro, 'id' | 'baixa'>) =>
       c.post<{ id: string }>(base + '/lancamentos', dados),

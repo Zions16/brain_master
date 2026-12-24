@@ -20,7 +20,9 @@ export function lancamentos(app: FastifyInstance) {
   const gerir = { preHandler: [exigir('pagamentos.gerenciar')] }
   app.get('/caixa', { preHandler: [exigir('financeiro.ver')] }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store')
-    const { data, error } = await supabase.rpc('bm_caixa', { p_empresa: req.usuario.empresa_id })
+    const { data, error } = await supabase.rpc('bm_indicadores', {
+      p_empresa: req.usuario.empresa_id,
+    })
     if (error || !data) return reply.code(500).send({ message: 'Falha ao consultar caixa.' })
     return { data }
   })

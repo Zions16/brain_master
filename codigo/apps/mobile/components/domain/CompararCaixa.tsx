@@ -4,25 +4,27 @@ import {
   inicioCaixa,
   hojeRecife,
   moeda,
-  movimentoCaixa,
+  indicadores,
   janelasCaixa,
-  type LancamentoFinanceiro,
+  type BaseFinanceira,
 } from '@brain-master/api-client'
 import { useLocalSearchParams, router } from 'expo-router'
-import { Cartao, T, Campo, Entrada, Botao } from '@/components/ui'
-type Dados = { itens: LancamentoFinanceiro[]; folha: { dia: string; centavos: string }[] }
+import { Cartao, T, Campo, Entrada, Botao, Seletor } from '@/components/ui'
+type Dados = BaseFinanceira
 export function CompararCaixa({ dados }: { dados: Dados }) {
   const params = useLocalSearchParams()
   const ler = (k: string) => String(params[k] ?? '')
   const hoje = hojeRecife()
+  const obra = dados.obras.find((o) => o.id === ler('obra'))?.id ?? ''
   const p = periodoCaixa(hoje, ler('caixaDe'), ler('caixaAte'), ler('caixaCmp') === 'ano')
-  function aplicar(de: string, ate: string, anual: boolean) {
-    const f = { caixaDe: de, caixaAte: ate, caixaCmp: anual ? 'ano' : 'anterior' }
+  function aplicar(de: string, ate: string, anual: boolean, alvo = obra) {
+    const f = { obra: alvo, caixaDe: de, caixaAte: ate, caixaCmp: anual ? 'ano' : 'anterior' }
     router.setParams(f)
   }
   return (
     <Painel
       key={[p.de, p.ate, p.anual].join(':')}
+      obra={obra}
       dados={dados}
       p={p}
       aplicar={aplicar}
@@ -31,21 +33,27 @@ export function CompararCaixa({ dados }: { dados: Dados }) {
   )
 }
 function Painel({
+  obra,
   dados,
   p,
   aplicar,
   hoje,
 }: {
+  obra: string
   dados: Dados
   p: ReturnType<typeof periodoCaixa>
-  aplicar: (de: string, ate: string, anual: boolean) => void
+  aplicar: (de: string, ate: string, anual: boolean, alvo?: string) => void
   hoje: string
 }) {
   const [de, setde] = useState(p.de),
     [ate, setate] = useState(p.ate)
   const [erro, avisar] = useState(false)
-  const atual = movimentoCaixa(dados.itens, dados.folha, p.de, p.ate)
-  const ant = movimentoCaixa(dados.itens, dados.folha, p.anteriorDe, p.anteriorAte)
+  const opcoes = [
+    { valor: '', rotulo: 'Todas as obras' },
+    ...dados.obras.map((o) => ({ valor: o.id, rotulo: o.nome })),
+  ]
+  const atual = indicadores(dados, p.de, p.ate, obra)
+  const ant = indicadores(dados, p.anteriorDe, p.anteriorAte, obra)
   const br = (s: string) => s.split('-').reverse().join('/')
   function filtrar() {
     const v = periodoCaixa(hoje, de, ate, p.anual)
@@ -58,7 +66,21 @@ function Painel({
   }
   return (
     <Cartao>
-      <T>Comparativo de caixa por data de baixa</T>
+      <T>Comparativo financeiro por período</T>
+      <Campo rotulo="Filtrar por obra">
+        <Seletor
+          titulo="Filtrar por obra"
+          opcoes={opcoes}
+          valor={obra}
+          aoMudar={(v) => aplicar(p.de, p.ate, p.anual, v)}
+        />
+      </Campo>
+      {obra && (
+        <T>
+          Despesas gerais rateadas pela receita medida. Caixa e impostos incluem somente lançamentos
+          vinculados à obra.
+        </T>
+      )}
       {janelasCaixa.map((j) => (
         <Botao
           key={j.valor}
@@ -87,6 +109,26 @@ function Painel({
         <Cartao key={inicio}>
           <T>
             {br(inicio)} a {br(fim)}
+          </T>
+          <T>Receita medida · {moeda(x.receita)}</T>
+          <T>
+            Faturado · {moeda(x.faturado)} · Folha pendente · {moeda(x.pendente)}
+          </T>
+          <T>
+            Mão de obra · {moeda(x.mao)} · Materiais · {moeda(x.materiais)} · Outros ·{' '}
+            {moeda(x.outros)}
+          </T>
+          <T>
+            Custos diretos · {moeda(x.custos)} · Despesas indiretas · {moeda(x.indiretas)}
+          </T>
+          <T>
+            Lucro bruto · {moeda(x.bruto)} · Margem · {x.margem}
+          </T>
+          <T>Antes dos impostos · {moeda(x.resultado)}</T>
+          <T>
+            {x.impostos === null
+              ? 'Sem imposto informado no período'
+              : 'Após impostos informados · ' + moeda(x.resultado - x.impostos)}
           </T>
           <T>
             Entradas · {moeda(x.entradas)} · Saídas manuais · {moeda(x.manual)}

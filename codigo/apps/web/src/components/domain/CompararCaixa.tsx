@@ -4,21 +4,22 @@ import {
   inicioCaixa,
   hojeRecife,
   moeda,
-  movimentoCaixa,
+  indicadores,
   janelasCaixa,
-  type LancamentoFinanceiro,
+  type BaseFinanceira,
 } from '@brain-master/api-client'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
-type Dados = { itens: LancamentoFinanceiro[]; folha: { dia: string; centavos: string }[] }
+type Dados = BaseFinanceira
 export function CompararCaixa({ dados }: { dados: Dados }) {
   const params = useSearchParams()
   const router = useRouter()
   const path = usePathname()
   const ler = (k: string) => params.get(k) ?? ''
   const hoje = hojeRecife()
+  const obra = dados.obras.find((o) => o.id === ler('obra'))?.id ?? ''
   const p = periodoCaixa(hoje, ler('caixaDe'), ler('caixaAte'), ler('caixaCmp') === 'ano')
-  function aplicar(de: string, ate: string, anual: boolean) {
-    const f = { caixaDe: de, caixaAte: ate, caixaCmp: anual ? 'ano' : 'anterior' }
+  function aplicar(de: string, ate: string, anual: boolean, alvo = obra) {
+    const f = { obra: alvo, caixaDe: de, caixaAte: ate, caixaCmp: anual ? 'ano' : 'anterior' }
     const q = new URLSearchParams(params.toString())
     Object.entries(f).forEach(([k, v]) => q.set(k, v))
     router.replace(path + '?' + q.toString(), { scroll: false })
@@ -26,6 +27,7 @@ export function CompararCaixa({ dados }: { dados: Dados }) {
   return (
     <Painel
       key={[p.de, p.ate, p.anual].join(':')}
+      obra={obra}
       dados={dados}
       p={p}
       aplicar={aplicar}
@@ -34,21 +36,27 @@ export function CompararCaixa({ dados }: { dados: Dados }) {
   )
 }
 function Painel({
+  obra,
   dados,
   p,
   aplicar,
   hoje,
 }: {
+  obra: string
   dados: Dados
   p: ReturnType<typeof periodoCaixa>
-  aplicar: (de: string, ate: string, anual: boolean) => void
+  aplicar: (de: string, ate: string, anual: boolean, alvo?: string) => void
   hoje: string
 }) {
   const [de, setde] = useState(p.de),
     [ate, setate] = useState(p.ate)
   const [erro, avisar] = useState(false)
-  const atual = movimentoCaixa(dados.itens, dados.folha, p.de, p.ate)
-  const ant = movimentoCaixa(dados.itens, dados.folha, p.anteriorDe, p.anteriorAte)
+  const opcoes = [
+    { valor: '', rotulo: 'Todas as obras' },
+    ...dados.obras.map((o) => ({ valor: o.id, rotulo: o.nome })),
+  ]
+  const atual = indicadores(dados, p.de, p.ate, obra)
+  const ant = indicadores(dados, p.anteriorDe, p.anteriorAte, obra)
   const br = (s: string) => s.split('-').reverse().join('/')
   function filtrar() {
     const v = periodoCaixa(hoje, de, ate, p.anual)
@@ -61,7 +69,28 @@ function Painel({
   }
   return (
     <section className="space-y-3 rounded-xl border bg-white p-4">
-      <p>Comparativo de caixa por data de baixa</p>
+      <p>Comparativo financeiro por período</p>
+      <label className="grid gap-1">
+        Filtrar por obra
+        <select
+          aria-label="Filtrar por obra"
+          className="w-full rounded-md border p-2"
+          value={obra}
+          onChange={(e) => aplicar(p.de, p.ate, p.anual, e.target.value)}
+        >
+          {opcoes.map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.rotulo}
+            </option>
+          ))}
+        </select>
+      </label>
+      {obra && (
+        <p>
+          Despesas gerais rateadas pela receita medida. Caixa e impostos incluem somente lançamentos
+          vinculados à obra.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {janelasCaixa.map((j) => (
           <button
@@ -112,6 +141,26 @@ function Painel({
         <section key={inicio}>
           <p>
             {br(inicio)} a {br(fim)}
+          </p>
+          <p>Receita medida · {moeda(x.receita)}</p>
+          <p>
+            Faturado · {moeda(x.faturado)} · Folha pendente · {moeda(x.pendente)}
+          </p>
+          <p>
+            Mão de obra · {moeda(x.mao)} · Materiais · {moeda(x.materiais)} · Outros ·{' '}
+            {moeda(x.outros)}
+          </p>
+          <p>
+            Custos diretos · {moeda(x.custos)} · Despesas indiretas · {moeda(x.indiretas)}
+          </p>
+          <p>
+            Lucro bruto · {moeda(x.bruto)} · Margem · {x.margem}
+          </p>
+          <p>Antes dos impostos · {moeda(x.resultado)}</p>
+          <p>
+            {x.impostos === null
+              ? 'Sem imposto informado no período'
+              : 'Após impostos informados · ' + moeda(x.resultado - x.impostos)}
           </p>
           <p>
             Entradas · {moeda(x.entradas)} · Saídas manuais · {moeda(x.manual)}

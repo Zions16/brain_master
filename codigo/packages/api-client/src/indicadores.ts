@@ -1,0 +1,101 @@
+import type { LancamentoFinanceiro } from './obras'
+import { movimentoCaixa } from './caixa'
+import { resultadoObras } from './resultado'
+type Vinculo = { obra_id: string; funcionario_id: string }
+export type BaseFinanceira = {
+  itens: LancamentoFinanceiro[]
+  folha: { dia: string; centavos: string }[]
+  duplicados: number
+  sem_data: number
+  obras: { id: string; nome: string }[]
+  pessoas: { id: string; nome: string; funcao: string | null }[]
+  pagamentos: (Vinculo & {
+    status: 'pendente' | 'realizado'
+    periodo_inicio: string
+    periodo_fim: string
+    data_pagamento: string | null
+    centavos: string
+  })[]
+  producao: (Vinculo & {
+    data: string
+    receita: string
+    custo: string
+    situacao: 'aberto' | 'pendente' | 'realizado'
+  })[]
+}
+export function indicadores(d: BaseFinanceira, de: string, ate: string, obra = '') {
+  const dentro = (dia: string) => dia >= de && dia <= ate
+  const pertence = (x: { obra_id: string | null }) => !obra || obra === x.obra_id
+  const itens = d.itens.filter(pertence)
+  const base = new Map(
+    d.obras.map((o) => [o.id, { id: o.id, custo: BigInt(0), receita: BigInt(0) }])
+  )
+  for (const m of d.producao) {
+    const o = base.get(m.obra_id)
+    if (o && dentro(m.data)) {
+      o.custo += BigInt(m.custo)
+      o.receita += BigInt(m.receita)
+    }
+  }
+  const r = resultadoObras(
+    Array.from(base.values(), (o) => ({
+      id: o.id,
+      total_custo_producao: Number(o.custo) / 100,
+      total_cobranca_producao: Number(o.receita) / 100,
+    })),
+    d.itens.filter((x) => dentro(x.competencia))
+  )
+  const linhas = r.obras.filter((o) => !obra || o.id === obra)
+  const soma = (
+    k:
+      | 'receita'
+      | 'custo'
+      | 'bruto'
+      | 'fatura'
+      | 'resultado'
+      | 'imposto'
+      | 'material'
+      | 'outro'
+      | 'mao'
+      | 'administrativa'
+      | 'operacional'
+  ) => linhas.reduce((v, o) => v + o[k], BigInt(0))
+  const folha = d.pagamentos.filter(pertence)
+  const caixa = movimentoCaixa(
+    itens,
+    folha.flatMap((p) =>
+      p.status === 'realizado' && p.data_pagamento
+        ? [{ dia: p.data_pagamento, centavos: p.centavos }]
+        : []
+    ),
+    de,
+    ate
+  )
+  const pendente = folha.reduce(
+    (s, p) => (p.status === 'pendente' && dentro(p.periodo_fim) ? s + BigInt(p.centavos) : s),
+    BigInt(0)
+  )
+  const receita = soma('receita'),
+    bruto = soma('bruto'),
+    resultado = obra ? soma('resultado') : r.resultadoEmpresa
+  const impostos = obra ? soma('imposto') || null : r.impostos
+  const margem =
+    receita > BigInt(0)
+      ? ((100 * Number(bruto)) / Number(receita)).toFixed(1).replace('.', ',') + '%'
+      : '—'
+  return {
+    ...caixa,
+    receita,
+    bruto,
+    margem,
+    resultado,
+    impostos,
+    pendente,
+    faturado: soma('fatura'),
+    mao: soma('mao'),
+    materiais: soma('material'),
+    outros: soma('outro'),
+    custos: soma('custo'),
+    indiretas: soma('administrativa') + soma('operacional') + (obra ? BigInt(0) : r.semRateio),
+  }
+}
