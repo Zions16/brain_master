@@ -8,13 +8,74 @@ const resend = process.env.RESEND_API_KEY
 const FROM = 'Brain Master <notificacoes@brainmaster.app>'
 const APP_URL = process.env.APP_URL ?? 'https://brain-master-delta.vercel.app'
 
-async function enviar(payload: Parameters<Resend['emails']['send']>[0]) {
-  if (!resend) return
+type EmailPayload = Parameters<Resend['emails']['send']>[0]
+
+/**
+ * Caixa de saída dos TESTES (NODE_ENV=test): os e-mails ficam em memória para
+ * os testes lerem o link. Nunca é usada fora de teste.
+ */
+export const caixaDeSaidaTeste: Array<{ para: string; assunto: string; html: string }> = []
+
+async function enviar(payload: EmailPayload) {
+  if (process.env.NODE_ENV === 'test') {
+    const para = Array.isArray(payload.to) ? payload.to.join(',') : String(payload.to)
+    caixaDeSaidaTeste.push({ para, assunto: String(payload.subject), html: String(payload.html ?? '') })
+    return
+  }
+  if (!resend) {
+    // Sem provedor configurado: nada é enviado. Em desenvolvimento, avisa sem
+    // registrar o conteúdo (links de convite/recuperação são credenciais).
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn(`[email] RESEND_API_KEY ausente — e-mail "${String(payload.subject)}" NÃO enviado.`)
+    }
+    return
+  }
   try {
     await resend.emails.send(payload)
   } catch (err) {
     Sentry.captureException(err)
   }
+}
+
+/** Escapa texto do usuário antes de pôr no HTML do e-mail. */
+export function escaparHtml(texto: string): string {
+  return texto.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
+}
+
+function moldura(titulo: string, corpo: string): string {
+  return `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#18181b">
+    <h2 style="margin:0 0 12px">${titulo}</h2>${corpo}
+    <p style="color:#71717a;font-size:12px;margin-top:28px">Brain Master · Se você não esperava esta mensagem, ignore-a.</p></div>`
+}
+
+function botao(href: string, rotulo: string): string {
+  return `<p style="margin:24px 0"><a href="${href}" style="background:#18181b;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:600">${rotulo}</a></p>`
+}
+
+export async function emailRecuperacaoSenha(params: { para: string; nome: string; token: string; validadeMinutos: number }) {
+  const link = `${APP_URL}/redefinir-senha?token=${encodeURIComponent(params.token)}`
+  await enviar({
+    from: FROM,
+    to: params.para,
+    subject: 'Redefinição de senha — Brain Master',
+    html: moldura(
+      'Redefinir sua senha',
+      `<p>Olá, ${escaparHtml(params.nome)}.</p><p>Recebemos um pedido para redefinir a senha da sua conta.</p>${botao(link, 'Criar nova senha')}<p style="color:#52525b;font-size:14px">O link vale por ${params.validadeMinutos} minutos e só pode ser usado uma vez. Ao trocar a senha, todas as sessões abertas são encerradas.</p>`,
+    ),
+  })
+}
+
+export async function emailConvite(params: { para: string; empresa: string; perfil: string; convidadoPor: string; token: string; validadeDias: number }) {
+  const link = `${APP_URL}/convite?token=${encodeURIComponent(params.token)}`
+  await enviar({
+    from: FROM,
+    to: params.para,
+    subject: `Convite para ${params.empresa} — Brain Master`,
+    html: moldura(
+      'Você foi convidado',
+      `<p>${escaparHtml(params.convidadoPor)} convidou você para acessar <strong>${escaparHtml(params.empresa)}</strong> no Brain Master com o perfil <strong>${escaparHtml(params.perfil)}</strong>.</p>${botao(link, 'Aceitar convite')}<p style="color:#52525b;font-size:14px">O convite vale por ${params.validadeDias} dias.</p>`,
+    ),
+  })
 }
 
 export async function emailMedicaoRegistrada(params: {

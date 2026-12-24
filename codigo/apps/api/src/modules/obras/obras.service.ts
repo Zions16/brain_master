@@ -6,7 +6,7 @@ export interface MembroObra {
   id: string
   nome: string
   perfil: string
-  token_acesso: string | null
+  codigo_acesso_gerado_em: string | null
 }
 
 export async function listarObras(empresaId: string): Promise<Obra[]> {
@@ -62,6 +62,7 @@ export async function criarObra(input: CriarObraInput, empresaId: string): Promi
     .select()
     .single()
 
+  if (error?.message === 'RESPONSAVEL_INVALIDO') throw { statusCode: 400, message: 'Responsável inválido' }
   if (error || !data) throw { statusCode: 500, message: 'Erro ao criar obra' }
   return data as Obra
 }
@@ -77,6 +78,7 @@ export async function editarObra(id: string, input: EditarObraInput, empresaId: 
     .select()
     .single()
 
+  if (error?.message === 'RESPONSAVEL_INVALIDO') throw { statusCode: 400, message: 'Responsável inválido' }
   if (error || !data) throw { statusCode: 500, message: 'Erro ao editar obra' }
   return data as Obra
 }
@@ -101,7 +103,7 @@ export async function listarMembros(obraId: string, empresaId: string): Promise<
 
   const { data, error } = await supabase
     .from('obra_usuario')
-    .select('usuario:usuario_id(id, nome, perfil, token_acesso)')
+    .select('usuario:usuario_id(id, nome, perfil, codigo_acesso_gerado_em)')
     .eq('obra_id', obraId)
 
   if (error) throw { statusCode: 500, message: 'Erro ao listar membros da obra' }
@@ -229,79 +231,7 @@ export async function resumoFuncionariosObra(obraId: string, empresaId: string):
 }
 
 export async function resumoTodasObras(empresaId: string): Promise<ObraResumo[]> {
-  const { data: obras, error } = await supabase
-    .from('obra')
-    .select('*')
-    .eq('empresa_id', empresaId)
-    .order('created_at', { ascending: false })
-
-  if (error) throw { statusCode: 500, message: 'Erro ao listar obras' }
-
-  const obraList = (obras as Obra[]) ?? []
-  if (obraList.length === 0) return []
-
-  const obraIds = obraList.map((o) => o.id)
-
-  const [pagResult, medResult] = await Promise.all([
-    supabase.from('pagamento').select('obra_id, valor_total, status').in('obra_id', obraIds),
-    supabase
-      .from('medicao')
-      .select('obra_id, funcionario_id, valor_calculado, valor_cobranca_calculado')
-      .in('obra_id', obraIds)
-      .eq('status', 'ativa'),
-  ])
-
-  type PagRow = { obra_id: string; valor_total: number; status: string }
-  type MedRow = { obra_id: string; funcionario_id: string; valor_calculado: number; valor_cobranca_calculado?: number }
-
-  const pagsByObra = new Map<string, PagRow[]>()
-  for (const p of (pagResult.data ?? []) as PagRow[]) {
-    const list = pagsByObra.get(p.obra_id) ?? []
-    list.push(p)
-    pagsByObra.set(p.obra_id, list)
-  }
-
-  const medsByObra = new Map<string, MedRow[]>()
-  for (const m of (medResult.data ?? []) as MedRow[]) {
-    const list = medsByObra.get(m.obra_id) ?? []
-    list.push(m)
-    medsByObra.set(m.obra_id, list)
-  }
-
-  return obraList.map((obra) => {
-    const obraPags = pagsByObra.get(obra.id) ?? []
-    const obraMeds = medsByObra.get(obra.id) ?? []
-
-    const totalPago = obraPags
-      .filter((p) => p.status === 'realizado')
-      .reduce((s, p) => s + Number(p.valor_total), 0)
-
-    const totalPendente = obraPags
-      .filter((p) => p.status === 'pendente')
-      .reduce((s, p) => s + Number(p.valor_total), 0)
-
-    const totalCustoProducao = obraMeds.reduce((s, m) => s + Number(m.valor_calculado ?? 0), 0)
-    const totalCobrancaProducao = obraMeds.reduce((s, m) => s + Number(m.valor_cobranca_calculado ?? 0), 0)
-
-    const funcUnicos = new Set(obraMeds.map((m) => m.funcionario_id)).size
-
-    let progressoPct: number | null = null
-    if (obra.data_inicio && obra.data_prev_fim) {
-      const inicio = new Date(obra.data_inicio).getTime()
-      const fim = new Date(obra.data_prev_fim).getTime()
-      const hoje = Date.now()
-      progressoPct = Math.min(100, Math.max(0, Math.round(((hoje - inicio) / (fim - inicio)) * 100)))
-    }
-
-    return {
-      ...obra,
-      total_pago: Number(totalPago.toFixed(2)),
-      total_pendente: Number(totalPendente.toFixed(2)),
-      total_medicoes: obraMeds.length,
-      total_funcionarios: funcUnicos,
-      progresso_pct: progressoPct,
-      total_custo_producao: Number(totalCustoProducao.toFixed(2)),
-      total_cobranca_producao: Number(totalCobrancaProducao.toFixed(2)),
-    }
-  })
+  const { data, error } = await supabase.rpc('bm_resumo_obras', { p_empresa: empresaId })
+  if (error || !Array.isArray(data)) throw { statusCode: 500, message: 'Erro ao consultar resumo das obras' }
+  return data as ObraResumo[]
 }

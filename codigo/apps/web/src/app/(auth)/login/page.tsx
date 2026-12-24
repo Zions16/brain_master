@@ -1,215 +1,186 @@
 'use client'
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import * as React from 'react'
 import Link from 'next/link'
-import { Building2, HardHat, User } from 'lucide-react'
-import { api } from '@/lib/api'
-import { useAuthStore } from '@/store/auth'
+import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, Briefcase, ClipboardList, HardHat, KeyRound, ShoppingCart, Wallet } from 'lucide-react'
+import { AuthLayout } from '@/components/layout/AuthLayout'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import type { AuthResponse } from '@brain-master/shared/tipos'
+import { Field, Input } from '@/components/ui/form'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { HOME_POR_PERFIL, PERFIL_DESCRICAO, PERFIL_LABEL, PERFIS, USUARIO_DEMO } from '@/lib/perfis'
+import { entrarComoPerfil } from '@/lib/sessao-demo'
+import { ErroSessao, entrarComCodigo, entrarComEmail } from '@/lib/sessao'
+import { MODO_DEMONSTRACAO } from '@/data'
+import { cn } from '@/lib/utils'
+import type { Perfil } from '@/data/types'
 
-type TipoPerfil = 'GESTOR' | 'ENGENHEIRO' | 'FUNCIONARIO'
-
-const PERFIS: { tipo: TipoPerfil; label: string; desc: string; prefixo: string; icon: React.ElementType; cor: string; iconCor: string }[] = [
-  {
-    tipo: 'GESTOR',
-    label: 'Gestor',
-    desc: 'Acesso completo — obras, equipe e financeiro',
-    prefixo: '',
-    icon: Building2,
-    cor: 'border-indigo-400 bg-indigo-50 hover:bg-indigo-100',
-    iconCor: 'text-indigo-600',
-  },
-  {
-    tipo: 'ENGENHEIRO',
-    label: 'Engenheiro',
-    desc: 'Obras e medições — acesso por token',
-    prefixo: 'ENG-',
-    icon: HardHat,
-    cor: 'border-blue-400 bg-blue-50 hover:bg-blue-100',
-    iconCor: 'text-blue-600',
-  },
-  {
-    tipo: 'FUNCIONARIO',
-    label: 'Funcionário',
-    desc: 'Minha produção — acesso por token',
-    prefixo: 'FUN-',
-    icon: User,
-    cor: 'border-emerald-400 bg-emerald-50 hover:bg-emerald-100',
-    iconCor: 'text-emerald-600',
-  },
-]
+const ICONE: Record<Perfil, React.ElementType> = {
+  GESTOR: Briefcase,
+  ENGENHEIRO: HardHat,
+  FUNCIONARIO: ClipboardList,
+  FINANCEIRO: Wallet,
+  COMPRAS: ShoppingCart,
+}
 
 export default function LoginPage() {
   const router = useRouter()
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const qc = useQueryClient()
+  const [email, setEmail] = React.useState('')
+  const [senha, setSenha] = React.useState('')
+  const [codigo, setCodigo] = React.useState('')
+  const [erro, setErro] = React.useState('')
+  const [carregando, setCarregando] = React.useState<string | null>(null)
 
-  const [perfil, setPerfil] = useState<TipoPerfil | null>(null)
-  const [email, setEmail] = useState('')
-  const [senha, setSenha] = useState('')
-  const [token, setToken] = useState('')
-  const [erro, setErro] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  function voltar() {
-    setPerfil(null)
-    setErro('')
-    setToken('')
-    setEmail('')
-    setSenha('')
+  function entrar(perfil: Perfil, chave: string) {
+    setCarregando(chave)
+    qc.clear()
+    setTimeout(() => {
+      entrarComoPerfil(perfil)
+      router.push(HOME_POR_PERFIL[perfil])
+    }, 450)
   }
 
-  async function handleLoginEmail(e: React.FormEvent) {
-    e.preventDefault()
-    setErro('')
-    setLoading(true)
+  async function entrarDeVerdade(chave: string, acao: () => Promise<Perfil>) {
+    setCarregando(chave)
+    qc.clear()
     try {
-      const { data } = await api.post<AuthResponse>('/api/v1/auth/login', { email, senha })
-      document.cookie = `bm_token=${data.access_token}; path=/; max-age=86400; SameSite=Lax`
-      setAuth(data.usuario)
-      const destino = data.usuario.perfil === 'ENGENHEIRO' ? '/engenheiro' : '/dashboard'
-      router.push(destino)
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Credenciais inválidas'
-      setErro(msg)
-    } finally {
-      setLoading(false)
+      const perfil = await acao()
+      router.push(HOME_POR_PERFIL[perfil])
+    } catch (e) {
+      setErro(e instanceof ErroSessao ? e.message : 'Não foi possível entrar. Tente de novo.')
+      setCarregando(null)
     }
   }
 
-  async function handleLoginToken(e: React.FormEvent) {
+  function enviarEmail(e: React.FormEvent) {
     e.preventDefault()
-    setErro('')
-    setLoading(true)
-    try {
-      const { data } = await api.post<AuthResponse>('/api/v1/auth/token-login', { token: token.toUpperCase() })
-      document.cookie = `bm_token=${data.access_token}; path=/; max-age=604800; SameSite=Lax`
-      setAuth(data.usuario)
-      const destino = data.usuario.perfil === 'ENGENHEIRO' ? '/engenheiro' : '/minha-producao'
-      router.push(destino)
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Token inválido'
-      setErro(msg)
-    } finally {
-      setLoading(false)
+    if (!email.includes('@') || senha.length < (MODO_DEMONSTRACAO ? 6 : 1)) {
+      setErro(MODO_DEMONSTRACAO ? 'Informe um e-mail válido e uma senha com pelo menos 6 caracteres.' : 'Informe o e-mail e a senha.')
+      return
     }
+    setErro('')
+    if (MODO_DEMONSTRACAO) return entrar('GESTOR', 'email')
+    void entrarDeVerdade('email', () => entrarComEmail(email.trim(), senha))
+  }
+
+  function enviarCodigo(e: React.FormEvent) {
+    e.preventDefault()
+    const c = codigo.trim().toUpperCase()
+    if (MODO_DEMONSTRACAO) {
+      if (/^FUN-\d{5}$/.test(c)) return entrar('FUNCIONARIO', 'codigo')
+      if (/^ENG-\d{5}$/.test(c)) return entrar('ENGENHEIRO', 'codigo')
+      setErro('Código inválido. Use o formato FUN-12345 ou ENG-12345.')
+      return
+    }
+    if (!/^(FUN|ENG)-[A-Z0-9]{8}$/.test(c)) {
+      setErro('Código inválido. Use o formato FUN-XXXXXXXX ou ENG-XXXXXXXX.')
+      return
+    }
+    setErro('')
+    void entrarDeVerdade('codigo', () => entrarComCodigo(c))
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
-      <div className="w-full max-w-sm bg-white rounded-xl shadow-sm border border-slate-200 p-8">
-        <h1 className="text-2xl font-bold text-slate-900 mb-1">Brain Master</h1>
-        <p className="text-slate-500 text-sm mb-6">Gestão de obras</p>
+    <AuthLayout>
+      <h1 className="font-display text-[28px] font-bold tracking-tight text-zinc-900">Entrar</h1>
+      <p className="mt-1.5 text-sm text-zinc-600">
+        {MODO_DEMONSTRACAO ? 'Acesse a gestão das suas obras. Nesta demonstração, escolha um perfil abaixo.' : 'Acesse a gestão das suas obras.'}
+      </p>
 
-        {!perfil && (
-          <div>
-            <p className="text-sm font-medium text-slate-700 mb-3">Como você vai entrar?</p>
-            <div className="space-y-3">
-              {PERFIS.map(({ tipo, label, desc, icon: Icon, cor, iconCor }) => (
-                <button
-                  key={tipo}
-                  onClick={() => setPerfil(tipo)}
-                  className={`w-full flex items-center gap-3 border-2 rounded-xl p-4 text-left transition-all ${cor}`}
-                >
-                  <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm">
-                    <Icon size={18} className={iconCor} />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-900 text-sm">{label}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{desc}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <p className="text-center text-xs text-slate-500 pt-2">
-              Novo por aqui?{' '}
-              <Link href="/cadastro" className="text-indigo-600 hover:underline font-medium">
-                Criar conta grátis
-              </Link>
-            </p>
-          </div>
-        )}
-
-        {(perfil === 'FUNCIONARIO' || perfil === 'ENGENHEIRO') && (
-          <form onSubmit={handleLoginToken} className="space-y-4">
-            <button type="button" onClick={voltar}
-              className="text-xs text-slate-400 hover:text-slate-700 mb-1 flex items-center gap-1 transition-colors">
-              ← Voltar
-            </button>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Token de acesso</label>
-              <Input
-                type="text"
-                placeholder={perfil === 'ENGENHEIRO' ? 'ENG-XXXXX' : 'FUN-XXXXX'}
-                value={token}
-                onChange={(e) => setToken(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
-                maxLength={9}
-                autoFocus
-                required
-                className="font-mono tracking-widest uppercase"
-              />
-              <p className="text-xs text-slate-400 mt-1.5">Solicite seu token ao responsável</p>
-            </div>
-
-            {erro && (
-              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>
-            )}
-
-            <Button
-              type="submit"
-              disabled={loading || token.replace(/-/g, '').length < 8}
-              className={`w-full ${perfil === 'ENGENHEIRO' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
-            >
-              {loading ? <><Spinner size="sm" className="text-white" /> Verificando...</> : 'Entrar com token'}
-            </Button>
-          </form>
-        )}
-
-        {perfil === 'GESTOR' && (
-          <form onSubmit={handleLoginEmail} className="space-y-4">
-            <button type="button" onClick={voltar}
-              className="text-xs text-slate-400 hover:text-slate-700 mb-1 flex items-center gap-1 transition-colors">
-              ← Voltar
-            </button>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">E-mail</label>
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoFocus
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Senha</label>
-              <Input
-                type="password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                required
-              />
-            </div>
-
-            {erro && (
-              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>
-            )}
-
-            <Button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700"
-            >
-              {loading ? <><Spinner size="sm" className="text-white" /> Entrando...</> : 'Entrar'}
-            </Button>
-          </form>
-        )}
+      {MODO_DEMONSTRACAO && (
+      <div className="mt-6 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+        <p className="text-sm font-semibold text-zinc-900">Explorar a demonstração</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-zinc-700">Nenhuma credencial é verificada nesta versão. Escolha um perfil para entrar com dados fictícios.</p>
+        <div className="mt-3 grid grid-cols-1 gap-2">
+          {PERFIS.map((p) => {
+            const Icon = ICONE[p]
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => entrar(p, p)}
+                disabled={!!carregando}
+                className={cn(
+                  'group flex w-full min-w-0 items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-left shadow-card transition-[border-color,transform] duration-150 hover:border-zinc-400 active:scale-[0.99] disabled:opacity-60',
+                  p === 'GESTOR' && 'border-zinc-300',
+                )}
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700 group-hover:bg-brand-100 group-hover:text-brand-800">
+                  <Icon size={16} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-zinc-900">
+                    {PERFIL_LABEL[p]} <span className="font-normal text-zinc-500">· {USUARIO_DEMO[p].nome}</span>
+                  </span>
+                  <span className="block truncate text-xs text-zinc-500">{PERFIL_DESCRICAO[p]}</span>
+                </span>
+                <ArrowRight size={16} className="shrink-0 text-zinc-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-700" aria-hidden />
+              </button>
+            )
+          })}
+        </div>
       </div>
-    </div>
+
+      )}
+
+      {MODO_DEMONSTRACAO && (
+        <div className="mt-7 flex items-center gap-3 text-xs font-medium text-zinc-500">
+          <span className="h-px flex-1 bg-zinc-200" aria-hidden />
+          ou simule o acesso com e-mail ou código
+          <span className="h-px flex-1 bg-zinc-200" aria-hidden />
+        </div>
+      )}
+
+      <Tabs defaultValue="email" className={MODO_DEMONSTRACAO ? 'mt-4' : 'mt-6'} onValueChange={() => setErro('')}>
+        <TabsList>
+          <TabsTrigger value="email">E-mail e senha</TabsTrigger>
+          <TabsTrigger value="codigo">Código de campo</TabsTrigger>
+        </TabsList>
+        <TabsContent value="email">
+          <form onSubmit={enviarEmail} noValidate className="space-y-4">
+            <Field label="E-mail" htmlFor="email" required>
+              <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@construtora.com.br" />
+            </Field>
+            <Field label="Senha" htmlFor="senha" required>
+              <Input id="senha" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} />
+            </Field>
+            {erro && <p className="text-[13px] font-medium text-red-700" role="alert">{erro}</p>}
+            <Button type="submit" variant="dark" size="lg" className="w-full" loading={carregando === 'email'}>
+              Entrar
+            </Button>
+            {!MODO_DEMONSTRACAO && (
+              <p className="text-center text-sm">
+                <Link href="/recuperar-senha" className="font-medium text-zinc-600 hover:text-zinc-900 hover:underline">
+                  Esqueci minha senha
+                </Link>
+              </p>
+            )}
+          </form>
+        </TabsContent>
+        <TabsContent value="codigo">
+          <form onSubmit={enviarCodigo} noValidate className="space-y-4">
+            <Field
+              label="Código de acesso"
+              htmlFor="codigo"
+              hint={MODO_DEMONSTRACAO ? 'Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-31407 ou ENG-48213.' : 'Engenheiros e funcionários recebem o código do gestor. Ex.: FUN-K7M2Q9XA.'}
+            >
+              <Input id="codigo" value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} placeholder={MODO_DEMONSTRACAO ? 'FUN-00000' : 'FUN-XXXXXXXX'} className="num uppercase tracking-wider" autoComplete="off" />
+            </Field>
+            {erro && <p className="text-[13px] font-medium text-red-700" role="alert">{erro}</p>}
+            <Button type="submit" variant="dark" size="lg" className="w-full" loading={carregando === 'codigo'}>
+              <KeyRound size={16} aria-hidden /> Entrar com código
+            </Button>
+          </form>
+        </TabsContent>
+      </Tabs>
+
+      <p className="mt-6 text-center text-sm text-zinc-600">
+        Ainda não tem conta?{' '}
+        <Link href="/cadastro" className="font-semibold text-brand-700 hover:underline">
+          Teste grátis por 14 dias
+        </Link>
+      </p>
+    </AuthLayout>
   )
 }

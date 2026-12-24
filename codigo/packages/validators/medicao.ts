@@ -9,7 +9,8 @@ export const criarMedicaoSchema = z.object({
   quantidade: z
     .number({ required_error: 'Quantidade é obrigatória' })
     .positive({ message: 'Quantidade deve ser maior que zero' })
-    .max(99999, { message: 'Quantidade muito alta — verifique o valor' }),
+    .max(99999, { message: 'Quantidade muito alta — verifique o valor' })
+    .refine((q) => Number(q.toFixed(6)) === q, 'Use até seis casas decimais'),
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Data inválida — use YYYY-MM-DD' }).optional(),
   observacao: z.string().max(500).optional(),
   emergencia: z.boolean().optional().default(false),
@@ -19,9 +20,11 @@ export const corrigirMedicaoSchema = z.object({
   quantidade: z
     .number({ required_error: 'Nova quantidade é obrigatória' })
     .positive({ message: 'Quantidade deve ser maior que zero' })
-    .max(99999),
+    .max(99999)
+    .refine((q) => Number(q.toFixed(6)) === q, 'Use até seis casas decimais'),
   motivo: z
     .string({ required_error: 'Motivo é obrigatório' })
+    .trim()
     .min(10, { message: 'Descreva o motivo com pelo menos 10 caracteres' })
     .max(500),
 })
@@ -29,6 +32,7 @@ export const corrigirMedicaoSchema = z.object({
 export const cancelarMedicaoSchema = z.object({
   motivo: z
     .string({ required_error: 'Motivo é obrigatório' })
+    .trim()
     .min(10, { message: 'Descreva o motivo com pelo menos 10 caracteres' })
     .max(500),
 })

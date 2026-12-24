@@ -29,6 +29,9 @@
 | 2026-06-04 | Sprint 26 — Mobile scaffold + auth (Expo Router v3, SDK 54, Zustand, axios) | Pausado — decisão Web First |
 | 2026-06-04 | Sprint 27 — Landing page + estratégia Web First registrada, build fix tailwind v3 | Concluído — commit 45db298 |
 | 2026-06-05 | Sprint 28 — Auditoria geral + fix DT-001 + CONTEXT.md + docs de status | Em andamento |
+| 2026-06-22 | Sprint 29 — Billing Stripe (PRs #1–#3) + saneamento de CI + 2 incidentes de produção resolvidos | Código concluído — faltava config manual |
+| 2026-08-04 | Documentação de contexto: `contexto/VISAO-GERAL.md` + ADR-004 Web First (`decisoes/estrategia-web-first.md`, faltava desde jun) | Concluído — **descoberto: API do Railway fora do ar (trial expirou)** |
+| 2026-11-28 | Entrega 1 — interface completa demonstrativa (35+ telas, 5 perfis, design system, repositório demo) na branch `feat/interface-demo` · ADR-005 | Concluído (sem backend) — aguardando revisão visual e commit |
 
 ---
 
@@ -48,3 +51,4 @@
 | Sprint 20 — Funcionários por obra | Concluído | Implementado em Sprint 12/sessão Jun-01 |
 | Sprint 21 — Relatório de fechamento | Concluído | Implementado em sessão Jun-02 |
 | Sprint 22 — Testes de integração | Não iniciado | Pulado — priorizado deploy em Sprint 23 |
+- 2026-11-30 · Demo web publicada na Vercel (projeto separado) e app mobile Expo retomado com `packages/demo` compartilhado (ADR-006); testado no emulador Android.

@@ -1,32 +1,41 @@
 import { randomUUID } from 'crypto'
 import { createClient } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
+import { config } from '../../lib/config'
+import { novoCodigoAcesso } from '../../lib/codigo-acesso'
+import { revogarSessoesDe } from '../../lib/sessao'
 
-const authAdminClient = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!,
-  { auth: { autoRefreshToken: false, persistSession: false } },
-)
+let authAdminClient: ReturnType<typeof createClient> | null = null
+function clienteAdmin() {
+  if (!authAdminClient) {
+    const c = config()
+    authAdminClient = createClient(c.supabaseUrl, c.supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+  }
+  return authAdminClient
+}
 
+/** O código de acesso NUNCA é devolvido em listagens — só a data em que foi gerado. */
 export interface EngenheiroRow {
   id: string
   nome: string
   perfil: string
-  token_acesso: string | null
+  codigo_acesso_gerado_em: string | null
   created_at: string
 }
 
-function gerarToken(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-  let s = ''
-  for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)]
-  return `ENG-${s}`
+/** Resposta de criação/regeneração: o código em texto aparece só aqui, uma vez. */
+export interface EngenheiroComCodigo extends EngenheiroRow {
+  codigo_acesso: string
 }
+
+const COLUNAS = 'id, nome, perfil, codigo_acesso_gerado_em, created_at'
 
 export async function listarEngenheiros(empresaId: string): Promise<EngenheiroRow[]> {
   const { data, error } = await supabase
     .from('usuario')
-    .select('id, nome, perfil, token_acesso, created_at')
+    .select(COLUNAS)
     .eq('empresa_id', empresaId)
     .eq('perfil', 'ENGENHEIRO')
     .order('nome', { ascending: true })
@@ -35,12 +44,13 @@ export async function listarEngenheiros(empresaId: string): Promise<EngenheiroRo
   return (data ?? []) as EngenheiroRow[]
 }
 
-export async function criarEngenheiro(nome: string, empresaId: string): Promise<EngenheiroRow> {
-  const token = gerarToken()
-  // Email interno — nunca usado para login, serve apenas para satisfazer a constraint do Supabase Auth
-  const emailInterno = `${token.toLowerCase()}@eng.brainmaster.internal`
+export async function criarEngenheiro(nome: string, empresaId: string): Promise<EngenheiroComCodigo> {
+  const { codigo, hash, geradoEm } = novoCodigoAcesso('ENG')
+  // E-mail interno aleatório — nunca usado para login, só satisfaz o Supabase Auth.
+  // Não contém o código de acesso.
+  const emailInterno = `eng-${randomUUID()}@eng.brainmaster.internal`
 
-  const { data: authData, error: authError } = await authAdminClient.auth.admin.createUser({
+  const { data: authData, error: authError } = await clienteAdmin().auth.admin.createUser({
     email: emailInterno,
     password: randomUUID(),
     email_confirm: true,
@@ -57,39 +67,62 @@ export async function criarEngenheiro(nome: string, empresaId: string): Promise<
       empresa_id: empresaId,
       nome: nome.trim(),
       perfil: 'ENGENHEIRO',
-      token_acesso: token,
+      codigo_acesso_hash: hash,
+      codigo_acesso_gerado_em: geradoEm,
     })
-    .select('id, nome, perfil, token_acesso, created_at')
+    .select(COLUNAS)
     .single()
 
   if (error || !data) {
-    await authAdminClient.auth.admin.deleteUser(authData.user.id)
+    await clienteAdmin().auth.admin.deleteUser(authData.user.id)
     throw { statusCode: 500, message: 'Erro ao cadastrar engenheiro' }
   }
 
-  return data as EngenheiroRow
+  return { ...(data as EngenheiroRow), codigo_acesso: codigo }
 }
 
-export async function regenerarToken(id: string, empresaId: string): Promise<EngenheiroRow> {
+export async function regenerarToken(id: string, empresaId: string): Promise<EngenheiroComCodigo> {
   const { data: existe, error: errBusca } = await supabase
     .from('usuario')
     .select('id')
     .eq('id', id)
     .eq('empresa_id', empresaId)
     .eq('perfil', 'ENGENHEIRO')
-    .single()
+    .eq('ativo', true)
+    .maybeSingle()
 
   if (errBusca || !existe) throw { statusCode: 404, message: 'Engenheiro não encontrado' }
 
-  const novoToken = gerarToken()
+  const { codigo, hash, geradoEm } = novoCodigoAcesso('ENG')
 
   const { data, error } = await supabase
     .from('usuario')
-    .update({ token_acesso: novoToken })
+    .update({ codigo_acesso_hash: hash, codigo_acesso_gerado_em: geradoEm })
     .eq('id', id)
-    .select('id, nome, perfil, token_acesso, created_at')
+    .eq('empresa_id', empresaId)
+    .eq('perfil', 'ENGENHEIRO')
+    .eq('ativo', true)
+    .select(COLUNAS)
     .single()
 
-  if (error || !data) throw { statusCode: 500, message: 'Erro ao regenerar token' }
-  return data as EngenheiroRow
+  if (error || !data) throw { statusCode: 500, message: 'Erro ao regenerar código' }
+
+  // O código antigo deixa de valer e as sessões abertas com ele são encerradas.
+  await revogarSessoesDe({ tipo: 'usuario', id }, 'código regenerado')
+
+  return { ...(data as EngenheiroRow), codigo_acesso: codigo }
+}
+
+/** Revoga o código (sem gerar outro): o engenheiro não entra mais até o gestor regenerar. */
+export async function revogarCodigo(id: string, empresaId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('usuario')
+    .update({ codigo_acesso_hash: null, codigo_acesso_gerado_em: null })
+    .eq('id', id)
+    .eq('empresa_id', empresaId)
+    .eq('perfil', 'ENGENHEIRO')
+    .select('id')
+  if (error) throw { statusCode: 500, message: 'Erro ao revogar o código' }
+  if (!data || data.length === 0) throw { statusCode: 404, message: 'Engenheiro não encontrado' }
+  await revogarSessoesDe({ tipo: 'usuario', id }, 'código revogado')
 }

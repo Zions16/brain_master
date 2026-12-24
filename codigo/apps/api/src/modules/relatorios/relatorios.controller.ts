@@ -6,12 +6,12 @@ export async function handleFechamentoPeriodo(request: FastifyRequest<{ Querystr
   const { inicio, fim } = request.query
 
   if (!inicio || !fim) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: 'Parâmetros inicio e fim são obrigatórios' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: 'Parâmetros inicio e fim são obrigatórios' })
   }
 
   const reIso = /^\d{4}-\d{2}-\d{2}$/
   if (!reIso.test(inicio) || !reIso.test(fim)) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: 'Datas devem estar no formato YYYY-MM-DD' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: 'Datas devem estar no formato YYYY-MM-DD' })
   }
 
   try {

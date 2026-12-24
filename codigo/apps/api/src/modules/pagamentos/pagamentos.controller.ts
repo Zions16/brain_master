@@ -10,7 +10,7 @@ type PagamentoParams = { obraId: string; id: string }
 export async function handleCalcularPagamento(request: FastifyRequest<{ Params: ObraParams }>, reply: FastifyReply) {
   const query = calculoPagamentoQuerySchema.safeParse(request.query)
   if (!query.success) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: query.error.errors[0]?.message ?? 'Parâmetros inválidos' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: query.error.errors[0]?.message ?? 'Parâmetros inválidos' })
   }
   try {
     const calculos = await pagamentosService.calcularTodosPagamentos(
@@ -37,7 +37,7 @@ export async function handleListarPagamentos(request: FastifyRequest<{ Params: O
 export async function handleCriarPagamento(request: FastifyRequest<{ Params: ObraParams }>, reply: FastifyReply) {
   const body = criarPagamentoSchema.safeParse(request.body)
   if (!body.success) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
     const pagamento = await pagamentosService.criarPagamento(body.data, request.params.obraId, request.usuario.empresa_id)
@@ -50,7 +50,7 @@ export async function handleCriarPagamento(request: FastifyRequest<{ Params: Obr
 export async function handleRealizarPagamento(request: FastifyRequest<{ Params: PagamentoParams }>, reply: FastifyReply) {
   const body = realizarPagamentoSchema.safeParse(request.body)
   if (!body.success) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
     const pagamento = await pagamentosService.realizarPagamento(
@@ -85,7 +85,7 @@ export async function handleRealizarPagamento(request: FastifyRequest<{ Params: 
 export async function handleCancelarPagamento(request: FastifyRequest<{ Params: PagamentoParams }>, reply: FastifyReply) {
   const body = cancelarPagamentoSchema.safeParse(request.body)
   if (!body.success) {
-    return reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
+    return reply.status(400).send({ statusCode: 400, code: 'REQUISICAO_INVALIDA', error: 'Bad Request', message: body.error.errors[0]?.message ?? 'Dados inválidos' })
   }
   try {
     const pagamento = await pagamentosService.cancelarPagamento(

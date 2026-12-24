@@ -1,16 +1,11 @@
 import { FastifyReply } from 'fastify'
-
-interface ErroApp {
-  statusCode?: number
-  message?: string
-}
+import { enviarErro } from './app-error'
 
 /**
- * Resposta de erro padrão dos controllers.
- * Mantém o contrato anterior (statusCode/error/message) sem `any`.
+ * Resposta de erro padrão dos controllers: { statusCode, code, message, error }.
+ * Aceita AppError e os objetos legados { statusCode, message } dos serviços.
+ * O 3º parâmetro (nome HTTP) ficou obsoleto: o nome vem do status.
  */
-export function responderErro(reply: FastifyReply, err: unknown, error = 'Error') {
-  const e = err as ErroApp
-  const statusCode = e.statusCode ?? 500
-  return reply.status(statusCode).send({ statusCode, error, message: e.message ?? 'Erro interno' })
+export function responderErro(reply: FastifyReply, err: unknown, _nomeLegado?: string) {
+  return enviarErro(reply, err)
 }

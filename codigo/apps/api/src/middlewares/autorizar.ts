@@ -1,14 +1,15 @@
-import { FastifyRequest, FastifyReply } from 'fastify'
-import { Perfil } from '@brain-master/shared/tipos'
+// Autorização por AÇÃO, a partir da matriz única de permissões
+// (@brain-master/permissoes). O escopo (empresa / obras vinculadas / próprio)
+// é conferido em seguida por `exigirObra`/`exigirFuncionario` (lib/acesso.ts)
+// ou dentro do serviço, nas listagens.
+import type { FastifyRequest } from 'fastify'
+import { pode, type Acao } from '@brain-master/permissoes'
+import { erros } from '../lib/app-error'
 
-export function autorizar(...perfisPermitidos: Perfil[]) {
-  return async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!perfisPermitidos.includes(request.usuario.perfil)) {
-      return reply.status(403).send({
-        statusCode: 403,
-        error: 'Forbidden',
-        message: 'Você não tem permissão para esta ação',
-      })
+export function exigir(acao: Acao) {
+  return async (request: FastifyRequest) => {
+    if (!request.usuario || !pode(request.usuario.perfil, acao)) {
+      throw erros.semPermissao()
     }
   }
 }

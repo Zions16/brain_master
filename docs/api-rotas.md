@@ -92,6 +92,67 @@ Authorization: Bearer <accessToken>
 
 ---
 
+## ANÁLISE FINANCEIRA (proposta, 2026-12-12)
+
+Contrato pronto em `packages/contracts/src/financeiro.ts`; hoje só o modo demo responde. No modo
+`api` a operação `getAnaliseFinanceira` devolve `NAO_IMPLEMENTADO` até a rota existir.
+
+| Método | Rota | Descrição | Perfis |
+|---|---|---|---|
+| GET | `/financeiro/analise?inicio&fim&obra_id&funcionario_id&comparar=anterior\|ano_anterior` | Resumo, mensal, obras, funcionários e pagamentos (`AnaliseFinanceira`) | GESTOR, FINANCEIRO |
+
+Para a rota real faltam no banco: faturas ao cliente e recebimentos, custos de materiais e outros
+custos diretos por obra, despesas indiretas (com categoria, subcategoria, fornecedor, vencimento, pagamento, responsável e
+comprovante) e lançamento de impostos. A regra de cálculo (RN-060 a RN-068) já está pronta e testada.
+
+Resposta (2026-12-14): `resumo` traz `resultado_antes_impostos`, `margem_antes_impostos`,
+`despesas_indiretas` = `despesas_administrativas` + `despesas_operacionais` e `impostos: null`;
+`comparacao` {tipo, inicio, fim, rotulo, resumo}; `despesas` (lançamentos detalhados),
+`painel_despesas` (por categoria, subcategoria, fornecedor, obra, mês e situação) e `mao_obra`
+(produção por funcionário, obra e serviço com pago / pendente / em aberto).
+
+Campos acrescentados na Entrega C (2026-12-14, só aditivos): cada mês de `mensal` traz
+`custo_mao_obra`, `custo_materiais`, `custo_outros_diretos`, `despesas_administrativas` e
+`despesas_operacionais`; `mensal_obras` traz uma linha por mês e obra (`receita_medida`,
+`custos_diretos`, `lucro_bruto`). Os gráficos usam só esses campos (ver `docs/ARQUITETURA_GRAFICOS.md`).
+
+**Regras da rota real (ADR-014):** autorização no servidor (GESTOR e FINANCEIRO; 403 para os demais,
+sem nenhum valor na resposta); empresa sempre a da sessão; o mesmo módulo de cálculo usado pelo
+painel, pela folha e pelo relatório; dinheiro em centavos; `impostos: null` enquanto não houver lançamento.
+
+### Rentabilidade da produção (proposta, 2026-12-14)
+
+| Método | Rota | Descrição | Perfis |
+|---|---|---|---|
+| GET | `/financeiro/producao?inicio&fim&desde_inicio&obra_id&funcionario_id&funcao&granularidade&comparar` | Produção, custo incorrido, contribuição, situação do custo e pagamentos por funcionário (`RentabilidadeProducao`, `packages/contracts/src/producao.ts`) | GESTOR, FINANCEIRO |
+
+Para a rota real faltam: vínculo da medição com o item de contrato e, se a empresa quiser, os
+custos de encargos, benefícios e horas extras por pessoa. Regra: RN-069 a RN-071.
+
+---
+
+## SITUAÇÃO DA INTEGRAÇÃO (auditoria de 2026-12-14)
+
+- 67 rotas em 14 módulos, testadas localmente (integração 168/168).
+- Web e mobile usam a API só para autenticação; as 46 operações de dados do `api-client`
+  respondem `NAO_IMPLEMENTADO` (modo DEMO preservado e padrão).
+- Operações sem rota e rotas sem tela: `docs/AUDITORIA_HOMOLOGACAO.md`, seção 5.
+
+---
+
+## IMPORTAÇÕES (Central de Importação, 2026-12-10)
+
+| Método | Rota | Descrição | Perfil |
+|--------|------|-----------|--------|
+| POST | `/importacoes` | Analisa o arquivo e guarda em revisão (não grava no núcleo contratual) | GESTOR |
+| GET | `/importacoes` | Lista as importações da empresa | GESTOR |
+| GET | `/importacoes/:id` | Detalhe com a análise para revisão | GESTOR |
+| POST | `/importacoes/:id/descartar` | Descarta com motivo (definitivo) | GESTOR |
+
+Detalhes: `docs/NUCLEO_CONTRATUAL.md`.
+
+---
+
 ## Regras de segurança nas rotas
 
 1. **Isolamento por empresa:** toda query filtra por `empresaId` do usuário autenticado
