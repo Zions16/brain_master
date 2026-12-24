@@ -339,6 +339,7 @@ async function teste() {
             await pagina.reload()
             await pagina.waitForFunction(() => document.querySelector<HTMLSelectElement>('[aria-label="Filtrar por obra"]')?.selectedOptions[0]?.text === 'Obra Alfa Sul (TESTE)')
             await pagina.getByText('Receita medida · R$ 675,00',{exact:true}).waitFor({state:'hidden'})
+            await pagina.getByText('Nenhum contrato vigente ou encerrado no recorte.').waitFor()
             console.log('OK comparativo por datas na URL')
             console.log('OK lançamento, baixa persistente')
             console.log('OK criação, datas, edição e detalhe após recarga')
@@ -558,6 +559,31 @@ async function teste() {
       const fluxo=(await app.inject({url:caixa,headers})).json().data
       assert.deepEqual(fluxo.folha,[{dia:'2026-11-01',centavos:'50000'}])
       assert.equal(fluxo.duplicados,0)
+      assert.deepEqual(fluxo.contratos,[])
+      const plano=docker('exec',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',base,'-c',`
+        begin;
+        insert into public.cliente(id,empresa_id,razao_social,criado_por,atualizado_por)
+        values ('c0000000-0000-4000-8000-000000000001','${empresa_id}','Cliente teste','${id}','${id}');
+        insert into public.contrato(id,empresa_id,obra_id,cliente_id,numero,status,criado_por,atualizado_por)
+        values ('c0000000-0000-4000-8000-000000000002','${empresa_id}','${obraNorte.id}','c0000000-0000-4000-8000-000000000001','TESTE-1','vigente','${id}','${id}');
+        insert into public.contrato_item(id,empresa_id,contrato_id,obra_id,descricao,unidade,quantidade_contratada,preco_unitario,criado_por,atualizado_por)
+        values ('c0000000-0000-4000-8000-000000000003','${empresa_id}','c0000000-0000-4000-8000-000000000002','${obraNorte.id}','Teste','M2',10,15,'${id}','${id}');
+        insert into public.boletim_medicao(id,empresa_id,contrato_id,numero,data_medicao,criado_por,atualizado_por)
+        values ('c0000000-0000-4000-8000-000000000004','${empresa_id}','c0000000-0000-4000-8000-000000000002',1,'2026-11-02','${id}','${id}'),
+        ('c0000000-0000-4000-8000-000000000005','${empresa_id}','c0000000-0000-4000-8000-000000000002',2,'2026-11-03','${id}','${id}');
+        insert into public.boletim_item(empresa_id,boletim_id,contrato_id,contrato_item_id,qtd_periodo,preco_unitario,criado_por,atualizado_por)
+        select '${empresa_id}',b.id,b.contrato_id,'c0000000-0000-4000-8000-000000000003',2,15,'${id}','${id}'
+        from public.boletim_medicao b where b.contrato_id='c0000000-0000-4000-8000-000000000002';
+        update public.boletim_medicao set status='aprovado',aprovado_por='${id}',aprovado_em=now() where id='c0000000-0000-4000-8000-000000000004';
+        select jsonb_build_array(public.bm_previsto_realizado('${empresa_id}'),public.bm_previsto_realizado('${empresaBeta}'));
+        rollback;`)
+      const [[contratoTeste],contratosBeta]=JSON.parse(plano)
+      assert.equal(contratoTeste.previsto,'15000')
+      assert.deepEqual(contratoTeste.realizado,[{dia:'2026-11-02',centavos:'3000'}])
+      assert.deepEqual(contratosBeta,[])
+      const {compararContrato}=await import('@brain-master/api-client')
+      const marco=compararContrato({id:'a',obra_id:obraNorte.id,numero:'Teste',data_inicio:null,previsto:'15000',realizado:[{dia:'2026-11-01',centavos:'8000'},{dia:'2026-12-01',centavos:'4000'}]},'2026-11-30')
+      assert.equal(marco.saldo,BigInt(7000))
       assert.equal(fluxo.producao.length,2)
       assert.equal(fluxo.pessoas.length,3)
       assert(!JSON.stringify(fluxo).includes('Beta'))

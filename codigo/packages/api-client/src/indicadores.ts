@@ -2,7 +2,16 @@ import type { LancamentoFinanceiro } from './obras'
 import { movimentoCaixa } from './caixa'
 import { resultadoObras } from './resultado'
 type Vinculo = { obra_id: string; funcionario_id: string }
+export type ContratoComparavel = {
+  id: string
+  obra_id: string
+  numero: string
+  data_inicio: string | null
+  previsto: string | null
+  realizado: { dia: string | null; centavos: string }[]
+}
 export type BaseFinanceira = {
+  contratos: ContratoComparavel[]
   itens: LancamentoFinanceiro[]
   folha: { dia: string; centavos: string }[]
   duplicados: number
@@ -155,4 +164,12 @@ export function rentabilidade(dados: BaseFinanceira, inicio: string, fim: string
           : '—'
       return { ...p, contribuicao, margem, retorno }
     })
+}
+export function compararContrato(contrato: ContratoComparavel, ate: string) {
+  const realizado = contrato.realizado.reduce(
+    (total, x) => (x.dia && x.dia <= ate ? total + BigInt(x.centavos) : total),
+    BigInt(0)
+  )
+  const previsto = contrato.previsto === null ? null : BigInt(contrato.previsto)
+  return { realizado, previsto, saldo: previsto === null ? null : previsto - realizado }
 }

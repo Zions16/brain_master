@@ -1,3 +1,4 @@
+import { PrevistoRealizado } from './PrevistoRealizado'
 import { Rentabilidade } from './Rentabilidade'
 import { useState } from 'react'
 import {
@@ -172,6 +173,7 @@ function Painel({
         </section>
       ))}
       <p>Variação do saldo · {moeda(atual.saldo - ant.saldo)}</p>
+      <PrevistoRealizado dados={dados} ate={p.ate} obra={obra} />
       <Rentabilidade dados={dados} p={p} obra={obra} />
     </section>
   )

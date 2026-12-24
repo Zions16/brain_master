@@ -24,7 +24,12 @@ export function lancamentos(app: FastifyInstance) {
       p_empresa: req.usuario.empresa_id,
     })
     if (error || !data) return reply.code(500).send({ message: 'Falha ao consultar caixa.' })
-    return { data }
+    const contratos = await supabase.rpc('bm_previsto_realizado', {
+      p_empresa: req.usuario.empresa_id,
+    })
+    if (contratos.error)
+      return reply.code(500).send({ message: 'Falha ao consultar os contratos.' })
+    return { data: { ...data, contratos: contratos.data ?? [] } }
   })
   app.get(base, { preHandler: [exigir('financeiro.ver')] }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store')
